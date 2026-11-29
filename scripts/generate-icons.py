@@ -5,15 +5,6 @@ import math
 
 root = Path(__file__).resolve().parent.parent / 'public'
 (root / 'icons').mkdir(exist_ok=True)
-# Full-bleed background, with all meaningful artwork inside the maskable safe zone.
-svg = '''<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-<defs><linearGradient id="g"><stop stop-color="#56ccf2"/><stop offset=".52" stop-color="#80ed99"/><stop offset="1" stop-color="#ffd166"/></linearGradient></defs>
-<path fill="#070b1e" d="M0 0h512v512H0z"/>
-<circle cx="256" cy="256" r="65" fill="url(#g)"/>
-<ellipse cx="256" cy="256" rx="168" ry="74" fill="none" stroke="#f8fafc" stroke-width="18" transform="rotate(-22 256 256)"/>
-<circle cx="398" cy="200" r="18" fill="#ff8fab"/>
-</svg>'''
-(root / 'icon.svg').write_text(svg, encoding='utf-8')
 scale = 4
 im = Image.new('RGB', (512*scale,512*scale), '#070b1e')
 d = ImageDraw.Draw(im)

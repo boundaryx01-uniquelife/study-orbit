@@ -22,7 +22,7 @@ function bookStatistics(b) {
 }
 function pageFields(b) {
   if (!b) return '';
-  return `<div class="grid2"><div class="field"><label class="label" for="pageMode">페이지 기록 (선택)</label><select id="pageMode"><option value="add">학습한 페이지 수 누적</option><option value="current">현재 도달 페이지</option></select></div><div class="field"><label class="label" for="pageValue">페이지 수 / 위치</label><input id="pageValue" type="number" min="0" step="1" placeholder="입력하지 않아도 됩니다"></div></div><p class="muted small">누적 ${Number(b.completed_pages || 0)}${b.total_pages ? `/${Number(b.total_pages)}` : ''}쪽. 현재 페이지는 앞으로 도달한 위치만 반영합니다. 복습은 페이지를 비워 두세요.</p>`;
+  return `<div class="grid2"><div class="field"><label class="label" for="pageMode">페이지 기록 (선택)</label><select id="pageMode"><option value="add">학습한 페이지 수 누적</option><option value="current">현재 도달 페이지</option></select></div><div class="field"><label class="label" for="pageValue">페이지 수 / 위치</label><input id="pageValue" type="number" inputmode="numeric" min="0" step="1" placeholder="입력하지 않아도 됩니다"></div></div><p class="muted small">누적 ${Number(b.completed_pages || 0)}${b.total_pages ? `/${Number(b.total_pages)}` : ''}쪽. 현재 페이지는 앞으로 도달한 위치만 반영합니다. 복습은 페이지를 비워 두세요.</p>`;
 }
 function readPages(b) {
   if (!b) return { pages: 0, current: null };
@@ -34,25 +34,16 @@ function readPages(b) {
   return { pages, current };
 }
 function problemFields(solvedId, wrongId) {
-  return `<div class="grid2"><div class="field"><label class="label" for="${solvedId}">풀이 문항 (선택)</label><input id="${solvedId}" type="number" min="0" step="1" value="0"></div><div class="field"><label class="label" for="${wrongId}">오답 문항 (선택)</label><input id="${wrongId}" type="number" min="0" step="1" value="0"></div></div>`;
+  return `<div class="grid2"><div class="field"><label class="label" for="${solvedId}">풀이 문항 (선택)</label><input id="${solvedId}" type="number" inputmode="numeric" min="0" step="1" value="0"></div><div class="field"><label class="label" for="${wrongId}">오답 문항 (선택)</label><input id="${wrongId}" type="number" inputmode="numeric" min="0" step="1" value="0"></div></div>`;
 }
 function readProblems(solvedId, wrongId) {
   const solved = countInput($(solvedId).value, '풀이'), wrong = countInput($(wrongId).value, '오답');
   if (wrong > solved) throw Error('오답 수는 풀이 수보다 클 수 없습니다.');
   return { solved, wrong };
 }
-async function saveForm(form, action) {
-  if (form.dataset.saving) return;
-  form.dataset.saving = 'true';
-  const buttons = [...form.querySelectorAll('button')];
-  buttons.forEach(b => b.disabled = true);
-  try { await action(); } catch (error) {
-    const migration = /record_book_progress|update_book_progress|delete_book_progress|total_pages|completed_pages|schema cache|PGRST202/i.test(error.message);
-    alert(migration ? 'Supabase에서 v0.7.3 로그 관리 마이그레이션 SQL을 먼저 실행하거나 스키마 캐시를 새로고침해 주세요.\n' + error.message : '저장 실패: ' + error.message);
-  } finally { delete form.dataset.saving; buttons.forEach(b => b.disabled = false); }
-}
+// saveForm(form, action, opts) lives in orbit.js (pending state, in-form error, input kept on failure).
 function bookCountFields(b) {
-  return `<div class="grid2"><div class="field"><label class="label" for="rbp">전체 페이지 수 (선택)</label><input id="rbp" type="number" min="1" step="1" value="${Number(b.total_pages) > 0 ? Number(b.total_pages) : ''}" placeholder="예: 240"></div><div class="field"><label class="label" for="rbt">전체 문항수 (선택)</label><input id="rbt" type="number" min="1" step="1" value="${Number(b.total_problems) > 0 ? Number(b.total_problems) : ''}" placeholder="모르면 비워 두세요"></div></div><p class="muted small">도서 API가 제공한 수치는 자동 입력됩니다. 없는 수치는 직접 입력하고 나중에 수정할 수 있습니다.</p>`;
+  return `<div class="grid2"><div class="field"><label class="label" for="rbp">전체 페이지 수 (선택)</label><input id="rbp" type="number" inputmode="numeric" min="1" step="1" value="${Number(b.total_pages) > 0 ? Number(b.total_pages) : ''}" placeholder="예: 240"></div><div class="field"><label class="label" for="rbt">전체 문항수 (선택)</label><input id="rbt" type="number" inputmode="numeric" min="1" step="1" value="${Number(b.total_problems) > 0 ? Number(b.total_problems) : ''}" placeholder="모르면 비워 두세요"></div></div><p class="muted small">도서 API가 제공한 수치는 자동 입력됩니다. 없는 수치는 직접 입력하고 나중에 수정할 수 있습니다.</p>`;
 }
 registerBook = function(b, m) {
   m.innerHTML = `<form class="modal-body" id="rb"><h3>책 등록</h3><p><b>${esc(b.title)}</b></p><div class="field"><label class="label" for="rbs">과목</label><select id="rbs">${subjectOptions(b.subject)}</select></div>${bookCountFields(b)}<div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">등록</button></div></form>`;
@@ -86,7 +77,7 @@ renderStudy = function() {
 function manualIso(date, time) { return time ? new Date(`${date}T${time}:00`).toISOString() : null; }
 function openManualStudy() {
   const m = $('#modal'), requestId = crypto.randomUUID();
-  m.innerHTML = `<form class="modal-body" id="manualStudyForm"><h3>개인공부 직접 기록</h3><p class="muted small">타이머 없이 공부한 시간도 남길 수 있습니다.</p><div class="field"><label class="label">과목</label><select id="msSubject">${subjectOptions()}</select></div><div class="field"><label class="label">문제집 연결 (선택)</label><select id="msBook"><option value="">연결 안 함</option>${data.books.filter(b=>b.status!=='archived').map(b=>`<option value="${b.id}">${esc(b.title)}</option>`).join('')}</select></div><div class="field"><label class="label">학습 날짜</label><input id="msDate" type="date" required value="${today()}"></div><div class="grid2"><div class="field"><label class="label">시작 시간 (선택)</label><input id="msStart" type="time"></div><div class="field"><label class="label">종료 시간 (선택)</label><input id="msEnd" type="time"></div></div><div class="field"><label class="label">학습 시간(분) <span class="muted">시간대를 입력하면 자동 계산</span></label><input id="msMinutes" type="number" min="1" step="1" placeholder="예: 45"></div><div id="manualBookFields"></div><div class="field"><label class="label">메모 (선택)</label><textarea id="msMemo"></textarea></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">기록 저장</button></div></form>`;
+  m.innerHTML = `<form class="modal-body" id="manualStudyForm"><h3>개인공부 직접 기록</h3><p class="muted small">타이머 없이 공부한 시간도 남길 수 있습니다.</p><div class="field"><label class="label" for="msSubject">과목</label><select id="msSubject">${subjectOptions()}</select></div><div class="field"><label class="label" for="msBook">문제집 연결 (선택)</label><select id="msBook"><option value="">연결 안 함</option>${data.books.filter(b=>b.status!=='archived').map(b=>`<option value="${b.id}">${esc(b.title)}</option>`).join('')}</select></div><div class="field"><label class="label" for="msDate">학습 날짜</label><input id="msDate" type="date" required value="${today()}"></div><div class="grid2"><div class="field"><label class="label" for="msStart">시작 시간 (선택)</label><input id="msStart" type="time"></div><div class="field"><label class="label" for="msEnd">종료 시간 (선택)</label><input id="msEnd" type="time"></div></div><div class="field"><label class="label" for="msMinutes">학습 시간(분) <span class="muted">시간대를 입력하면 자동 계산</span></label><input id="msMinutes" type="number" inputmode="numeric" min="1" step="1" placeholder="예: 45"></div><div id="manualBookFields"></div><div class="field"><label class="label" for="msMemo">메모 (선택)</label><textarea id="msMemo"></textarea></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">기록 저장</button></div></form>`;
   m.showModal();
   const refreshBookFields = () => { const b = bookById($('#msBook').value); $('#manualBookFields').innerHTML = b ? `${pageFields(b)}${problemFields('mss','msw')}` : problemFields('mss','msw'); };
   $('#msBook').onchange = refreshBookFields;
@@ -110,6 +101,7 @@ function openManualStudy() {
     const counts = readProblems('#mss','#msw'), b = bookById($('#msBook').value), pages = b ? readPages(b) : {pages:0,current:null};
     if (b) await addBookProgress(b.id,{date,...counts,...pages,minutes,memo:$('#msMemo').value.trim(),requestId,startedAt,endedAt,subject:$('#msSubject').value});
     else await sb('/rest/v1/study_sessions',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:requestId,user_id:session.user.id,book_id:null,subject:$('#msSubject').value,mode:'self',started_at:startedAt,ended_at:endedAt,minutes,solved_count:counts.solved,wrong_count:counts.wrong})});
+    rememberSubject($('#msSubject').value);
     m.close(); await loadData(); renderStudy();
   }); };
 }
@@ -121,7 +113,7 @@ function updateManualMinutes() {
 }
 openBookLog = function(id) {
   const b = bookById(id), m = $('#modal'), requestId = crypto.randomUUID();
-  m.innerHTML = `<form class="modal-body" id="bookLogForm"><h3>학습 기록</h3><p><b>${esc(b.title)}</b></p><div class="field"><label class="label" for="bld">날짜</label><input id="bld" type="date" required value="${today()}"></div>${pageFields(b)}${problemFields('bls','blw')}<div class="field"><label class="label" for="blm">시간(분)</label><input id="blm" type="number" min="0" step="1" value="0"></div><div class="field"><label class="label" for="bln">메모</label><textarea id="bln"></textarea></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">누적 저장</button></div></form>`;
+  m.innerHTML = `<form class="modal-body" id="bookLogForm"><h3>학습 기록</h3><p><b>${esc(b.title)}</b></p><div class="field"><label class="label" for="bld">날짜</label><input id="bld" type="date" required value="${today()}"></div>${pageFields(b)}${problemFields('bls','blw')}<div class="field"><label class="label" for="blm">시간(분) (선택)</label><input id="blm" type="number" inputmode="numeric" min="0" step="1" value="0"></div><div class="field"><label class="label" for="bln">메모 (선택)</label><textarea id="bln"></textarea></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">누적 저장</button></div></form>`;
   m.showModal();
   $('#bookLogForm').onsubmit = e => { e.preventDefault(); saveForm(e.currentTarget, async () => {
     await addBookProgress(id,{date:$('#bld').value,...readProblems('#bls','#blw'),...readPages(b),minutes:countInput($('#blm').value,'시간'),memo:$('#bln').value.trim(),requestId});
@@ -132,15 +124,18 @@ openTimerEnd = function() {
   if (!timer) return;
   const ms = timerElapsed(), minutes = Math.max(1,Math.round(ms/60000));
   const b = bookById(timer.bookId), m = $('#modal');
-  timer.requestId ||= crypto.randomUUID();
+  if (!timer.requestId) { timer.requestId = crypto.randomUUID(); saveTimer(); }
   const endedAt = new Date().toISOString();
-  m.innerHTML = `<form class="modal-body" id="timerEndForm"><h3>학습 종료</h3><p><b>${clock(ms)}</b> 공부했습니다.</p>${pageFields(b)}${problemFields('tes','tew')}<div class="field"><label class="label" for="tem">메모</label><textarea id="tem"></textarea></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">계속 공부</button><button class="primary">종료 저장</button></div></form>`;
+  // Solved/wrong/page inputs only make sense for a linked book; without one the end record is just time + optional memo.
+  m.innerHTML = `<form class="modal-body end-form" id="timerEndForm"><h3>학습 종료</h3><p><b>${clock(ms)}</b> 공부했습니다.</p>${b ? `${pageFields(b)}${problemFields('tes','tew')}` : ''}<div class="field"><label class="label" for="tem">메모 (선택)</label><textarea id="tem" rows="2"></textarea></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">계속 공부</button><button class="primary">종료 저장</button></div></form>`;
   m.showModal();
   $('#timerEndForm').onsubmit = e => { e.preventDefault(); saveForm(e.currentTarget, async () => {
-    const counts = readProblems('#tes','#tew');
+    const counts = b ? readProblems('#tes','#tew') : { solved: 0, wrong: 0 };
     if (b) await addBookProgress(b.id,{...counts,...readPages(b),minutes,memo:$('#tem').value.trim(),requestId:timer.requestId,startedAt:timer.startedAt,endedAt,subject:timer.subject});
     else await sb('/rest/v1/study_sessions',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({id:timer.requestId,user_id:session.user.id,book_id:null,subject:timer.subject,mode:'self',started_at:timer.startedAt,ended_at:endedAt,minutes,solved_count:counts.solved,wrong_count:counts.wrong})});
-    timer=null; clearInterval(timerTick); m.close(); await loadData(); renderStudy();
+    rememberSubject(timer.subject);
+    clearTimer(); m.close(); renderStudy();
+    try { await loadData(); renderStudy(); } catch (error) { toast('저장은 완료됐지만 목록을 새로 불러오지 못했습니다.'); }
   }); };
 };
 bookCard = function(b) {
@@ -159,7 +154,7 @@ function progressLogById(id) { return data.bookLogs.find(l=>l.id===id); }
 function editBookProgress(id) {
   const l = progressLogById(id), b = bookById(l?.book_id), m = $('#modal');
   if (!l || !b) return;
-  m.innerHTML = `<form class="modal-body" id="editLogForm"><h3>학습 기록 수정</h3><p><b>${esc(b.title)}</b></p><div class="field"><label class="label">날짜</label><input id="elDate" type="date" required value="${esc(l.log_date||today())}"></div><div class="grid2"><div class="field"><label class="label">학습한 페이지 수</label><input id="elPages" type="number" min="0" step="1" value="${Number(l.pages_added||0)}"></div><div class="field"><label class="label">현재 도달 페이지 (선택)</label><input id="elCurrent" type="number" min="0" step="1" value="${l.current_page == null ? '' : Number(l.current_page)}"></div></div>${problemFields('elSolved','elWrong')}<div class="field"><label class="label">시간(분)</label><input id="elMinutes" type="number" min="0" step="1" value="${Number(l.minutes||0)}"></div><div class="field"><label class="label">메모</label><textarea id="elMemo">${esc(l.memo||'')}</textarea></div><p class="muted small">수정 후 문제집의 누적 통계도 이 로그들을 기준으로 다시 계산됩니다.</p><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">수정 저장</button></div></form>`;
+  m.innerHTML = `<form class="modal-body" id="editLogForm"><h3>학습 기록 수정</h3><p><b>${esc(b.title)}</b></p><div class="field"><label class="label" for="elDate">날짜</label><input id="elDate" type="date" required value="${esc(l.log_date||today())}"></div><div class="grid2"><div class="field"><label class="label" for="elPages">학습한 페이지 수</label><input id="elPages" type="number" inputmode="numeric" min="0" step="1" value="${Number(l.pages_added||0)}"></div><div class="field"><label class="label" for="elCurrent">현재 도달 페이지 (선택)</label><input id="elCurrent" type="number" inputmode="numeric" min="0" step="1" value="${l.current_page == null ? '' : Number(l.current_page)}"></div></div>${problemFields('elSolved','elWrong')}<div class="field"><label class="label" for="elMinutes">시간(분)</label><input id="elMinutes" type="number" inputmode="numeric" min="0" step="1" value="${Number(l.minutes||0)}"></div><div class="field"><label class="label" for="elMemo">메모 (선택)</label><textarea id="elMemo">${esc(l.memo||'')}</textarea></div><p class="muted small">수정 후 문제집의 누적 통계도 이 로그들을 기준으로 다시 계산됩니다.</p><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">수정 저장</button></div></form>`;
   m.showModal();
   $('#editLogForm').onsubmit = e => { e.preventDefault(); saveForm(e.currentTarget, async () => {
     const current = countInput($('#elCurrent').value, '현재 페이지', true);

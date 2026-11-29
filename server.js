@@ -24,6 +24,7 @@ const mime = {
   ".webmanifest": "application/manifest+json; charset=utf-8",
   ".svg": "image/svg+xml; charset=utf-8",
   ".png": "image/png",
+  ".webp": "image/webp",
   ".ico": "image/x-icon"
 };
 
@@ -92,7 +93,8 @@ async function handleBookSearch(url, res) {
 
 async function serveStatic(url, res) {
   let requestPath = decodeURIComponent(url.pathname);
-  if (requestPath === "/") requestPath = "/index.html";
+  if (requestPath === "/voca") requestPath = "/voca/";
+  if (requestPath.endsWith("/")) requestPath += "index.html";
   const normalized = path.normalize(requestPath).replace(/^(\.\.[/\\])+/, "");
   const filePath = path.join(root, normalized);
   if (!filePath.startsWith(root)) return sendText(res, 403, "Forbidden");

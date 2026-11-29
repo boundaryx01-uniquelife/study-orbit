@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+  <meta name="theme-color" content="#FFF6E5" />
+  <title>Voca Battle · STUDY ORBIT</title>
+  <link rel="icon" type="image/png" href="/icons/icon-192.png" />
+  <link rel="apple-touch-icon" href="/icons/apple-touch-icon.png" />
+  <link rel="stylesheet" href="/voca/voca.css?v=0.5.0" />
+</head>
+<body class="voca">
+  <div id="appShell">
+    <header class="vhero">
+      <img src="/img/logo.webp" alt="" class="vlogo" width="56" height="56" />
+      <div>
+        <p class="eyebrow">STUDY ORBIT</p>
+        <h1>Voca Battle</h1>
+        <a class="back" href="/">← ORBIT로 돌아가기</a>
+      </div>
+    </header>
+    <p id="notice" role="alert" hidden></p>
+    <main id="view" aria-live="polite"><section class="panel loading"><span class="spinner" aria-hidden="true"></span><p>불러오는 중…</p></section></main>
+  </div>
+  <nav class="vtabs" aria-label="Voca Battle 메뉴" hidden>
+    <a href="#dashboard"><img src="/img/tabs/dashboard.webp" alt="" aria-hidden="true"><span>통계</span></a>
+    <a href="#decks"><img src="/img/tabs/decks.webp" alt="" aria-hidden="true"><span>단어장</span></a>
+    <a href="#battle" aria-label="대결 기록"><img src="/img/tabs/battle.webp" alt="" aria-hidden="true"><span>기록</span></a>
+    <a href="#tickets" aria-label="시간 주머니"><img src="/img/tabs/tickets.webp" alt="" aria-hidden="true"><span>주머니</span></a>
+    <a href="#characters"><img src="/img/tabs/characters.webp" alt="" aria-hidden="true"><span>캐릭터</span></a>
+  </nav>
+  <div id="toast" role="status" hidden></div>
+  <dialog id="result" aria-labelledby="resultTitle"></dialog>
+  <script type="module" src="/voca/js/app.js?v=0.5.0"></script>
+</body>
+</html>

@@ -27,7 +27,7 @@ export function summarize(characters, battles, tickets, uses) {
     }
   }
   for (const t of tickets) { const s = stats.get(t.character_id); if (s) s.issued += t.minutes; }
-  for (const u of uses) { const s = stats.get(u.character_id); if (s) s.used += u.minutes; }
+  for (const u of uses) { const s = stats.get(u.character_id); if (s && !u.canceled_at) s.used += u.minutes; }
   for (const s of stats.values()) s.left = s.issued - s.used;
   return stats;
 }
@@ -44,7 +44,7 @@ export function monthly(battles, tickets, uses, today, count = 6) {
   const add = (date, key, amount) => { const row = byMonth.get(String(date || '').slice(0, 7)); if (row) row[key] += amount; };
   for (const b of battles) add(b.played_on, 'battles', 1);
   for (const t of tickets) add(playedOn.get(t.battle_id), 'issued', t.minutes);
-  for (const u of uses) add(u.used_on, 'used', u.minutes);
+  for (const u of uses) if (!u.canceled_at) add(u.used_on, 'used', u.minutes);
   return rows;
 }
 

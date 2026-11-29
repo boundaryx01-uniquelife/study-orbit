@@ -28,7 +28,7 @@ function deckCard(deck, data, ctx) {
     ${rows || '<p class="muted small">아직 이 단어장으로 본 시험이 없습니다.</p>'}
     ${review.length ? `<div class="stack tight"><strong class="small">다시 대결 추천 (최근 정답률 ${REVIEW_BELOW}% 미만)</strong>${review.map(r =>
       `<button type="button" class="ghost small" data-start="${esc(deck.id)}" data-day="${r.day}">Day ${r.day} · ${esc(byId(r.characterId)?.name)} ${r.latest}%</button>`).join('')}</div>` : ''}
-    <div class="grid3">${deck.archived ? '<span></span>' : `<button type="button" class="primary small" data-start="${esc(deck.id)}">대결</button>`}
+    <div class="actions">${deck.archived ? '' : `<button type="button" class="primary small" data-start="${esc(deck.id)}">대결</button>`}
       <button type="button" class="ghost small" data-deck-edit="${esc(deck.id)}">수정</button>
       <button type="button" class="ghost small" data-archive="${esc(deck.id)}">${deck.archived ? '다시 사용' : '보관'}</button></div></section>`;
 }
@@ -39,10 +39,11 @@ export function decksView(data, state, ctx) {
   const v = editing || state.picked || {};
   const search = editing ? '' : `<form class="panel light stack" id="searchForm"><h2>단어장 찾기</h2>
     <label>책 제목<input name="q" required value="${esc(state.query)}" placeholder="예: 능률 보카"></label>
-    <button class="primary">검색</button><div id="searchResults">${searchResults(state.results, esc)}</div></form>`;
+    <p class="form-msg" role="alert" hidden></p><button class="primary">검색</button><div id="searchResults">${searchResults(state.results, esc)}</div></form>`;
   const form = `<form class="panel light stack" id="deckForm"><h2>${editing ? '단어장 수정' : '단어장 등록'}</h2>
     <label>단어장 이름<input name="title" maxlength="80" required value="${esc(v.title)}"></label>
     <label>전체 Day 수<input name="total_units" type="number" inputmode="numeric" min="1" max="500" required value="${esc(v.total_units)}" placeholder="예: 40"></label>
+    <p class="form-msg" role="alert" hidden></p>
     <button class="primary">${editing ? '수정 저장' : '등록'}</button>
     ${editing || state.picked ? '<button type="button" class="ghost" data-deck-edit="">취소</button>' : ''}</form>`;
   const sorted = [...data.decks].sort((a, b) => a.archived - b.archived);

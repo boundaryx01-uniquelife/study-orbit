@@ -27,6 +27,10 @@ test('summaries count results and free time per character', () => {
     { month: '2026-11', battles: 2, issued: 10, used: 10 },
   ]);
   assert.equal(monthly([], [], [], '2026-02-15', 3)[0].month, '2025-12');
+  // 취소된 사용은 쓴 시간에 넣지 않는다.
+  const withCanceled = [...uses, { character_id: 'a', minutes: 7, used_on: '2026-11-03', canceled_at: '2026-11-04T00:00:00Z' }];
+  assert.deepEqual(summarize(characters, battles, tickets, withCanceled).get('a'), { win: 2, draw: 1, loss: 0, issued: 20, used: 10, left: 10 });
+  assert.equal(monthly(battles, tickets, withCanceled, '2026-11-29', 2)[1].used, 10);
 });
 
 test('deck progress, accuracy and review recommendations', () => {

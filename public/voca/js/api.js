@@ -58,7 +58,7 @@ async function request(path, { method = 'GET', body, headers = {} } = {}, retry 
     let error = {};
     try { error = JSON.parse(text); } catch { /* 본문이 JSON이 아니면 그대로 보여 준다 */ }
     if (['PGRST205', 'PGRST202', '42P01'].includes(error.code)) {
-      throw Error('Voca Battle DB가 아직 없습니다. supabase/migrations의 20261129_voca_battle.sql, 20261129_voca_decks.sql을 차례로 실행해 주세요.');
+      throw Error('Voca Battle DB가 아직 없습니다. supabase/migrations의 20261129_voca_battle.sql, 20261129_voca_decks.sql, 20261129_voca_time_pouch.sql을 차례로 실행해 주세요.');
     }
     throw Error(error.message || text || `HTTP ${r.status}`);
   }

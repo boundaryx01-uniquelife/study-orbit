@@ -1,0 +1,318 @@
+import { useState } from 'react';
+import { categoryEmoji, getPagesRead } from '../utils/scoring';
+import { formatTimeKorean } from '../utils/kst';
+
+const DEFAULT_SHOW = 3;
+
+// ── 개별 세션 로그 (접혔을 때 사용) ───────────────────────
+function SessionItem({ log, onEdit, onDelete, deletingId }) {
+  const pagesRead = getPagesRead(log);
+  const pageLabel = log.startPage != null
+    ? `${log.startPage}~${log.endPage}쪽 (${pagesRead}쪽)`
+    : `${pagesRead}쪽`;
+
+  return (
+    <div style={{
+      display: 'flex', alignItems: 'flex-start', gap: 10,
+      padding: '10px 0', borderTop: '1px solid #F3F4F6',
+    }}>
+      <div style={{ flex: 1, minWidth: 0 }}>
+        <div style={{ fontSize: 13, color: '#374151', fontWeight: 500 }}>{pageLabel}</div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 2, fontSize: 11, color: '#9CA3AF', flexWrap: 'wrap' }}>
+          {log.readDate && <span>{log.readDate}{log.readTime ? ` ${formatTimeKorean(log.readTime)}` : ''}</span>}
+          {log.memo && <span style={{ fontStyle: 'italic' }}>"{log.memo}"</span>}
+        </div>
+      </div>
+      <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
+        <span style={{ fontSize: 12, fontWeight: 700, color: '#059669' }}>+{log.score ?? 0}점</span>
+        <div style={{ display: 'flex', gap: 2 }}>
+          <button onClick={() => onEdit(log)} title="수정"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, padding: '2px 4px', color: '#5B4FCF' }}>✏️</button>
+          <button onClick={() => onDelete(log.id)} disabled={deletingId === log.id} title="삭제"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, padding: '2px 4px', color: '#EF4444' }}>
+            {deletingId === log.id ? '⏳' : '🗑️'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ── 완독 도서 카드 (제목별로 묶인 세션들) ─────────────────
+function BookCard({ title, sessions, onEdit, onDelete, deletingId }) {
+  const [open, setOpen] = useState(false);
+
+  const totalPages   = sessions.reduce((s, l) => s + getPagesRead(l), 0);
+  const totalScore   = sessions.reduce((s, l) => s + (l.score ?? 0), 0);
+  const category     = sessions[0]?.category;
+  const completedLog = sessions.find(l => l.completed) ?? sessions[0];
+  const completedDate = completedLog?.readDate ?? '';
+  const firstDate     = [...sessions].sort((a, b) => (a.readDate ?? '') < (b.readDate ?? '') ? -1 : 1)[0]?.readDate;
+  const dateRange     = firstDate && completedDate && firstDate !== completedDate
+    ? `${firstDate} ~ ${completedDate}`
+    : completedDate;
+
+  return (
+    <div style={{
+      borderRadius: 14, border: '1px solid #D1FAE5',
+      background: open ? '#F0FDF4' : '#fff',
+      marginBottom: 8, overflow: 'hidden',
+      transition: 'background 0.2s',
+    }}>
+      {/* 카드 헤더 — 클릭으로 펼치기 */}
+      <button
+        onClick={() => setOpen(v => !v)}
+        style={{
+          width: '100%', display: 'flex', alignItems: 'center', gap: 12,
+          padding: '14px 16px', background: 'none', border: 'none',
+          cursor: 'pointer', textAlign: 'left',
+        }}
+      >
+        <div style={{
+          width: 40, height: 40, borderRadius: 10, flexShrink: 0,
+          background: 'linear-gradient(135deg,#10B981,#6EE7B7)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20,
+        }}>
+          {categoryEmoji(category)}
+        </div>
+
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{
+            fontWeight: 800, fontSize: 14, color: '#1E1B4B',
+            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+          }}>{title}</div>
+          <div style={{ fontSize: 11, color: '#6B7280', marginTop: 2 }}>
+            {dateRange && <span>{dateRange} · </span>}
+            {sessions.length}회 세션 · {totalPages.toLocaleString()}쪽
+          </div>
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0, gap: 4 }}>
+          <span style={{
+            background: '#D1FAE5', color: '#065F46',
+            fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 99,
+          }}>+{totalScore.toLocaleString()}점</span>
+          <span style={{ fontSize: 11, color: '#9CA3AF' }}>{open ? '▲ 접기' : '▼ 세션 보기'}</span>
+        </div>
+      </button>
+
+      {/* 세션 목록 */}
+      {open && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <div style={{ fontSize: 11, color: '#6B7280', fontWeight: 600, marginBottom: 4 }}>
+            📋 독서 세션 ({sessions.length}회)
+          </div>
+          {sessions.map(log => (
+            <SessionItem
+              key={log.id} log={log}
+              onEdit={onEdit} onDelete={onDelete} deletingId={deletingId}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ── 읽는 중 도서 카드 (제목별로 묶인 세션들 + 진행률) ────
+function ReadingBookCard({ title, sessions, onEdit, onDelete, deletingId }) {
+  const [open, setOpen] = useState(false);
+
+  const totalPagesRead = sessions.reduce((s, l) => s + getPagesRead(l), 0);
+  const totalScore     = sessions.reduce((s, l) => s + (l.score ?? 0), 0);
+  const category       = sessions[0]?.category;
+  const latest         = sessions[0]; // 최신 세션 (내림차순 정렬됨)
+  const progressPct    = latest?.totalPages && latest?.endPage
+    ? Math.round((latest.endPage / latest.totalPages) * 100)
+    : null;
+  const lastDate = latest?.readDate ?? '';
+
+  return (
+    <div style={{
+      borderRadius: 14, border: '1px solid #DDD6FE',
+      background: open ? '#F5F3FF' : '#fff',
+      marginBottom: 8, overflow: 'hidden',
+      transition: 'background 0.2s',
+    }}>
+      <button
+        onClick={() => setOpen(v => !v)}
+        style={{
+          width: '100%', display: 'flex', alignItems: 'center', gap: 12,
+          padding: '14px 16px', background: 'none', border: 'none',
+          cursor: 'pointer', textAlign: 'left',
+        }}
+      >
+        <div style={{
+          width: 40, height: 40, borderRadius: 10, flexShrink: 0,
+          background: 'linear-gradient(135deg,#5B4FCF,#9B59D0)',
+          display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20,
+        }}>
+          {categoryEmoji(category)}
+        </div>
+
+        <div style={{ flex: 1, minWidth: 0 }}>
+          <div style={{
+            fontWeight: 800, fontSize: 14, color: '#1E1B4B',
+            whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
+          }}>{title}</div>
+          <div style={{ fontSize: 11, color: '#6B7280', marginTop: 2 }}>
+            {lastDate && <span>{lastDate} · </span>}
+            {sessions.length}회 세션 · {totalPagesRead.toLocaleString()}쪽 읽음
+          </div>
+          {progressPct != null && (
+            <div style={{ marginTop: 5 }}>
+              <div style={{ height: 4, background: '#E5E7EB', borderRadius: 99, overflow: 'hidden' }}>
+                <div style={{
+                  height: '100%', borderRadius: 99, width: `${progressPct}%`,
+                  background: 'linear-gradient(90deg,#5B4FCF,#9B59D0)',
+                }} />
+              </div>
+              <span style={{ fontSize: 10, color: '#9CA3AF' }}>{progressPct}% 진행</span>
+            </div>
+          )}
+        </div>
+
+        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0, gap: 4 }}>
+          <span style={{
+            background: '#EDE9FE', color: '#5B4FCF',
+            fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 99,
+          }}>+{totalScore.toLocaleString()}점</span>
+          <span style={{ fontSize: 11, color: '#9CA3AF' }}>{open ? '▲ 접기' : '▼ 세션 보기'}</span>
+        </div>
+      </button>
+
+      {open && (
+        <div style={{ padding: '0 16px 12px' }}>
+          <div style={{ fontSize: 11, color: '#6B7280', fontWeight: 600, marginBottom: 4 }}>
+            📋 독서 세션 ({sessions.length}회)
+          </div>
+          {sessions.map(log => (
+            <SessionItem
+              key={log.id} log={log}
+              onEdit={onEdit} onDelete={onDelete} deletingId={deletingId}
+            />
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ReadingSection({ books, onEdit, onDelete, deletingId }) {
+  const [expanded, setExpanded] = useState(false);
+  const visible = expanded ? books : books.slice(0, DEFAULT_SHOW);
+  const hidden  = books.length - DEFAULT_SHOW;
+
+  return (
+    <>
+      <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0 10px', marginTop: 4 }}>
+        <span style={{ fontSize: 16 }}>📖</span>
+        <span style={{ fontWeight: 700, fontSize: 14, color: '#5B4FCF' }}>읽는 중</span>
+        <span style={{ background: '#5B4FCF20', color: '#5B4FCF', fontSize: 12, fontWeight: 700, padding: '1px 8px', borderRadius: 99 }}>
+          {books.length}권
+        </span>
+        <span style={{ fontSize: 11, color: '#9CA3AF', marginLeft: 2 }}>클릭하면 세션 기록을 볼 수 있어요</span>
+      </div>
+      {visible.map(({ title, sessions }) => (
+        <ReadingBookCard
+          key={title} title={title} sessions={sessions}
+          onEdit={onEdit} onDelete={onDelete} deletingId={deletingId}
+        />
+      ))}
+      {books.length > DEFAULT_SHOW && (
+        <button onClick={() => setExpanded(v => !v)} style={{
+          width: '100%', padding: '9px 0', marginTop: 6,
+          background: '#5B4FCF10', border: '1px solid #5B4FCF30',
+          borderRadius: 10, color: '#5B4FCF', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+        }}>
+          {expanded ? '▲ 접기' : `▼ 더 보기 (${hidden}권 더)`}
+        </button>
+      )}
+    </>
+  );
+}
+
+// ── 메인 ──────────────────────────────────────────────────
+export default function LogList({ logs, onEdit, onDelete, deletingId }) {
+  const [showAll, setShowAll] = useState(false);
+  const BOOK_DEFAULT = 5;
+
+  if (logs.length === 0) {
+    return <p className="empty-msg">📭 아직 기록이 없어요.<br />첫 번째 독서 기록을 추가해 보세요!</p>;
+  }
+
+  // 완독된 제목 집합 (completed:true 가 하나라도 있는 제목)
+  const completedTitles = new Set(logs.filter(l => l.completed).map(l => l.title));
+
+  // 읽는 중: 완독된 적 없는 제목의 모든 로그를 제목별로 그룹화
+  const readingMap = new Map();
+  for (const log of logs) {
+    if (completedTitles.has(log.title)) continue;
+    if (!readingMap.has(log.title)) readingMap.set(log.title, []);
+    readingMap.get(log.title).push(log);
+  }
+  const reading = [...readingMap.entries()]
+    .map(([title, sessions]) => ({
+      title,
+      sessions: sessions.sort((a, b) => (a.readDate ?? '') > (b.readDate ?? '') ? -1 : 1),
+      lastDate: sessions.map(s => s.readDate ?? '').sort().reverse()[0] ?? '',
+    }))
+    .sort((a, b) => b.lastDate > a.lastDate ? 1 : -1);
+
+  // 완독: 해당 제목의 모든 세션 포함 (이전 세션들도 completed:false일 수 있음)
+  const completedLogsAll = logs.filter(l => completedTitles.has(l.title));
+  const bookMap = new Map();
+  for (const log of completedLogsAll) {
+    if (!bookMap.has(log.title)) bookMap.set(log.title, []);
+    bookMap.get(log.title).push(log);
+  }
+  // 완독일 기준 최신순 정렬
+  const books = [...bookMap.entries()]
+    .map(([title, sessions]) => ({
+      title,
+      sessions: sessions.sort((a, b) => (a.readDate ?? '') > (b.readDate ?? '') ? -1 : 1),
+      lastDate: sessions.map(s => s.readDate ?? '').sort().reverse()[0] ?? '',
+    }))
+    .sort((a, b) => b.lastDate > a.lastDate ? 1 : -1);
+
+  const visibleBooks = showAll ? books : books.slice(0, BOOK_DEFAULT);
+  const hiddenCount  = books.length - BOOK_DEFAULT;
+
+  return (
+    <div>
+      {reading.length > 0 && (
+        <ReadingSection books={reading} onEdit={onEdit} onDelete={onDelete} deletingId={deletingId} />
+      )}
+
+      {books.length > 0 && (
+        <>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0 10px', marginTop: 4 }}>
+            <span style={{ fontSize: 16 }}>✅</span>
+            <span style={{ fontWeight: 700, fontSize: 14, color: '#059669' }}>완독</span>
+            <span style={{ background: '#05966920', color: '#059669', fontSize: 12, fontWeight: 700, padding: '1px 8px', borderRadius: 99 }}>
+              {books.length}권
+            </span>
+            <span style={{ fontSize: 11, color: '#9CA3AF', marginLeft: 2 }}>클릭하면 세션 기록을 볼 수 있어요</span>
+          </div>
+
+          {visibleBooks.map(({ title, sessions }) => (
+            <BookCard
+              key={title} title={title} sessions={sessions}
+              onEdit={onEdit} onDelete={onDelete} deletingId={deletingId}
+            />
+          ))}
+
+          {books.length > BOOK_DEFAULT && (
+            <button onClick={() => setShowAll(v => !v)} style={{
+              width: '100%', padding: '9px 0', marginTop: 2,
+              background: '#05966910', border: '1px solid #05966930',
+              borderRadius: 10, color: '#059669', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+            }}>
+              {showAll ? '▲ 접기' : `▼ 더 보기 (${hiddenCount}권 더)`}
+            </button>
+          )}
+        </>
+      )}
+    </div>
+  );
+}

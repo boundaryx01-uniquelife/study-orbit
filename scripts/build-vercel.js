@@ -16,4 +16,4 @@ for (const file of ["orbit-progress.js", "orbit-archive.js", "orbit-buttons.css"
 const blHtml = await fs.readFile(path.join(publicDir, "bookleader/index.html"), "utf8");
 for (const [, ref] of blHtml.matchAll(/(?:src|href)="\/bookleader\/([^"]+)"/g)) await fs.access(path.join(publicDir, "bookleader", ref));
 
-console.log("Vercel build: STUDY ORBIT v0.9 public assets ready");
+console.log("Vercel build: STUDY ORBIT v0.9.2 public assets ready");

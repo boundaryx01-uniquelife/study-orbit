@@ -1,3 +1,4 @@
+import { textOn } from '../utils/contrast';
 import { LEAGUES } from '../utils/league';
 
 export default function LeagueCard({ leagueInfo, totalCompleted }) {
@@ -97,7 +98,7 @@ export function AllLeaguesList({ completedCount }) {
             <span className="league-list-emoji">{league.emoji}</span>
             <span className="league-list-name" style={{ color: isActive ? 'var(--text)' : undefined }}>
               {league.name} 리그
-              {isActive && <span style={{ marginLeft: 6, fontSize: 11, background: league.color, color: '#fff', padding: '1px 6px', borderRadius: 10 }}>현재</span>}
+              {isActive && <span style={{ marginLeft: 6, fontSize: 11, background: league.color, color: textOn(league.color), padding: '1px 6px', borderRadius: 10 }}>현재</span>}
             </span>
             <span className="league-list-target">{league.threshold}권</span>
             {isDone && <span className="league-list-check">✅</span>}

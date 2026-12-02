@@ -1,6 +1,6 @@
 {
   "name": "study-orbit",
-  "version": "0.7.7",
+  "version": "0.9.2",
   "private": true,
   "type": "module",
   "scripts": {

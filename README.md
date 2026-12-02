@@ -1,93 +1,73 @@
-# STUDY ORBIT v0.7.2
+# STUDY ORBIT
 
-페이지 진행률·문항 정확도·PWA 아이콘 업데이트: [적용 및 검증 안내](docs/PATCH_V072.md)
+특목고·과학고·영재학교 준비 학생을 위한 설치형 웹앱(PWA) 학습 기록장입니다.
 
-**기존 사용자는 v0.7.2 마이그레이션 SQL을 먼저 실행하세요.** 신규 설치는 최신 schema.sql을 실행합니다.
+**Record less. Learn more.** 기록은 짧게, 학습은 깊게.
+제품 원칙은 [docs/PRODUCT_PRINCIPLES.md](docs/PRODUCT_PRINCIPLES.md)와 [AGENTS.md](AGENTS.md)를 따릅니다.
 
-# 초기 설치 안내 (v0.5 기반)
+## 구성
 
-특목고, 과학고, 한국과학영재학교 준비 학생을 위한 PWA 학습기록장입니다.
+| 화면 | 주소 | 만든 방식 |
+|---|---|---|
+| ORBIT 본체 (오늘·학습·문제집·리포트·기록관) | `/` | 순수 JS (`public/orbit*.js`) |
+| Voca Battle (단어 대결) | `/voca/` | 순수 JS (`public/voca/`) |
+| 북리더 리그 (독서 기록) | `/bookleader/` | React + Vite (`apps/bookleader` → 빌드 결과 `public/bookleader`) |
 
-## 핵심 원칙
+세 화면 모두 같은 STUDY ORBIT 로그인(Supabase Auth)과 같은 Supabase DB를 씁니다. 모든 표는 본인 기록만 보이도록 권한 규칙(RLS)이 걸려 있습니다.
 
-**Record less. Learn more.**  
-기록은 짧게, 학습은 깊게.
-
-## v0.5-webdb 변화
-
-- localStorage 사용자 DB 폐기
-- Supabase Auth 로그인/회원가입 도입
-- Supabase Postgres에 문제집, 목표, 학습 세션, 기억할 문제 저장
-- RLS 정책으로 사용자별 데이터 분리
-- Kakao Book Search API 프록시 유지
-- 프론트 코드에 API 키를 직접 저장하지 않음
-
-## 1. Supabase SQL 실행
-
-Supabase Dashboard > SQL Editor에서 아래 파일 전체를 실행합니다.
+## 폴더
 
 ```text
-supabase/schema.sql
+public/            배포되는 화면 (Vercel outputDirectory)
+apps/bookleader/   북리더 원본 소스 (빌드하면 public/bookleader로 나옴)
+api/               Vercel 서버 함수: 설정, 카카오 책 검색, 도서관 정보나루 프록시
+lib/               서버 함수가 함께 쓰는 코드
+server.js          로컬 개발 서버 (api/와 같은 경로를 흉내 냄)
+supabase/          schema.sql(신규 설치용)과 migrations/(기존 DB 갱신용)
+scripts/           배포 점검, 북리더 기록 이전 스크립트
+tests/             node --test 테스트 (PGlite로 DB 규칙까지 검사)
+docs/              설계·설정 문서 (옛 패치 노트는 docs/history)
 ```
 
-## 2. 환경변수 설정
+## 환경변수
+
+로컬은 `.env`(`.env.example` 복사), 배포는 Vercel 프로젝트 환경변수에 넣습니다.
+
+| 이름 | 용도 |
+|---|---|
+| `SUPABASE_URL` | Supabase 프로젝트 주소 |
+| `SUPABASE_ANON_KEY` | Supabase 공개(anon) 키 |
+| `KAKAO_REST_API_KEY` | 문제집 검색 (카카오 책 검색) |
+| `LIBRARY_API_KEY` | 북리더 도서관 소장·대출 조회 (도서관 정보나루) |
+
+`service_role` 키는 절대 넣지 않습니다. 키는 서버에만 있고 브라우저로 보내지 않습니다.
+
+## 실행
 
 ```powershell
-cd C:\DEV\study-orbit
-copy .env.example .env
-notepad .env
+npm install
+npm run dev        # http://localhost:8000
+npm test           # DB 규칙·계산 테스트 (브라우저 불필요)
+npm run test:ui    # 화면 흐름 테스트 (가짜 Supabase + 브라우저)
+npm run build      # 배포 전 파일 점검
 ```
 
-`.env`에 입력:
+`test:ui`는 메모리 DB인 `tests/ui/fake-supabase.js`를 띄우므로 운영 DB에 닿지 않습니다. 브라우저는 설치된 Chrome·Edge를 쓰고, 없으면 `npx playwright-core install chromium`으로 받습니다. 특정 브라우저는 `UI_BROWSER_CHANNEL=msedge`처럼 고릅니다.
 
-```env
-KAKAO_REST_API_KEY=카카오_REST_API_키
-SUPABASE_URL=https://프로젝트ref.supabase.co
-SUPABASE_ANON_KEY=supabase_anon_public_key
-PORT=8000
-```
-
-`service_role key`는 절대 넣지 않습니다.
-
-## 3. 실행
+북리더 화면을 고쳤다면 다시 빌드해서 결과물을 함께 커밋합니다.
 
 ```powershell
-npm run dev
+cd apps/bookleader
+npm install
+npm run build      # public/bookleader 갱신
 ```
 
-브라우저:
+## DB 변경
 
-```text
-http://localhost:8000
-```
+- 신규 설치: `supabase/schema.sql` 실행 후 `supabase/migrations/`를 날짜 순서로 실행
+- 기존 DB: 아직 적용하지 않은 `supabase/migrations/` 파일만 날짜 순서로 실행
+- 표를 바꿀 때는 누적 학습 기록이 보존되는지 먼저 확인합니다.
 
-## 정상 메시지
+## 북리더 옛 기록 이전
 
-```text
-STUDY ORBIT v0.5-webdb running at http://localhost:8000
-Kakao REST API key: loaded
-Supabase URL: loaded
-Supabase anon key: loaded
-```
-
-## 자동 테스트
-
-```powershell
-npm test          # DB 규칙·계산 (브라우저 불필요)
-npm run test:ui   # 화면 흐름 (가짜 Supabase + 브라우저)
-```
-
-`test:ui`는 `tests/ui/fake-supabase.js`(메모리 DB)를 띄우므로 운영 DB에 닿지 않습니다. 브라우저는 설치된 Chrome·Edge를 쓰며, 없으면 `npx playwright-core install chromium`으로 받습니다. 특정 브라우저는 `UI_BROWSER_CHANNEL=msedge`로 고릅니다.
-
-## 테스트 체크리스트
-
-1. 회원가입
-2. 로그인
-3. 오늘 목표 추가
-4. 문제집 검색
-5. 문제집 등록
-6. 개인공부 타이머 기록
-7. 학원 숙제 기록
-8. 리포트 반영
-9. 로그아웃 후 재로그인
-10. 데이터 유지 확인
+옛 Firebase 북리더 기록은 2026-12-02에 Supabase로 옮겼습니다. 다시 옮겨야 하면 `scripts/bookleader-import.js`로 SQL을 만듭니다. 여러 번 실행해도 중복되지 않고 새 기록만 더해집니다. 백업 파일에는 개인 기록이 들어 있으므로 저장소에 넣지 않습니다.

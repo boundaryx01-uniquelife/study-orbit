@@ -31,7 +31,8 @@ afterEach(async () => {
 
 test('로그인 전에는 ORBIT 로그인 안내를 보여 준다', async () => {
   view = await h.open('/bookleader/', { loggedIn: false });
-  await view.page.getByText('STUDY ORBIT에 먼저 로그인해 주세요.').waitFor({ timeout: T });
+  await view.page.locator('.gate-title', { hasText: '로그인이 필요해요' }).waitFor({ timeout: T });
+  assert.equal(await view.page.locator('a.gate-btn').getAttribute('href'), '/');
 });
 
 test('대시보드가 기록과 함께 렌더되고 하단 탭으로 이동한다', async () => {

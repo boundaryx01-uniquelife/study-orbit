@@ -1,4 +1,5 @@
 import { bookCounts } from "../lib/book-metadata.js";
+import { requireUser, LOGIN_REQUIRED } from "../lib/require-user.js";
 function cleanTitle(title) {
   return String(title || "").replace(/<[^>]*>/g, "").trim();
 }
@@ -13,6 +14,10 @@ function guessSubject(query) {
 }
 
 export default async function handler(req, res) {
+  if (!(await requireUser(req.headers.authorization))) {
+    res.status(401).json(LOGIN_REQUIRED);
+    return;
+  }
   const key = process.env.KAKAO_REST_API_KEY;
 
   if (!key) {

@@ -1,9 +1,8 @@
 // 도서관 정보나루 API — 키는 STUDY ORBIT 서버(/api/library)가 붙인다.
+import { orbitApi } from "../data/orbitStore";
 async function apiGet(endpoint, params) {
   const qs = new URLSearchParams({ endpoint, ...params });
-  const res = await fetch(`/api/library?${qs}`);
-  if (!res.ok) throw new Error(`HTTP ${res.status}`);
-  return res.json();
+  return orbitApi(`/api/library?${qs}`);
 }
 
 // 책 제목으로 도서 검색 → isbn13 포함 결과 반환

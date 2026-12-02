@@ -1,5 +1,6 @@
 import { bookCounts } from "./lib/book-metadata.js";
 import { libraryProxy } from "./lib/library-proxy.js";
+import { requireUser, LOGIN_REQUIRED } from "./lib/require-user.js";
 import http from "node:http";
 import fs from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
@@ -38,6 +39,11 @@ const server = http.createServer(async (req, res) => {
       return;
     }
 
+    if ((url.pathname === "/api/book-search" || url.pathname === "/api/library") && !(await requireUser(req.headers.authorization))) {
+      sendJson(res, 401, LOGIN_REQUIRED);
+      return;
+    }
+
     if (url.pathname === "/api/book-search") {
       await handleBookSearch(url, res);
       return;
@@ -57,7 +63,7 @@ const server = http.createServer(async (req, res) => {
 });
 
 server.listen(PORT, () => {
-  console.log(`STUDY ORBIT v0.7.2 public running at http://localhost:${PORT}`);
+  console.log(`STUDY ORBIT v0.9.2 public running at http://localhost:${PORT}`);
   console.log(`Static root: ${root}`);
   console.log(KAKAO_REST_API_KEY ? "Kakao REST API key: loaded" : "Kakao REST API key: missing");
   console.log(SUPABASE_URL ? "Supabase URL: loaded" : "Supabase URL: missing");

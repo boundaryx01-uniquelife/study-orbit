@@ -18,6 +18,7 @@ import Roulette from './Roulette';
 import CouponBox from './CouponBox';
 import PrizeSettings from './PrizeSettings';
 import ScorePopup from './ScorePopup';
+import OrbitHero from './OrbitHero';
 
 const ADMIN_KEY = 'master';
 
@@ -256,14 +257,7 @@ export default function Dashboard({ userCode, onLogout }) {
       {scorePopup && <ScorePopup info={scorePopup} onClose={() => setScorePopup(null)} />}
 
       {/* ── 머리글 (Voca Battle과 같은 틀) ── */}
-      <header className="dash-hero">
-        <img src="/img/logo.webp" alt="" className="dash-logo" width="58" height="58" />
-        <div className="dash-hero-text">
-          <p className="dash-eyebrow">STUDY ORBIT</p>
-          <h1 className="dash-title">북리더 리그</h1>
-          <a className="dash-back" href="/">← ORBIT로 돌아가기</a>
-        </div>
-      </header>
+      <OrbitHero />
 
       <div className="section">
         {/* ── 요약 카드 ── */}

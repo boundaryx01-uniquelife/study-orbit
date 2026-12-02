@@ -108,6 +108,15 @@ async function localJson(url) {
   if (!r.ok) throw Error(t || `HTTP ${r.status}`);
   return t ? JSON.parse(t) : null;
 }
+async function authJson(url) {
+  await ensureFreshSession();
+  const r = await fetch(url, {
+    headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
+  });
+  const t = await r.text();
+  if (!r.ok) throw Error(r.status === 401 ? '로그인이 만료됐어요. 다시 로그인해 주세요.' : t || `HTTP ${r.status}`);
+  return t ? JSON.parse(t) : null;
+}
 function hdr(auth = true) {
   const h = { apikey: cfg.supabaseAnonKey, 'Content-Type': 'application/json' };
   if (auth && session?.access_token) h.Authorization = `Bearer ${session.access_token}`;
@@ -332,11 +341,8 @@ async function refreshData() {
     if (seq === refreshSeq) toast('최신 데이터를 불러오지 못해 저장된 화면을 보여 드립니다.');
   }
 }
-function vocaBanner() {
-  return `<a class="voca-link" href="/voca/"><img src="/img/tabs/battle.webp" alt="" width="40" height="40"><span><strong>Voca Battle</strong><small>단어 대결로 자유시간 받기</small></span><i aria-hidden="true">›</i></a>`;
-}
-function bookBanner() {
-  return `<a class="voca-link" href="/bookleader/"><img src="/img/tabs/books.webp" alt="" width="40" height="40"><span><strong>북리더 리그</strong><small>읽은 책 기록하고 리그 올리기</small></span><i aria-hidden="true">›</i></a>`;
+function sideApps() {
+  return `<nav class="side-apps" aria-label="함께 쓰는 공간"><a href="/voca/"><img src="/img/tabs/battle.webp" alt="" width="32" height="32"><span>Voca Battle</span></a><a href="/bookleader/"><img src="/img/tabs/books.webp" alt="" width="32" height="32"><span>북리더 리그</span></a></nav>`;
 }
 function bindTabs() {
   document.querySelectorAll('.tabbar button').forEach(
@@ -446,7 +452,7 @@ function renderToday() {
   const selfMin = todaySessions.filter((s) => s.mode === 'self').reduce((a, s) => a + Number(s.minutes || 0), 0);
   const academyMin = todayAcademy.reduce((a, s) => a + Number(s.minutes || 0), 0);
   html(
-    `${userStrip()}<div class="desktop-two"><section class="panel"><div class="section-title"><div><h2>오늘의 목표</h2><div class="muted">${goals.filter((g) => g.is_done).length}/${goals.length} 완료</div></div><button id="addGoal" class="secondary">+ 추가</button></div><div class="stack">${goals.length ? goals.map(goalCard).join('') : '<div class="muted">아직 오늘 목표가 없습니다.</div>'}</div></section><section class="panel"><p class="today-line"><b>오늘 ${fmtShort(selfMin + academyMin)}</b><span class="muted"> · 개인공부 ${fmtShort(selfMin)} · 학원숙제 ${fmtShort(academyMin)}</span></p><button id="goStudy" class="primary wide" style="margin-top:14px">학습 궤도 진입</button></section></div>${timer ? '' : vocaBanner() + bookBanner()}`,
+    `${userStrip()}<div class="desktop-two"><section class="panel"><div class="section-title"><div><h2>오늘의 목표</h2><div class="muted">${goals.filter((g) => g.is_done).length}/${goals.length} 완료</div></div><button id="addGoal" class="secondary">+ 추가</button></div><div class="stack">${goals.length ? goals.map(goalCard).join('') : '<div class="muted">아직 오늘 목표가 없습니다.</div>'}</div></section><section class="panel"><p class="today-line"><b>오늘 ${fmtShort(selfMin + academyMin)}</b><span class="muted"> · 개인공부 ${fmtShort(selfMin)} · 학원숙제 ${fmtShort(academyMin)}</span></p><button id="goStudy" class="primary wide" style="margin-top:14px">학습 궤도 진입</button></section></div>${timer ? '' : sideApps()}`,
   );
   bindLogout();
   $('#addGoal').onclick = openGoal;
@@ -696,7 +702,7 @@ function openBookSearch() {
     saveForm(
       e.currentTarget,
       async () => {
-        const r = await localJson('/api/book-search?q=' + encodeURIComponent($('#bq').value.trim())),
+        const r = await authJson('/api/book-search?q=' + encodeURIComponent($('#bq').value.trim())),
           items = r?.items || [];
         $('#br').innerHTML = items.length
           ? items

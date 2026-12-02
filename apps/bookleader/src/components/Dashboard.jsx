@@ -329,9 +329,9 @@ export default function Dashboard({ userCode, onLogout }) {
             <div className="card">
               <div className="card-title">
                 📖 독서 기록
-                <span style={{ fontSize: 12, fontWeight: 400, color: '#9CA3AF', marginLeft: 8 }}>
+                <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-muted)', marginLeft: 8 }}>
                   완독 {stats.completedCount}권 · 읽는 중 {readingBookCount}권
-                  <span style={{ color: '#D1D5DB' }}> · 총 {stats.totalLogs}회 세션</span>
+                  <span style={{ color: 'var(--text-muted)' }}> · 총 {stats.totalLogs}회 세션</span>
                 </span>
               </div>
               <LogList
@@ -348,8 +348,8 @@ export default function Dashboard({ userCode, onLogout }) {
                 {Object.entries(stats.byCategory).sort((a, b) => b[1] - a[1]).map(([cat, cnt]) => (
                   <div key={cat} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                     <span style={{ minWidth: 80, fontSize: 14 }}>{cat}</span>
-                    <div style={{ flex: 1, height: 10, background: '#E5E7EB', borderRadius: 99, overflow: 'hidden' }}>
-                      <div style={{ height: '100%', borderRadius: 99, background: 'linear-gradient(90deg,#5B4FCF,#9B59D0)', width: `${Math.min(100, (cnt / stats.totalLogs) * 100)}%` }} />
+                    <div style={{ flex: 1, height: 10, background: 'var(--glass-2)', borderRadius: 99, overflow: 'hidden' }}>
+                      <div style={{ height: '100%', borderRadius: 99, background: 'var(--btn-grad)', width: `${Math.min(100, (cnt / stats.totalLogs) * 100)}%` }} />
                     </div>
                     <span style={{ fontSize: 13, fontWeight: 700, minWidth: 28 }}>{cnt}권</span>
                   </div>
@@ -362,14 +362,14 @@ export default function Dashboard({ userCode, onLogout }) {
               {!adminUnlocked ? (
                 <button
                   onClick={() => { setShowKeyInput(v => !v); setKeyError(false); setKeyInput(''); }}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#C4B5FD', fontSize: 13, opacity: 0.5, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '6px 10px', borderRadius: 8, transition: 'opacity 0.2s' }}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--violet)', fontSize: 13, opacity: 0.5, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '6px 10px', borderRadius: 8, transition: 'opacity 0.2s' }}
                   onMouseEnter={e => e.currentTarget.style.opacity = 1}
                   onMouseLeave={e => e.currentTarget.style.opacity = 0.5}
                 >🔒 관리자</button>
               ) : (
                 <button
                   onClick={() => { setAdminUnlocked(false); setShowKeyInput(false); }}
-                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#5B4FCF', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '6px 10px', borderRadius: 8 }}
+                  style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--primary)', fontSize: 13, display: 'inline-flex', alignItems: 'center', gap: 4, padding: '6px 10px', borderRadius: 8 }}
                 >🔓 관리자 잠금</button>
               )}
             </div>
@@ -378,14 +378,14 @@ export default function Dashboard({ userCode, onLogout }) {
                 <form onSubmit={handleKeySubmit} style={{ display: 'flex', gap: 8 }}>
                   <input type="password" placeholder="관리 키 입력" value={keyInput}
                     onChange={e => { setKeyInput(e.target.value); setKeyError(false); }}
-                    autoFocus style={{ flex: 1, borderColor: keyError ? '#EF4444' : undefined }} />
+                    autoFocus style={{ flex: 1, borderColor: keyError ? 'var(--red)' : undefined }} />
                   <button className="btn btn-primary" type="submit" style={{ width: 'auto', padding: '11px 18px' }}>확인</button>
                 </form>
-                {keyError && <p style={{ color: '#EF4444', fontSize: 13, marginTop: 8 }}>🚫 관리 키가 틀렸습니다.</p>}
+                {keyError && <p style={{ color: 'var(--red)', fontSize: 13, marginTop: 8 }}>🚫 관리 키가 틀렸습니다.</p>}
               </div>
             )}
             {adminUnlocked && (
-              <div className="card" style={{ border: '2px solid #5B4FCF' }}>
+              <div className="card" style={{ border: '2px solid var(--primary)' }}>
                 <div className="card-title">🔓 관리자 패널</div>
                 <div className="action-grid">
                   <button className="btn btn-secondary btn-sm" onClick={fetchAll}>🔄 새로고침</button>
@@ -427,7 +427,7 @@ export default function Dashboard({ userCode, onLogout }) {
               />
             </div>
             {adminUnlocked && (
-              <div className="card" style={{ border: '2px solid #5B4FCF' }}>
+              <div className="card" style={{ border: '2px solid var(--primary)' }}>
                 <div className="card-title">⚙️ 룰렛 비율 설정 (관리자)</div>
                 <PrizeSettings weights={reward.weights} onSave={handleSaveWeights} />
               </div>
@@ -435,11 +435,11 @@ export default function Dashboard({ userCode, onLogout }) {
 
             {reward.bonuses.length > 0 && (
               <div className="card">
-                <div className="card-title">✨ 보너스 점수 내역 <span style={{ fontSize: 12, fontWeight: 400, color: '#9CA3AF', marginLeft: 8 }}>합계 +{bonusTotal.toLocaleString()}점</span></div>
+                <div className="card-title">✨ 보너스 점수 내역 <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-muted)', marginLeft: 8 }}>합계 +{bonusTotal.toLocaleString()}점</span></div>
                 {[...reward.bonuses].sort((a, b) => (b.createdAt?.seconds ?? 0) - (a.createdAt?.seconds ?? 0)).map(b => (
-                  <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderTop: '1px solid #F3F4F6', fontSize: 13 }}>
-                    <span style={{ color: '#374151' }}>{b.label}</span>
-                    <span style={{ fontWeight: 700, color: '#059669' }}>+{b.points}점</span>
+                  <div key={b.id} style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0', borderTop: '1px solid var(--line)', fontSize: 13 }}>
+                    <span style={{ color: 'var(--text)' }}>{b.label}</span>
+                    <span style={{ fontWeight: 700, color: 'var(--green)' }}>+{b.points}점</span>
                   </div>
                 ))}
               </div>
@@ -465,10 +465,10 @@ export default function Dashboard({ userCode, onLogout }) {
       {/* ── 하단 탭 내비게이션 ── */}
       <nav style={{
         position: 'fixed', bottom: 0, left: 0, right: 0,
-        background: '#fff', borderTop: '1px solid #E5E7EB',
+        background: 'var(--surface)', borderTop: '1px solid var(--line)',
         display: 'flex', zIndex: 100,
         paddingBottom: 'env(safe-area-inset-bottom)',
-        boxShadow: '0 -2px 12px rgba(0,0,0,0.07)',
+        boxShadow: '0 -2px 12px rgba(0,0,0,0.35)',
       }}>
         {NAV_TABS.map(tab => (
           <button
@@ -478,14 +478,14 @@ export default function Dashboard({ userCode, onLogout }) {
               flex: 1, border: 'none', background: 'none', cursor: 'pointer',
               padding: '10px 0 8px',
               display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
-              color: navTab === tab.id ? '#5B4FCF' : '#9CA3AF',
+              color: navTab === tab.id ? 'var(--primary)' : 'var(--text-muted)',
               transition: 'color 0.15s',
             }}
           >
             <span style={{ fontSize: 20 }}>{tab.icon}</span>
             <span style={{ fontSize: 11, fontWeight: navTab === tab.id ? 700 : 400 }}>{tab.label}</span>
             {navTab === tab.id && (
-              <span style={{ position: 'absolute', bottom: 0, width: 32, height: 2, background: '#5B4FCF', borderRadius: 2 }} />
+              <span style={{ position: 'absolute', bottom: 0, width: 32, height: 2, background: 'var(--btn-grad)', borderRadius: 2 }} />
             )}
           </button>
         ))}

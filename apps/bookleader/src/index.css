@@ -1,26 +1,46 @@
 :root {
-  --primary: #5B4FCF;
-  --primary-light: #7C6FE0;
-  --primary-dark: #3D2FA8;
-  --gold: #F59E0B;
-  --green: #10B981;
-  --red: #EF4444;
-  --bg: #F0EDFF;
-  --card: #FFFFFF;
-  --text: #1E1B4B;
-  --text-muted: #6B7280;
-  --border: #E5E7EB;
-  --radius: 16px;
-  --radius-sm: 10px;
-  --shadow: 0 2px 8px rgba(91,79,207,0.10);
-  --shadow-lg: 0 8px 24px rgba(91,79,207,0.15);
+  --primary: #ffc46b;
+  --primary-light: #ffe8a3;
+  --primary-dark: #f4a259;
+  --gold: #ffc46b;
+  --gold-deep: #f4a259;
+  --cream: #ffe8a3;
+  --green: #80ed99;
+  --red: #fb7185;
+  --sky: #56ccf2;
+  --violet: #b8a1ff;
+  --bg: #070b1e;
+  --card: rgba(18,26,58,.72);
+  --surface: rgba(18,26,58,.97);
+  --text: #f8fafc;
+  --text-muted: #aab4c5;
+  --border: rgba(255,255,255,.18);
+  --line: rgba(255,255,255,.16);
+  --glass-2: rgba(255,255,255,.11);
+  --gold-soft: rgba(255,196,107,.14);
+  --gold-line: rgba(255,196,107,.4);
+  --green-soft: rgba(128,237,153,.14);
+  --green-line: rgba(128,237,153,.4);
+  --red-soft: rgba(251,113,133,.14);
+  --red-line: rgba(251,113,133,.4);
+  --on-gold: #1a1206;
+  --btn-grad: linear-gradient(135deg,#ffc46b,#f4a259);
+  --radius: 24px;
+  --radius-sm: 14px;
+  --shadow: 0 8px 24px rgba(0,0,0,.28);
+  --shadow-lg: 0 16px 40px rgba(0,0,0,.4);
 }
 
 * { box-sizing: border-box; margin: 0; padding: 0; }
 
 body {
-  font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', sans-serif;
-  background: var(--bg);
+  font-family: Pretendard, Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', 'Apple SD Gothic Neo', sans-serif;
+  background:
+    radial-gradient(circle at 15% 0%, rgba(86,204,242,.28), transparent 30%),
+    radial-gradient(circle at 90% 8%, rgba(184,161,255,.25), transparent 34%),
+    linear-gradient(180deg, #070b1e, #111735);
+  background-attachment: fixed;
+  background-color: #070b1e;
   color: var(--text);
   min-height: 100vh;
   line-height: 1.5;
@@ -29,7 +49,7 @@ body {
 .app {
   min-height: 100vh;
   /* PC에서 헤더 색이 전체 너비로 보이도록 */
-  background: linear-gradient(to bottom, #5B4FCF 0px, #5B4FCF 220px, var(--bg) 220px);
+  background: transparent;
 }
 
 /* ── 로그인 화면 ── */
@@ -39,16 +59,19 @@ body {
   align-items: center;
   justify-content: center;
   padding: 24px 16px;
-  background: linear-gradient(135deg, #5B4FCF 0%, #9B59D0 100%);
+  background: transparent;
 }
 
 .login-card {
   background: var(--card);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   border-radius: 24px;
   padding: 40px 32px;
   width: 100%;
   max-width: 420px;
-  box-shadow: 0 20px 60px rgba(0,0,0,0.2);
+  box-shadow: 0 20px 60px rgba(0,0,0,0.4);
   text-align: center;
 }
 
@@ -57,12 +80,12 @@ body {
 .login-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 28px; }
 
 .notice-box {
-  background: #FFF8E1;
-  border: 1px solid #FFD54F;
+  background: var(--gold-soft);
+  border: 1px solid var(--gold-line);
   border-radius: var(--radius-sm);
   padding: 10px 14px;
   font-size: 12px;
-  color: #5D4037;
+  color: var(--cream);
   margin-bottom: 24px;
   text-align: left;
 }
@@ -73,20 +96,24 @@ body {
 input[type="text"], input[type="date"], input[type="number"], select, textarea {
   width: 100%;
   padding: 11px 14px;
-  border: 2px solid var(--border);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   font-size: 15px;
   font-family: inherit;
   color: var(--text);
-  background: #FAFAFA;
+  background: rgba(255,255,255,.08);
   transition: border-color 0.2s;
   outline: none;
 }
 
 input:focus, select:focus, textarea:focus {
   border-color: var(--primary);
-  background: #fff;
+  background: rgba(255,255,255,.14);
 }
+
+input::placeholder, textarea::placeholder { color: var(--text-muted); opacity: .8; }
+select option { background: #121a3a; color: #f8fafc; }
+input[type="date"] { color-scheme: dark; }
 
 textarea { resize: vertical; min-height: 72px; }
 
@@ -108,14 +135,14 @@ textarea { resize: vertical; min-height: 72px; }
 .btn:active { transform: scale(0.97); }
 .btn:disabled { opacity: 0.55; cursor: not-allowed; }
 
-.btn-primary { background: var(--primary); color: #fff; width: 100%; }
-.btn-primary:hover:not(:disabled) { background: var(--primary-light); }
+.btn-primary { background: var(--btn-grad); color: var(--on-gold); width: 100%; }
+.btn-primary:hover:not(:disabled) { filter: brightness(1.08); }
 
-.btn-secondary { background: #F3F0FF; color: var(--primary); border: 2px solid var(--primary); }
-.btn-secondary:hover:not(:disabled) { background: #E8E3FF; }
+.btn-secondary { background: var(--glass-2); color: var(--text); border: 1px solid rgba(255,255,255,.28); }
+.btn-secondary:hover:not(:disabled) { background: rgba(255,255,255,.18); }
 
-.btn-danger { background: #FEE2E2; color: var(--red); border: 2px solid #FECACA; }
-.btn-danger:hover:not(:disabled) { background: #FECACA; }
+.btn-danger { background: var(--red-soft); color: var(--red); border: 1px solid var(--red-line); }
+.btn-danger:hover:not(:disabled) { background: rgba(251,113,133,.24); }
 
 .btn-sm { padding: 7px 12px; font-size: 13px; }
 
@@ -130,14 +157,17 @@ textarea { resize: vertical; min-height: 72px; }
   margin: 0 auto;
   padding: 0 0 80px;
   /* PC에서 카드 그림자가 더 잘 보이도록 */
-  box-shadow: 0 0 0 1px rgba(0,0,0,0.04);
   background: transparent;
 }
 
 .dash-header {
-  background: linear-gradient(135deg, #5B4FCF 0%, #9B59D0 100%);
+  background: var(--card);
+  border: 1px solid var(--border);
+  border-radius: 0 0 24px 24px;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   padding: 20px 20px 28px;
-  color: #fff;
+  color: var(--text);
 }
 
 .dash-header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
@@ -145,9 +175,9 @@ textarea { resize: vertical; min-height: 72px; }
 .dash-header-actions { display: flex; gap: 8px; }
 
 .btn-icon {
-  background: rgba(255,255,255,0.2);
-  border: none;
-  color: #fff;
+  background: var(--glass-2);
+  border: 1px solid var(--border);
+  color: var(--text);
   border-radius: 8px;
   padding: 7px 12px;
   font-size: 13px;
@@ -156,7 +186,7 @@ textarea { resize: vertical; min-height: 72px; }
   font-family: inherit;
   transition: background 0.15s;
 }
-.btn-icon:hover { background: rgba(255,255,255,0.3); }
+.btn-icon:hover { background: rgba(255,255,255,0.2); }
 
 .stat-grid {
   display: grid;
@@ -165,8 +195,8 @@ textarea { resize: vertical; min-height: 72px; }
 }
 
 .stat-chip {
-  background: rgba(255,255,255,0.15);
-  border-radius: 12px;
+  background: var(--glass-2);
+  border-radius: 14px;
   padding: 10px 8px;
   text-align: center;
   backdrop-filter: blur(4px);
@@ -184,6 +214,9 @@ textarea { resize: vertical; min-height: 72px; }
   border-radius: var(--radius);
   padding: 20px;
   box-shadow: var(--shadow);
+  border: 1px solid var(--border);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   margin-bottom: 12px;
 }
 
@@ -204,6 +237,8 @@ textarea { resize: vertical; min-height: 72px; }
   box-shadow: var(--shadow);
   margin-bottom: 12px;
   border: 2px solid transparent;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   position: relative;
   overflow: hidden;
 }
@@ -227,7 +262,7 @@ textarea { resize: vertical; min-height: 72px; }
 .progress-bar {
   width: 100%;
   height: 12px;
-  background: #E5E7EB;
+  background: var(--glass-2);
   border-radius: 99px;
   overflow: hidden;
 }
@@ -235,12 +270,12 @@ textarea { resize: vertical; min-height: 72px; }
 .progress-bar-fill {
   height: 100%;
   border-radius: 99px;
-  background: linear-gradient(90deg, var(--primary) 0%, var(--primary-light) 100%);
+  background: linear-gradient(90deg, #f4a259 0%, #ffc46b 60%, #ffe8a3 100%);
   transition: width 0.6s cubic-bezier(.34,1.56,.64,1);
 }
 
-.progress-bar-fill.gold { background: linear-gradient(90deg, #F59E0B, #FDE68A); }
-.progress-bar-fill.green { background: linear-gradient(90deg, #10B981, #6EE7B7); }
+.progress-bar-fill.gold { background: linear-gradient(90deg, #f4a259, #ffe8a3); }
+.progress-bar-fill.green { background: linear-gradient(90deg, #56d37a, #80ed99); }
 
 /* ── 폼 ── */
 .form-grid {
@@ -256,8 +291,8 @@ textarea { resize: vertical; min-height: 72px; }
   align-items: center;
   gap: 8px;
   padding: 11px 14px;
-  background: #FAFAFA;
-  border: 2px solid var(--border);
+  background: rgba(255,255,255,.08);
+  border: 1px solid var(--border);
   border-radius: var(--radius-sm);
   cursor: pointer;
   font-size: 15px;
@@ -292,7 +327,7 @@ textarea { resize: vertical; min-height: 72px; }
 
 .score-pill {
   display: inline-block;
-  background: #F0EDFF;
+  background: var(--gold-soft);
   color: var(--primary);
   border-radius: 20px;
   padding: 3px 10px;
@@ -306,12 +341,12 @@ textarea { resize: vertical; min-height: 72px; }
   border-radius: 20px;
   font-size: 11px;
   font-weight: 600;
-  background: #E8E3FF;
+  background: var(--gold-soft);
   color: var(--primary);
 }
 
-.tag.completed { background: #D1FAE5; color: #065F46; }
-.tag.incomplete { background: #FEE2E2; color: #991B1B; }
+.tag.completed { background: var(--green-soft); color: var(--green); }
+.tag.incomplete { background: var(--red-soft); color: var(--red); }
 
 /* ── 경쟁자 ── */
 .rival-item {
@@ -325,13 +360,13 @@ textarea { resize: vertical; min-height: 72px; }
 }
 
 .rival-item.is-user {
-  background: #F0EDFF;
+  background: var(--gold-soft);
   border: 2px solid var(--primary);
 }
 
 .rival-rank { font-size: 18px; font-weight: 800; min-width: 28px; color: var(--text-muted); }
-.rival-rank.top1 { color: #F59E0B; }
-.rival-rank.top2 { color: #9E9E9E; }
+.rival-rank.top1 { color: #ffc46b; }
+.rival-rank.top2 { color: #cfd6e4; }
 .rival-rank.top3 { color: #CD7F32; }
 
 .rival-emoji { font-size: 26px; }
@@ -364,8 +399,8 @@ textarea { resize: vertical; min-height: 72px; }
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  background: #FFF3E0;
-  color: #E65100;
+  background: rgba(244,162,89,.18);
+  color: var(--cream);
   border-radius: 20px;
   padding: 4px 12px;
   font-size: 14px;
@@ -383,12 +418,12 @@ textarea { resize: vertical; min-height: 72px; }
 .empty-msg { text-align: center; padding: 24px; color: var(--text-muted); font-size: 14px; }
 
 .error-box {
-  background: #FEE2E2;
-  border: 1px solid #FECACA;
+  background: var(--red-soft);
+  border: 1px solid var(--red-line);
   border-radius: var(--radius-sm);
   padding: 12px 16px;
   font-size: 14px;
-  color: #991B1B;
+  color: var(--red);
   margin-bottom: 16px;
 }
 

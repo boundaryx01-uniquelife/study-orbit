@@ -109,7 +109,7 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData }) {
         <div className="form-group">
           <label>📅 읽은 날짜</label>
           <input type="date" value={form.readDate} onChange={e => set('readDate', e.target.value)} />
-          <div style={{ marginTop: 4, fontSize: 11, color: '#9CA3AF' }}>
+          <div style={{ marginTop: 4, fontSize: 11, color: 'var(--text-muted)' }}>
             🕒 {isEdit
               ? (initialData?.readTime ? `기록 시각 ${formatTimeKorean(initialData.readTime)}` : '기록 시각 없음 (이전 기록)')
               : '저장할 때 시각이 자동으로 기록돼요'}
@@ -144,10 +144,10 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData }) {
 
         {/* 당일 읽은 페이지 표시 */}
         {pagesRead > 0 && (
-          <div className="full" style={{ background: '#F0EDFF', borderRadius: 10, padding: '10px 14px', fontSize: 14, color: '#5B4FCF', fontWeight: 600 }}>
+          <div className="full" style={{ background: 'var(--gold-soft)', borderRadius: 10, padding: '10px 14px', fontSize: 14, color: 'var(--primary)', fontWeight: 600 }}>
             📌 당일 읽은 페이지: <strong>{pagesRead}쪽</strong>
             {totalPages > 0 && (
-              <span style={{ color: '#9CA3AF', fontWeight: 400, marginLeft: 8 }}>
+              <span style={{ color: 'var(--text-muted)', fontWeight: 400, marginLeft: 8 }}>
                 (전체 {Math.round((endPage / totalPages) * 100)}% 진행)
               </span>
             )}
@@ -159,15 +159,15 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData }) {
           <label
             className="checkbox-row"
             style={{
-              borderColor: form.completed ? '#10B981' : '#E5E7EB',
-              background:  form.completed ? '#F0FDF4' : '#FAFAFA',
+              borderColor: form.completed ? 'var(--green)' : 'var(--line)',
+              background:  form.completed ? 'var(--green-soft)' : 'var(--glass-2)',
             }}
           >
             <input type="checkbox" checked={form.completed} onChange={e => set('completed', e.target.checked)} />
             <span>
               {form.completed ? '🎉 완독 완료!' : '📖 읽는 중'}
               {form.completed && (
-                <span style={{ marginLeft: 8, fontSize: 12, color: '#10B981' }}>
+                <span style={{ marginLeft: 8, fontSize: 12, color: 'var(--green)' }}>
                   +{COMPLETION_BONUS}점 보너스
                 </span>
               )}
@@ -179,7 +179,7 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData }) {
         <div className="form-group full">
           <label>
             ✍️ 세 줄 쓰기 (선택)
-            <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 400, color: '#7C6FE0' }}>
+            <span style={{ marginLeft: 8, fontSize: 12, fontWeight: 400, color: 'var(--violet)' }}>
               한 문장당 +{MEMO_LINE_SCORE}점 · 세 줄 완성 +{MEMO_FULL_BONUS}점
             </span>
           </label>
@@ -191,7 +191,7 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData }) {
               style={{ marginTop: i === 0 ? 0 : 6 }}
             />
           ))}
-          <div style={{ marginTop: 6, fontSize: 12, color: memoCount === MEMO_LINES ? '#059669' : '#9CA3AF' }}>
+          <div style={{ marginTop: 6, fontSize: 12, color: memoCount === MEMO_LINES ? 'var(--green)' : 'var(--text-muted)' }}>
             {memoCount === MEMO_LINES
               ? `🎉 세 줄 완성! +${memoScore}점 (${MEMO_LINES}문장 ${MEMO_LINES * MEMO_LINE_SCORE} + 완성 ${MEMO_FULL_BONUS})`
               : `${memoCount}/${MEMO_LINES}문장 · +${memoScore}점`}
@@ -201,14 +201,14 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData }) {
 
       {/* 점수 미리보기 */}
       {previewScore !== null && (
-        <div style={{ textAlign: 'center', marginBottom: 14, padding: '12px', background: '#F0EDFF', borderRadius: 10 }}>
-          <div style={{ fontSize: 12, color: '#7C6FE0', marginBottom: 4 }}>
+        <div style={{ textAlign: 'center', marginBottom: 14, padding: '12px', background: 'var(--gold-soft)', borderRadius: 10 }}>
+          <div style={{ fontSize: 12, color: 'var(--violet)', marginBottom: 4 }}>
             {pagesRead}쪽 × {CATEGORY_MULTIPLIERS_LABEL[form.category]}
             {form.completed ? ` + 완독 보너스 ${COMPLETION_BONUS}점` : ''}
             {memoScore > 0 ? ` + 세 줄 쓰기 ${memoScore}점` : ''}
           </div>
-          <span style={{ fontSize: 13, color: '#5B4FCF' }}>예상 점수: </span>
-          <span style={{ fontSize: 24, fontWeight: 800, color: '#5B4FCF' }}>+{previewScore}점</span>
+          <span style={{ fontSize: 13, color: 'var(--primary)' }}>예상 점수: </span>
+          <span style={{ fontSize: 24, fontWeight: 800, color: 'var(--primary)' }}>+{previewScore}점</span>
         </div>
       )}
 

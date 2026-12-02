@@ -28,7 +28,7 @@ const css = `
   .cb-card-used { animation: cb-shake .25s ease-out .35s 1; }
   .cb-btn { min-height: 44px; font-family: inherit; cursor: pointer; border: none; border-radius: 10px; font-size: 14px; font-weight: 800; padding: 8px 14px; }
   .cb-btn:disabled { opacity: .55; cursor: not-allowed; }
-  .cb-btn:focus-visible { outline: 3px solid #FDE68A; outline-offset: 2px; }
+  .cb-btn:focus-visible { outline: 3px solid var(--gold-line); outline-offset: 2px; }
   @media (prefers-reduced-motion: reduce) {
     .cb-stamp { animation: none; transform: translate(-50%,-50%) rotate(-15deg); opacity: .92; }
     .cb-card-used { animation: none; }
@@ -50,7 +50,7 @@ function ParentGate({ label, color, verifyKey, onConfirm }) {
   if (!open) {
     return (
       <button type="button" className="cb-btn" onClick={() => setOpen(true)}
-        style={{ marginTop: 10, background: color, color: '#fff' }}>
+        style={{ marginTop: 10, background: color, color: 'var(--on-gold)' }}>
         👨‍👩‍👦 {label}
       </button>
     );
@@ -61,13 +61,13 @@ function ParentGate({ label, color, verifyKey, onConfirm }) {
         <input
           type="password" autoFocus placeholder="부모님 관리 키" value={key}
           onChange={e => { setKey(e.target.value); setBad(false); }}
-          style={{ flex: 1, minWidth: 0, minHeight: 44, borderColor: bad ? '#EF4444' : undefined }}
+          style={{ flex: 1, minWidth: 0, minHeight: 44, borderColor: bad ? 'var(--red)' : undefined }}
         />
-        <button type="submit" className="cb-btn" style={{ background: color, color: '#fff' }}>확인</button>
+        <button type="submit" className="cb-btn" style={{ background: color, color: 'var(--on-gold)' }}>확인</button>
         <button type="button" className="cb-btn" onClick={() => { setOpen(false); setKey(''); setBad(false); }}
-          style={{ background: '#F3F4F6', color: '#6B7280' }}>취소</button>
+          style={{ background: 'var(--glass-2)', color: 'var(--text-muted)' }}>취소</button>
       </div>
-      {bad && <p style={{ marginTop: 6, fontSize: 12, color: '#EF4444' }}>🚫 관리 키가 틀렸어요.</p>}
+      {bad && <p style={{ marginTop: 6, fontSize: 12, color: 'var(--red)' }}>🚫 관리 키가 틀렸어요.</p>}
     </form>
   );
 }
@@ -85,9 +85,9 @@ function Card({ c, isAdmin, verifyKey, onRequest, onApprove, onStamp }) {
     <div
       className={used ? 'cb-card-used' : ''}
       style={{
-        position: 'relative', display: 'flex', background: '#fff', borderRadius: 14, overflow: 'hidden',
-        boxShadow: '0 2px 8px rgba(91,79,207,0.10)', marginBottom: 12,
-        border: `2px solid ${used ? '#E5E7EB' : st.color}`,
+        position: 'relative', display: 'flex', background: 'var(--glass-2)', borderRadius: 14, overflow: 'hidden',
+        boxShadow: '0 2px 8px rgba(0,0,0,0.25)', marginBottom: 12,
+        border: `2px solid ${used ? 'var(--line)' : st.color}`,
         wordBreak: 'keep-all',
       }}
     >
@@ -95,15 +95,15 @@ function Card({ c, isAdmin, verifyKey, onRequest, onApprove, onStamp }) {
       <div
         style={{
           flex: '0 0 76px', display: 'flex', alignItems: 'center', justifyContent: 'center',
-          fontSize: 38, filter: used ? 'grayscale(1)' : 'none', opacity: used ? 0.7 : 1, background: used ? '#F3F4F6' : 'linear-gradient(135deg, #F0EDFF, #FBEFFF)',
+          fontSize: 38, filter: used ? 'grayscale(1)' : 'none', opacity: used ? 0.7 : 1, background: used ? 'var(--glass-2)' : 'linear-gradient(135deg, var(--gold-soft), var(--gold-soft))',
         }}
       >
         {c.emoji || '🎟️'}
       </div>
       {/* 절취선 */}
-      <div style={{ flex: '0 0 0', borderLeft: '2px dashed #D1D5DB', margin: '8px 0', position: 'relative' }}>
-        <span style={{ position: 'absolute', top: -14, left: -8, width: 14, height: 14, borderRadius: '50%', background: '#F0EDFF' }} />
-        <span style={{ position: 'absolute', bottom: -14, left: -8, width: 14, height: 14, borderRadius: '50%', background: '#F0EDFF' }} />
+      <div style={{ flex: '0 0 0', borderLeft: '2px dashed var(--line)', margin: '8px 0', position: 'relative' }}>
+        <span style={{ position: 'absolute', top: -14, left: -8, width: 14, height: 14, borderRadius: '50%', background: 'var(--gold-soft)' }} />
+        <span style={{ position: 'absolute', bottom: -14, left: -8, width: 14, height: 14, borderRadius: '50%', background: 'var(--gold-soft)' }} />
       </div>
       {/* 본문 */}
       <div style={{ flex: 1, minWidth: 0, padding: '12px 14px', filter: used ? 'grayscale(1)' : 'none', opacity: used ? 0.7 : 1 }}>
@@ -116,35 +116,35 @@ function Card({ c, isAdmin, verifyKey, onRequest, onApprove, onStamp }) {
           >
             {st.label}
           </span>
-          {dateText && <span style={{ fontSize: 11, color: '#9CA3AF' }}>{dateText}</span>}
+          {dateText && <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{dateText}</span>}
         </div>
-        <div style={{ fontSize: 16, fontWeight: 800, color: '#1E1B4B', lineHeight: 1.35 }}>{c.label}</div>
+        <div style={{ fontSize: 16, fontWeight: 800, color: 'var(--text)', lineHeight: 1.35 }}>{c.label}</div>
 
         {c.status === 'issued' && (
           <button
             type="button" className="cb-btn" onClick={() => onRequest?.(c.id)}
-            style={{ marginTop: 10, background: '#5B4FCF', color: '#fff' }}
+            style={{ marginTop: 10, background: 'var(--btn-grad)', color: 'var(--on-gold)' }}
           >
             사용 요청
           </button>
         )}
         {c.status === 'requested' && !isAdmin && (
           <>
-            <p style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: '#B45309' }}>⏳ 부모님 승인 대기중</p>
-            <ParentGate label="부모님 승인" color="#10B981" verifyKey={verifyKey} onConfirm={() => onApprove?.(c.id)} />
+            <p style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: 'var(--gold)' }}>⏳ 부모님 승인 대기중</p>
+            <ParentGate label="부모님 승인" color="var(--green)" verifyKey={verifyKey} onConfirm={() => onApprove?.(c.id)} />
           </>
         )}
         {c.status === 'approved' && !isAdmin && (
           <>
-            <p style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: '#047857' }}>✅ 승인됐어요! 부모님께 보여주세요</p>
-            <ParentGate label="사용완료 도장" color="#EF4444" verifyKey={verifyKey} onConfirm={() => onStamp?.(c.id)} />
+            <p style={{ marginTop: 8, fontSize: 13, fontWeight: 700, color: 'var(--green)' }}>✅ 승인됐어요! 부모님께 보여주세요</p>
+            <ParentGate label="사용완료 도장" color="var(--red)" verifyKey={verifyKey} onConfirm={() => onStamp?.(c.id)} />
           </>
         )}
 
         {isAdmin && c.status === 'requested' && (
           <button
             type="button" className="cb-btn" onClick={() => onApprove?.(c.id)}
-            style={{ marginTop: 10, background: '#10B981', color: '#fff' }}
+            style={{ marginTop: 10, background: 'var(--green)', color: 'var(--on-gold)' }}
           >
             승인
           </button>
@@ -152,7 +152,7 @@ function Card({ c, isAdmin, verifyKey, onRequest, onApprove, onStamp }) {
         {isAdmin && c.status === 'approved' && (
           <button
             type="button" className="cb-btn" onClick={() => onStamp?.(c.id)}
-            style={{ marginTop: 10, background: '#EF4444', color: '#fff' }}
+            style={{ marginTop: 10, background: 'var(--red)', color: 'var(--on-gold)' }}
           >
             사용완료 도장 찍기
           </button>
@@ -165,10 +165,10 @@ function Card({ c, isAdmin, verifyKey, onRequest, onApprove, onStamp }) {
           aria-label="사용완료"
           style={{
             position: 'absolute', top: '50%', left: '50%', pointerEvents: 'none',
-            padding: '4px 14px', border: '4px solid #DC2626', borderRadius: 10, color: '#DC2626',
+            padding: '4px 14px', border: '4px solid var(--red)', borderRadius: 10, color: 'var(--red)',
             fontSize: 26, fontWeight: 900, letterSpacing: 2, whiteSpace: 'nowrap',
-            background: 'rgba(255,255,255,.35)',
-            boxShadow: 'inset 0 0 0 2px rgba(220,38,38,.35)',
+            background: 'rgba(18,26,58,.6)',
+            boxShadow: 'inset 0 0 0 2px rgba(251,113,133,.45)',
             transform: 'translate(-50%,-50%) rotate(-15deg)',
           }}
         >
@@ -188,12 +188,12 @@ export default function CouponBox({ coupons = [], isAdmin = false, verifyKey, on
     <div style={{ wordBreak: 'keep-all' }}>
       <style>{css}</style>
       {coupons.length === 0 ? (
-        <div style={{ textAlign: 'center', padding: 24, color: '#6B7280', fontSize: 14 }}>
+        <div style={{ textAlign: 'center', padding: 24, color: 'var(--text-muted)', fontSize: 14 }}>
           아직 쿠폰이 없어요. 룰렛을 돌려보세요!
         </div>
       ) : (
         <>
-          <div style={{ fontSize: 13, fontWeight: 700, color: '#5B4FCF', marginBottom: 12 }}>
+          <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--primary)', marginBottom: 12 }}>
             사용 가능 {usable}장 · 사용완료 {usedN}장
           </div>
           {sorted.map((c) => (

@@ -6,15 +6,15 @@ export default function LeagueCard({ leagueInfo, totalCompleted }) {
   const overallPct = Math.min(100, Math.round((totalCompleted / 210) * 100));
 
   return (
-    <div className="league-card" style={{ borderColor: current.color, background: current.bg }}>
+    <div className="league-card" style={{ borderColor: current.color, background: 'var(--card)' }}>
       {/* 현재 리그 배지 */}
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
-        <div className="league-badge" style={{ background: current.color + '22', color: current.text }}>
+        <div className="league-badge" style={{ background: current.color + '22', color: 'var(--text)' }}>
           <span style={{ fontSize: 28 }}>{current.emoji}</span>
           <span>{current.name} 리그</span>
         </div>
         {current.hidden && (
-          <span style={{ background: '#1E1B4B', color: '#E0D7FF', padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 700 }}>
+          <span style={{ background: 'var(--glass-2)', color: 'var(--cream)', padding: '4px 12px', borderRadius: 20, fontSize: 12, fontWeight: 700 }}>
             🔓 히든 해금!
           </span>
         )}
@@ -24,7 +24,7 @@ export default function LeagueCard({ leagueInfo, totalCompleted }) {
       <div className="progress-bar-wrap">
         <div className="progress-bar-label">
           <span>리그 진행률</span>
-          <span style={{ color: current.text, fontWeight: 700 }}>
+          <span style={{ color: 'var(--text)', fontWeight: 700 }}>
             {allDone ? '완료! 🎉' : `${booksToNext}권 남음`}
           </span>
         </div>
@@ -54,7 +54,7 @@ export default function LeagueCard({ leagueInfo, totalCompleted }) {
         </p>
       )}
       {allDone && (
-        <p style={{ marginTop: 12, fontWeight: 700, color: '#006064', fontSize: 15 }}>
+        <p style={{ marginTop: 12, fontWeight: 700, color: 'var(--sky)', fontSize: 15 }}>
           🏆 축하합니다! 210권 완독 달성! 히든 다이아몬드 리그 최종 완료!
         </p>
       )}
@@ -77,9 +77,9 @@ export function AllLeaguesList({ completedCount }) {
       {LEAGUES.map((league, i) => {
         if (league.hidden && !hiddenUnlocked) {
           return (
-            <div key={league.id} className="league-list-item locked" style={{ background: '#F3F4F6' }}>
+            <div key={league.id} className="league-list-item locked" style={{ background: 'var(--glass-2)' }}>
               <span className="league-list-emoji">🔒</span>
-              <span className="league-list-name" style={{ color: '#9CA3AF' }}>히든 리그 (다이아몬드 완료 후 해금)</span>
+              <span className="league-list-name" style={{ color: 'var(--text-muted)' }}>히든 리그 (다이아몬드 완료 후 해금)</span>
             </div>
           );
         }
@@ -92,10 +92,10 @@ export function AllLeaguesList({ completedCount }) {
           <div
             key={league.id}
             className={`league-list-item ${isDone ? 'done' : ''} ${isActive ? 'active' : ''}`}
-            style={{ background: isActive ? league.bg : isDone ? '#F9FAFB' : '#F9FAFB', borderColor: isActive ? league.color : 'transparent' }}
+            style={{ background: isActive ? 'var(--gold-soft)' : isDone ? 'var(--glass-2)' : 'var(--glass-2)', borderColor: isActive ? league.color : 'transparent' }}
           >
             <span className="league-list-emoji">{league.emoji}</span>
-            <span className="league-list-name" style={{ color: isActive ? league.text : undefined }}>
+            <span className="league-list-name" style={{ color: isActive ? 'var(--text)' : undefined }}>
               {league.name} 리그
               {isActive && <span style={{ marginLeft: 6, fontSize: 11, background: league.color, color: '#fff', padding: '1px 6px', borderRadius: 10 }}>현재</span>}
             </span>

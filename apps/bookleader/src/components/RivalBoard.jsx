@@ -14,7 +14,7 @@ export default function RivalBoard({ rivals }) {
             <div className="rival-name">
               {r.name}
               {r.isUser && (
-                <span style={{ marginLeft: 6, fontSize: 11, background: '#5B4FCF', color: '#fff', padding: '1px 7px', borderRadius: 10 }}>나</span>
+                <span style={{ marginLeft: 6, fontSize: 11, background: 'var(--btn-grad)', color: 'var(--on-gold)', padding: '1px 7px', borderRadius: 10 }}>나</span>
               )}
             </div>
             <div className="rival-score">{r.score.toLocaleString()}점</div>

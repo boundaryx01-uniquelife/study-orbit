@@ -3,17 +3,17 @@ import { addDaysKey } from './kst';
 // ── 룰렛 상품표 (여기만 고치면 룰렛·확률이 바뀐다) ─────────────────
 // kind: 'points' = 점수 즉시 지급 / 'coupon' = 쿠폰함으로 (관리자 승인 후 사용)
 export const PRIZES = [
-  { id: 'pts30',     kind: 'points', points: 30,  label: '+30점',               emoji: '✨', weight: 18, color: '#7C6FE0' },
-  { id: 'free20',    kind: 'coupon', label: '자유시간 20분',        emoji: '🎮', weight: 16, color: '#10B981' },
-  { id: 'pts50',     kind: 'points', points: 50,  label: '+50점',               emoji: '⭐', weight: 12, color: '#9B59D0' },
-  { id: 'dinner',    kind: 'coupon', label: '저녁 메뉴 선택권',     emoji: '🍽️', weight: 12, color: '#F59E0B' },
-  { id: 'snack',     kind: 'coupon', label: '간식 고르기',          emoji: '🍪', weight: 10, color: '#EF4444' },
-  { id: 'pts100',    kind: 'points', points: 100, label: '+100점 대박',         emoji: '💰', weight: 5,  color: '#5B4FCF' },
-  { id: 'game30',    kind: 'coupon', label: '아빠와 보드게임 30분', emoji: '🎲', weight: 6,  color: '#0EA5E9' },
-  { id: 'book',      kind: 'coupon', label: '읽고 싶은 책 1권 선물', emoji: '📚', weight: 3, color: '#EC4899' },
-  { id: 'allowance', kind: 'coupon', label: '용돈 2,000원',         emoji: '💵', weight: 4,  color: '#14B8A6' },
-  { id: 'karaoke',   kind: 'coupon', label: '노래방 데이트',        emoji: '🎤', weight: 4,  color: '#F43F5E' },
-  { id: 'miss',      kind: 'none',   label: '꽝!',                  emoji: '💨', weight: 10, color: '#9CA3AF' },
+  { id: 'pts30',     kind: 'points', points: 30,  label: '+30점',               emoji: '✨', weight: 18, color: '#ffc46b' },
+  { id: 'free20',    kind: 'coupon', label: '자유시간 20분',        emoji: '🎮', weight: 16, color: '#8a5a1f' },
+  { id: 'pts50',     kind: 'points', points: 50,  label: '+50점',               emoji: '⭐', weight: 12, color: '#f4a259' },
+  { id: 'dinner',    kind: 'coupon', label: '저녁 메뉴 선택권',     emoji: '🍽️', weight: 12, color: '#6b4a1e' },
+  { id: 'snack',     kind: 'coupon', label: '간식 고르기',          emoji: '🍪', weight: 10, color: '#ffd98a' },
+  { id: 'pts100',    kind: 'points', points: 100, label: '+100점 대박',         emoji: '💰', weight: 5,  color: '#b7791f' },
+  { id: 'game30',    kind: 'coupon', label: '아빠와 보드게임 30분', emoji: '🎲', weight: 6,  color: '#ffe8a3' },
+  { id: 'book',      kind: 'coupon', label: '읽고 싶은 책 1권 선물', emoji: '📚', weight: 3, color: '#9c4f2a' },
+  { id: 'allowance', kind: 'coupon', label: '용돈 2,000원',         emoji: '💵', weight: 4,  color: '#e8b44c' },
+  { id: 'karaoke',   kind: 'coupon', label: '노래방 데이트',        emoji: '🎤', weight: 4,  color: '#7a3e1d' },
+  { id: 'miss',      kind: 'none',   label: '꽝!',                  emoji: '💨', weight: 10, color: '#4a4560' },
 ];
 
 /** 관리자가 저장한 비율(weights)을 적용한 룰렛 상품 목록. 비율 0이면 룰렛에서 제외. */
@@ -68,7 +68,7 @@ export function computeEligible(logScore, baseline, streak, today) {
 }
 
 export const COUPON_STATUS = {
-  issued:    { label: '보관중',      color: '#5B4FCF' },
+  issued:    { label: '보관중',      color: '#b7791f' },
   requested: { label: '승인 대기중', color: '#F59E0B' },
   approved:  { label: '승인됨',      color: '#10B981' },
   used:      { label: '사용완료',    color: '#9CA3AF' },

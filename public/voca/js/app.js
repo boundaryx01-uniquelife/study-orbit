@@ -1,4 +1,4 @@
-import * as api from './api.js';
+import * as api from './api.js?v=0.5.1';
 import { AVATARS, DIRECTIONS, parseScore, summarize, monthly, unitLabel, deckStats, reviewDays } from './core.js';
 import { decksView, searchResults } from './decks.js';
 import { showIntro } from './intro.js';

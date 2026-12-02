@@ -6,9 +6,11 @@
   "scripts": {
     "dev": "node server.js",
     "test": "node --test",
-    "build": "node scripts/build-vercel.js"
+    "build": "node scripts/build-vercel.js",
+    "test:ui": "node --test --test-concurrency=1 tests/ui/*.e2e.js"
   },
   "devDependencies": {
-    "@electric-sql/pglite": "^0.5.8"
+    "@electric-sql/pglite": "^0.5.8",
+    "playwright-core": "^1.65.2"
   }
 }

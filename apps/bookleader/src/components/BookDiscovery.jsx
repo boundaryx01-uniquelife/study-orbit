@@ -228,8 +228,14 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
             </div>
           ) : (
             <>
-              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>
                 부산 내 {libList.length}개 도서관 소장
+              </div>
+              <div style={{
+                fontSize: 12, color: 'var(--gold)', background: 'var(--gold-soft)',
+                borderRadius: 10, padding: '8px 12px', marginBottom: 8, lineHeight: 1.5,
+              }}>
+                🕒 대출 가능 여부는 <b>어제 기준</b>이에요. 빌리러 가기 전에 도서관 포털에서 한 번 더 확인하세요.
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {libList.map((lib, i) => {

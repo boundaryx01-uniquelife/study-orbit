@@ -47,9 +47,12 @@ docs/              설계·설정 문서 (옛 패치 노트는 docs/history)
 ```powershell
 npm install
 npm run dev        # http://localhost:8000
-npm test           # 테스트
+npm test           # DB 규칙·계산 테스트 (브라우저 불필요)
+npm run test:ui    # 화면 흐름 테스트 (가짜 Supabase + 브라우저)
 npm run build      # 배포 전 파일 점검
 ```
+
+`test:ui`는 메모리 DB인 `tests/ui/fake-supabase.js`를 띄우므로 운영 DB에 닿지 않습니다. 브라우저는 설치된 Chrome·Edge를 쓰고, 없으면 `npx playwright-core install chromium`으로 받습니다. 특정 브라우저는 `UI_BROWSER_CHANNEL=msedge`처럼 고릅니다.
 
 북리더 화면을 고쳤다면 다시 빌드해서 결과물을 함께 커밋합니다.
 

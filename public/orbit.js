@@ -42,6 +42,9 @@ const subjectOptions = (selected) => {
   const cur = subjects.includes(selected) ? selected : lastSubject();
   return subjects.map((s) => `<option ${s === cur ? 'selected' : ''}>${s}</option>`).join('');
 };
+// registerBook, addBookProgress, openBookLog, openTimerEnd, bookCard는 orbit-progress.js에 정의된다
+// (bookCard·renderBooks·renderArchive는 orbit-archive.js가 한 번 더 감싼다). index.html에서 이 파일 뒤에 불러온다.
+// main()은 /api/config 등 네트워크 응답을 기다린 뒤에야 화면을 그리므로, 첫 렌더 때는 두 파일이 이미 실행돼 있다.
 main();
 async function main() {
   bindTabs();
@@ -554,7 +557,7 @@ function bindTimerButtons() {
     saveTimer();
     renderStudy();
   };
-  $('#endTimer').onclick = openTimerEnd;
+  $('#endTimer').onclick = () => openTimerEnd(); // 클릭 때 찾는다(orbit-progress.js 정의를 쓰도록).
   $('#cancelTimer').onclick = () => {
     if (confirm('측정을 취소할까요? 지금까지의 시간은 기록되지 않습니다.')) {
       clearTimer();
@@ -585,48 +588,6 @@ function openTimerStart() {
     };
     rememberSubject(timer.subject);
     saveTimer();
-    m.close();
-    renderStudy();
-  };
-}
-function openTimerEnd() {
-  if (!timer) return;
-  const ms = timerElapsed();
-  const minutes = Math.max(1, Math.round(ms / 60000));
-  const m = $('#modal');
-  m.innerHTML = `<form class="modal-body" id="timerEndForm"><h3>학습 종료</h3><p><b>${clock(ms)}</b> 공부했습니다.</p><div class="grid2"><div class="field"><label class="label">풀이 문제</label><input id="tes" type="number" min="0" value="0"></div><div class="field"><label class="label">틀린 문제</label><input id="tew" type="number" min="0" value="0"></div></div><div class="field"><label class="label">메모</label><textarea id="tem" placeholder="오늘 공부에서 남길 한 줄"></textarea></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">계속 공부</button><button class="primary">종료 저장</button></div></form>`;
-  m.showModal();
-  $('#timerEndForm').onsubmit = async (e) => {
-    e.preventDefault();
-    const solved = Number($('#tes').value || 0),
-      wrong = Number($('#tew').value || 0),
-      memo = $('#tem').value.trim();
-    const inserted = await sb('/rest/v1/study_sessions', {
-      method: 'POST',
-      headers: { Prefer: 'return=representation' },
-      body: JSON.stringify({
-        user_id: session.user.id,
-        book_id: timer.bookId,
-        subject: timer.subject,
-        mode: 'self',
-        started_at: timer.startedAt,
-        ended_at: new Date().toISOString(),
-        minutes,
-        solved_count: solved,
-        wrong_count: wrong,
-      }),
-    });
-    if (timer.bookId)
-      await addBookProgress(timer.bookId, {
-        solved,
-        wrong,
-        minutes,
-        memo,
-        study_session_id: inserted?.[0]?.id || null,
-      });
-    timer = null;
-    clearInterval(timerTick);
-    await loadData();
     m.close();
     renderStudy();
   };
@@ -726,13 +687,6 @@ function renderBooks() {
     .querySelectorAll('[data-book-archive]')
     .forEach((b) => (b.onclick = () => act(() => archiveBook(b.dataset.bookArchive))));
 }
-function bookCard(b) {
-  const logs = data.bookLogs.filter((l) => l.book_id === b.id).slice(0, 3),
-    pct = b.total_problems
-      ? Math.min(100, Math.round((Number(b.solved_count || 0) / Number(b.total_problems)) * 100))
-      : 0;
-  return `<section class="panel book-card">${cover(b)}<div><div class="row"><div><strong>${esc(b.title)}</strong><div class="muted small">${esc(b.publisher || '')} · ${esc(b.subject || '기타')}</div></div><span class="pill">${pct}%</span></div><div class="progress"><span style="width:${pct}%"></span></div><div class="muted small">누적 ${b.solved_count || 0}/${b.total_problems || 0}문제 · 오답 ${b.wrong_count || 0} · 정답률 ${acc(b)}% · ${fmtShort(b.total_minutes || 0)}</div><div class="book-actions"><button class="primary" data-book-log="${b.id}">+ 학습 기록</button><button class="secondary" data-book-archive="${b.id}">완료 보관</button></div>${logs.length ? `<div class="log-list">${logs.map((l) => `<div class="log-row"><b>${esc(l.log_date)}</b> · ${l.solved_count || 0}문제 / 오답 ${l.wrong_count || 0} · ${fmtShort(l.minutes || 0)}${l.memo ? ' · ' + esc(l.memo) : ''}</div>`).join('')}</div>` : '<div class="muted small" style="margin-top:10px">아직 누적 학습 기록이 없습니다.</div>'}</div></section>`;
-}
 function openBookSearch() {
   const m = $('#modal');
   m.innerHTML = `<form class="modal-body" id="bookSearchForm"><h3>문제집 검색</h3><div class="field"><label class="label" for="bq">문제집 제목</label><input id="bq" type="search" autocomplete="off" required placeholder="예: 쎈 중등수학"></div><button id="bs" class="primary wide">검색</button><div id="br" class="stack" style="margin-top:12px" aria-live="polite"></div><button type="button" class="secondary wide" style="margin-top:10px" onclick="this.closest('dialog').close()">닫기</button></form>`;
@@ -759,87 +713,6 @@ function openBookSearch() {
       { busy: '검색 중…', fail: '검색 실패' },
     );
   };
-}
-function registerBook(b, m) {
-  m.innerHTML = `<form class="modal-body" id="rb"><h3>문제집 등록</h3><p><b>${esc(b.title)}</b></p><div class="field"><label class="label">과목</label><select id="rbs">${subjectOptions()}</select></div><div class="field"><label class="label">전체 문제 수</label><input id="rbt" type="number" min="0" value="0"></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">등록</button></div></form>`;
-  $('#rb').onsubmit = async (e) => {
-    e.preventDefault();
-    await sb('/rest/v1/books', {
-      method: 'POST',
-      headers: { Prefer: 'return=minimal' },
-      body: JSON.stringify({
-        user_id: session.user.id,
-        title: b.title,
-        authors: b.authors || [],
-        publisher: b.publisher || '',
-        isbn: b.isbn || '',
-        thumbnail_url: b.thumbnail || '',
-        source_url: b.url || '',
-        subject: $('#rbs').value,
-        total_problems: Number($('#rbt').value || 0),
-        solved_count: 0,
-        wrong_count: 0,
-        total_minutes: 0,
-        status: 'active',
-      }),
-    });
-    await loadData();
-    m.close();
-    renderBooks();
-  };
-}
-function openBookLog(id) {
-  const b = bookById(id),
-    m = $('#modal');
-  m.innerHTML = `<form class="modal-body" id="bookLogForm"><h3>학습 기록</h3><p><b>${esc(b.title)}</b></p><div class="field"><label class="label">날짜</label><input id="bld" type="date" value="${today()}"></div><div class="grid3"><div class="field"><label class="label">풀이</label><input id="bls" type="number" min="0" value="0"></div><div class="field"><label class="label">오답</label><input id="blw" type="number" min="0" value="0"></div><div class="field"><label class="label">시간(분)</label><input id="blm" type="number" min="0" value="0"></div></div><div class="field"><label class="label">메모</label><textarea id="bln" placeholder="예: 4단원 비례식, 계산 실수 2개"></textarea></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">누적 저장</button></div></form>`;
-  m.showModal();
-  $('#bookLogForm').onsubmit = async (e) => {
-    e.preventDefault();
-    try {
-      await addBookProgress(id, {
-        date: $('#bld').value,
-        solved: Number($('#bls').value || 0),
-        wrong: Number($('#blw').value || 0),
-        minutes: Number($('#blm').value || 0),
-        memo: $('#bln').value.trim(),
-      });
-      await loadData();
-      m.close();
-      renderBooks();
-    } catch (err) {
-      alert('먼저 Supabase에 ORBIT v0.7 마이그레이션 SQL을 실행해 주세요.\n' + err.message);
-    }
-  };
-}
-async function addBookProgress(
-  id,
-  { date = today(), solved = 0, wrong = 0, minutes = 0, memo = '', study_session_id = null },
-) {
-  const b = bookById(id);
-  await sb('/rest/v1/book_progress_logs', {
-    method: 'POST',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({
-      user_id: session.user.id,
-      book_id: id,
-      study_session_id,
-      log_date: date,
-      solved_count: solved,
-      wrong_count: wrong,
-      minutes,
-      memo,
-    }),
-  });
-  await sb(`/rest/v1/books?id=eq.${id}`, {
-    method: 'PATCH',
-    headers: { Prefer: 'return=minimal' },
-    body: JSON.stringify({
-      solved_count: Number(b?.solved_count || 0) + solved,
-      wrong_count: Number(b?.wrong_count || 0) + wrong,
-      total_minutes: Number(b?.total_minutes || 0) + minutes,
-      updated_at: new Date().toISOString(),
-    }),
-  });
 }
 async function archiveBook(id) {
   if (!confirm('이 문제집을 완료 기록관으로 보낼까요?')) return;

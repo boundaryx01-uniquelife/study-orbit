@@ -1,4 +1,5 @@
 import { bookCounts } from "./lib/book-metadata.js";
+import { libraryProxy } from "./lib/library-proxy.js";
 import http from "node:http";
 import fs from "node:fs/promises";
 import { readFileSync, existsSync } from "node:fs";
@@ -39,6 +40,12 @@ const server = http.createServer(async (req, res) => {
 
     if (url.pathname === "/api/book-search") {
       await handleBookSearch(url, res);
+      return;
+    }
+
+    if (url.pathname === "/api/library") {
+      const { status, body } = await libraryProxy(url.searchParams);
+      sendJson(res, status, body);
       return;
     }
 
@@ -94,6 +101,7 @@ async function handleBookSearch(url, res) {
 async function serveStatic(url, res) {
   let requestPath = decodeURIComponent(url.pathname);
   if (requestPath === "/voca") requestPath = "/voca/";
+  if (requestPath === "/bookleader") requestPath = "/bookleader/";
   if (requestPath.endsWith("/")) requestPath += "index.html";
   const normalized = path.normalize(requestPath).replace(/^(\.\.[/\\])+/, "");
   const filePath = path.join(root, normalized);

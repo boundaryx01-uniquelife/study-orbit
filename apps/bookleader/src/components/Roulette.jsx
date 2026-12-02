@@ -104,7 +104,7 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
         @keyframes rl-pop { 0% { transform: scale(.6); opacity: 0; } 70% { transform: scale(1.08); opacity: 1; } 100% { transform: scale(1); } }
         @keyframes rl-fade { from { opacity: 0; } to { opacity: 1; } }
         @keyframes rl-bounce { 0%,100% { transform: translateX(-50%) translateY(0); } 50% { transform: translateX(-50%) translateY(3px); } }
-        .rl-btn:focus-visible { outline: 3px solid #FDE68A; outline-offset: 2px; }
+        .rl-btn:focus-visible { outline: 3px solid var(--gold-line); outline-offset: 2px; }
         @media (prefers-reduced-motion: reduce) {
           .rl-modal, .rl-overlay, .rl-pointer { animation: none !important; }
         }
@@ -118,7 +118,7 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
             position: 'absolute', top: -6, left: '50%', zIndex: 2,
             width: 0, height: 0,
             borderLeft: '13px solid transparent', borderRight: '13px solid transparent',
-            borderTop: '26px solid #EF4444',
+            borderTop: '26px solid #fb7185',
             filter: 'drop-shadow(0 2px 2px rgba(0,0,0,.35))',
             transform: 'translateX(-50%)',
             animation: spinning ? 'rl-bounce .25s ease-in-out infinite' : 'none',
@@ -127,8 +127,8 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
         <div
           style={{
             borderRadius: '50%', padding: 6,
-            background: 'linear-gradient(135deg, #5B4FCF, #9B59D0)',
-            boxShadow: '0 8px 24px rgba(91,79,207,0.25)',
+            background: 'var(--btn-grad)',
+            boxShadow: '0 8px 24px rgba(255,196,107,0.25)',
           }}
         >
           <svg
@@ -138,7 +138,7 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
             onTransitionEnd={onTransitionEnd}
             style={{
               display: 'block', width: '100%', height: 'auto', borderRadius: '50%',
-              background: '#fff',
+              background: 'var(--surface)',
               transform: `rotate(${rotation}deg)`,
               transition: duration ? `transform ${duration}s cubic-bezier(.12,.6,.1,1)` : 'none',
               willChange: 'transform',
@@ -158,7 +158,7 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
                 </text>
               </g>
             ))}
-            <circle cx={CX} cy={CY} r="22" fill="#fff" stroke="#5B4FCF" strokeWidth="4" />
+            <circle cx={CX} cy={CY} r="22" fill="#ffe8a3" stroke="#f4a259" strokeWidth="4" />
             <text x={CX} y={CY + 7} textAnchor="middle" fontSize="20">🎟️</text>
           </svg>
         </div>
@@ -171,10 +171,10 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
         disabled={disabled}
         style={{
           marginTop: 18, minHeight: 48, padding: '12px 28px', border: 'none', borderRadius: 14,
-          fontSize: 17, fontWeight: 800, fontFamily: 'inherit', color: '#fff',
-          background: disabled ? '#B8B3E6' : 'linear-gradient(135deg, #5B4FCF, #9B59D0)',
+          fontSize: 17, fontWeight: 800, fontFamily: 'inherit', color: 'var(--on-gold)',
+          background: disabled ? 'var(--text-muted)' : 'var(--btn-grad)',
           cursor: disabled ? 'not-allowed' : 'pointer',
-          boxShadow: disabled ? 'none' : '0 4px 14px rgba(91,79,207,0.35)',
+          boxShadow: disabled ? 'none' : '0 4px 14px rgba(244,162,89,0.35)',
           wordBreak: 'keep-all',
         }}
       >
@@ -182,10 +182,10 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
       </button>
 
       {remain > 0 && tickets[0]?.label && !busy && (
-        <p style={{ marginTop: 8, fontSize: 12, color: '#6B7280' }}>🎟️ {tickets[0].label}</p>
+        <p style={{ marginTop: 8, fontSize: 12, color: 'var(--text-muted)' }}>🎟️ {tickets[0].label}</p>
       )}
       {remain === 0 && !result && (
-        <p style={{ marginTop: 10, fontSize: 13, color: '#6B7280', lineHeight: 1.6 }}>
+        <p style={{ marginTop: 10, fontSize: 13, color: 'var(--text-muted)', lineHeight: 1.6 }}>
           독서 1,500점마다, 한 달 연속 독서를 달성하면 룰렛 기회가 생겨요
         </p>
       )}
@@ -197,7 +197,7 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
           aria-modal="true"
           aria-label="룰렛 결과"
           style={{
-            position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(30,27,75,.55)',
+            position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(7,11,30,.72)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
             animation: 'rl-fade .2s ease-out',
           }}
@@ -205,26 +205,26 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
           <div
             className="rl-modal"
             style={{
-              background: '#fff', borderRadius: 24, padding: '28px 24px', width: '100%', maxWidth: 340,
+              background: 'var(--surface)', borderRadius: 24, padding: '28px 24px', width: '100%', maxWidth: 340,
               textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,.3)',
               borderTop: `8px solid ${result.color}`,
               animation: 'rl-pop .45s cubic-bezier(.34,1.56,.64,1)',
               wordBreak: 'keep-all',
             }}
           >
-            <div style={{ fontSize: 14, fontWeight: 700, color: '#6B7280' }}>{result.kind === 'none' ? '😢 아쉬워요!' : '🎉 축하해요!'}</div>
+            <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-muted)' }}>{result.kind === 'none' ? '😢 아쉬워요!' : '🎉 축하해요!'}</div>
             <div style={{ fontSize: 68, lineHeight: 1.2, margin: '8px 0' }}>{result.emoji}</div>
-            <div style={{ fontSize: 22, fontWeight: 800, color: '#1E1B4B' }}>{result.label}</div>
-            <p style={{ marginTop: 10, fontSize: 14, color: '#4B5563', lineHeight: 1.6 }}>
+            <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text)' }}>{result.label}</div>
+            <p style={{ marginTop: 10, fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.6 }}>
               {result.kind === 'none'
                 ? '다음 기회에 다시 도전해요!'
                 : result.kind === 'points'
                   ? `+${result.points}점이 총점에 더해졌어요!`
                   : '쿠폰함에 담겼어요!'}
             </p>
-            {saving && <p style={{ marginTop: 8, fontSize: 12, color: '#6B7280' }}>저장하는 중...</p>}
+            {saving && <p style={{ marginTop: 8, fontSize: 12, color: 'var(--text-muted)' }}>저장하는 중...</p>}
             {error && (
-              <p role="alert" style={{ marginTop: 10, fontSize: 13, color: '#991B1B', background: '#FEE2E2', borderRadius: 10, padding: '8px 12px' }}>
+              <p role="alert" style={{ marginTop: 10, fontSize: 13, color: 'var(--red)', background: 'var(--red-soft)', borderRadius: 10, padding: '8px 12px' }}>
                 {error}
               </p>
             )}
@@ -235,8 +235,8 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
               disabled={saving}
               style={{
                 marginTop: 18, minHeight: 46, width: '100%', border: 'none', borderRadius: 12,
-                fontSize: 16, fontWeight: 800, fontFamily: 'inherit', color: '#fff',
-                background: saving ? '#B8B3E6' : '#5B4FCF', cursor: saving ? 'not-allowed' : 'pointer',
+                fontSize: 16, fontWeight: 800, fontFamily: 'inherit', color: 'var(--on-gold)',
+                background: saving ? 'var(--text-muted)' : 'var(--btn-grad)', cursor: saving ? 'not-allowed' : 'pointer',
               }}
             >
               확인

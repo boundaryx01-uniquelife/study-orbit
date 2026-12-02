@@ -30,7 +30,7 @@ export default function ScorePopup({ info, onClose }) {
       role="dialog" aria-modal="true" aria-label="이번 독서 점수"
       onClick={onClose}
       style={{
-        position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(30,27,75,.55)',
+        position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(7,11,30,.72)',
         display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
         animation: 'sp-fade .2s ease-out',
       }}
@@ -45,35 +45,35 @@ export default function ScorePopup({ info, onClose }) {
         className="sp-modal"
         onClick={e => e.stopPropagation()}
         style={{
-          background: '#fff', borderRadius: 24, padding: '26px 22px 22px', width: '100%', maxWidth: 340,
-          textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,.3)', borderTop: '8px solid #5B4FCF',
+          background: 'var(--surface)', borderRadius: 24, padding: '26px 22px 22px', width: '100%', maxWidth: 340,
+          textAlign: 'center', boxShadow: '0 20px 60px rgba(0,0,0,.3)', borderTop: '8px solid var(--primary)',
           animation: 'sp-pop .45s cubic-bezier(.34,1.56,.64,1)', wordBreak: 'keep-all',
         }}
       >
-        <div style={{ fontSize: 14, fontWeight: 700, color: '#6B7280' }}>📖 독서 기록 완료!</div>
-        <div style={{ fontSize: 13, color: '#9CA3AF', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{info.title}</div>
+        <div style={{ fontSize: 14, fontWeight: 700, color: 'var(--text-muted)' }}>📖 독서 기록 완료!</div>
+        <div style={{ fontSize: 13, color: 'var(--text-muted)', marginTop: 4, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{info.title}</div>
 
-        <div className="sp-total" style={{ fontSize: 46, fontWeight: 800, color: '#5B4FCF', margin: '10px 0 4px', animation: 'sp-count .5s .15s both' }}>
+        <div className="sp-total" style={{ fontSize: 46, fontWeight: 800, color: 'var(--primary)', margin: '10px 0 4px', animation: 'sp-count .5s .15s both' }}>
           +{info.score}점
         </div>
-        <div style={{ fontSize: 13, color: '#6B7280', marginBottom: 14 }}>이번 독서로 얻은 점수</div>
+        <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 14 }}>이번 독서로 얻은 점수</div>
 
-        <div style={{ background: '#F5F3FF', borderRadius: 12, padding: '8px 14px', textAlign: 'left' }}>
+        <div style={{ background: 'var(--gold-soft)', borderRadius: 12, padding: '8px 14px', textAlign: 'left' }}>
           {rows.map(r => (
-            <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', fontSize: 14, color: '#374151' }}>
+            <div key={r.label} style={{ display: 'flex', justifyContent: 'space-between', padding: '5px 0', fontSize: 14, color: 'var(--text)' }}>
               <span>{r.label}</span>
-              <strong style={{ color: '#059669' }}>+{r.value}</strong>
+              <strong style={{ color: 'var(--green)' }}>+{r.value}</strong>
             </div>
           ))}
         </div>
 
         {info.memoCount < MEMO_LINES && (
-          <p style={{ marginTop: 10, fontSize: 12, color: '#9CA3AF' }}>
+          <p style={{ marginTop: 10, fontSize: 12, color: 'var(--text-muted)' }}>
             💡 세 줄을 모두 쓰면 +{MEMO_FULL_BONUS}점 보너스!
           </p>
         )}
         {info.newTickets > 0 && (
-          <p style={{ marginTop: 10, fontSize: 14, fontWeight: 800, color: '#B45309', background: '#FEF3C7', borderRadius: 10, padding: '8px 10px' }}>
+          <p style={{ marginTop: 10, fontSize: 14, fontWeight: 800, color: 'var(--gold)', background: 'var(--gold-soft)', borderRadius: 10, padding: '8px 10px' }}>
             🎟️ 룰렛 기회 +{info.newTickets}회 획득! 보상 탭에서 돌려보세요
           </p>
         )}
@@ -82,7 +82,7 @@ export default function ScorePopup({ info, onClose }) {
           type="button" onClick={onClose} autoFocus
           style={{
             marginTop: 16, minHeight: 46, width: '100%', border: 'none', borderRadius: 12,
-            fontSize: 16, fontWeight: 800, fontFamily: 'inherit', color: '#fff', background: '#5B4FCF', cursor: 'pointer',
+            fontSize: 16, fontWeight: 800, fontFamily: 'inherit', color: 'var(--on-gold)', background: 'var(--btn-grad)', cursor: 'pointer',
           }}
         >
           확인

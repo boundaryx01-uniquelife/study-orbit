@@ -14,22 +14,22 @@ function SessionItem({ log, onEdit, onDelete, deletingId }) {
   return (
     <div style={{
       display: 'flex', alignItems: 'flex-start', gap: 10,
-      padding: '10px 0', borderTop: '1px solid #F3F4F6',
+      padding: '10px 0', borderTop: '1px solid var(--line)',
     }}>
       <div style={{ flex: 1, minWidth: 0 }}>
-        <div style={{ fontSize: 13, color: '#374151', fontWeight: 500 }}>{pageLabel}</div>
-        <div style={{ display: 'flex', gap: 8, marginTop: 2, fontSize: 11, color: '#9CA3AF', flexWrap: 'wrap' }}>
+        <div style={{ fontSize: 13, color: 'var(--text)', fontWeight: 500 }}>{pageLabel}</div>
+        <div style={{ display: 'flex', gap: 8, marginTop: 2, fontSize: 11, color: 'var(--text-muted)', flexWrap: 'wrap' }}>
           {log.readDate && <span>{log.readDate}{log.readTime ? ` ${formatTimeKorean(log.readTime)}` : ''}</span>}
           {log.memo && <span style={{ fontStyle: 'italic' }}>"{log.memo}"</span>}
         </div>
       </div>
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
-        <span style={{ fontSize: 12, fontWeight: 700, color: '#059669' }}>+{log.score ?? 0}점</span>
+        <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--green)' }}>+{log.score ?? 0}점</span>
         <div style={{ display: 'flex', gap: 2 }}>
           <button onClick={() => onEdit(log)} title="수정"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, padding: '2px 4px', color: '#5B4FCF' }}>✏️</button>
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, padding: '2px 4px', color: 'var(--primary)' }}>✏️</button>
           <button onClick={() => onDelete(log.id)} disabled={deletingId === log.id} title="삭제"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, padding: '2px 4px', color: '#EF4444' }}>
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, padding: '2px 4px', color: 'var(--red)' }}>
             {deletingId === log.id ? '⏳' : '🗑️'}
           </button>
         </div>
@@ -54,8 +54,8 @@ function BookCard({ title, sessions, onEdit, onDelete, deletingId }) {
 
   return (
     <div style={{
-      borderRadius: 14, border: '1px solid #D1FAE5',
-      background: open ? '#F0FDF4' : '#fff',
+      borderRadius: 14, border: '1px solid var(--green-line)',
+      background: open ? 'var(--green-soft)' : 'var(--glass-2)',
       marginBottom: 8, overflow: 'hidden',
       transition: 'background 0.2s',
     }}>
@@ -70,7 +70,7 @@ function BookCard({ title, sessions, onEdit, onDelete, deletingId }) {
       >
         <div style={{
           width: 40, height: 40, borderRadius: 10, flexShrink: 0,
-          background: 'linear-gradient(135deg,#10B981,#6EE7B7)',
+          background: 'linear-gradient(135deg,var(--green),var(--green-soft))',
           display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20,
         }}>
           {categoryEmoji(category)}
@@ -78,10 +78,10 @@ function BookCard({ title, sessions, onEdit, onDelete, deletingId }) {
 
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{
-            fontWeight: 800, fontSize: 14, color: '#1E1B4B',
+            fontWeight: 800, fontSize: 14, color: 'var(--text)',
             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
           }}>{title}</div>
-          <div style={{ fontSize: 11, color: '#6B7280', marginTop: 2 }}>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
             {dateRange && <span>{dateRange} · </span>}
             {sessions.length}회 세션 · {totalPages.toLocaleString()}쪽
           </div>
@@ -89,17 +89,17 @@ function BookCard({ title, sessions, onEdit, onDelete, deletingId }) {
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0, gap: 4 }}>
           <span style={{
-            background: '#D1FAE5', color: '#065F46',
+            background: 'var(--green-soft)', color: 'var(--green)',
             fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 99,
           }}>+{totalScore.toLocaleString()}점</span>
-          <span style={{ fontSize: 11, color: '#9CA3AF' }}>{open ? '▲ 접기' : '▼ 세션 보기'}</span>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{open ? '▲ 접기' : '▼ 세션 보기'}</span>
         </div>
       </button>
 
       {/* 세션 목록 */}
       {open && (
         <div style={{ padding: '0 16px 12px' }}>
-          <div style={{ fontSize: 11, color: '#6B7280', fontWeight: 600, marginBottom: 4 }}>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginBottom: 4 }}>
             📋 독서 세션 ({sessions.length}회)
           </div>
           {sessions.map(log => (
@@ -129,8 +129,8 @@ function ReadingBookCard({ title, sessions, onEdit, onDelete, deletingId }) {
 
   return (
     <div style={{
-      borderRadius: 14, border: '1px solid #DDD6FE',
-      background: open ? '#F5F3FF' : '#fff',
+      borderRadius: 14, border: '1px solid var(--gold-line)',
+      background: open ? 'var(--gold-soft)' : 'var(--glass-2)',
       marginBottom: 8, overflow: 'hidden',
       transition: 'background 0.2s',
     }}>
@@ -144,7 +144,7 @@ function ReadingBookCard({ title, sessions, onEdit, onDelete, deletingId }) {
       >
         <div style={{
           width: 40, height: 40, borderRadius: 10, flexShrink: 0,
-          background: 'linear-gradient(135deg,#5B4FCF,#9B59D0)',
+          background: 'var(--btn-grad)',
           display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 20,
         }}>
           {categoryEmoji(category)}
@@ -152,38 +152,38 @@ function ReadingBookCard({ title, sessions, onEdit, onDelete, deletingId }) {
 
         <div style={{ flex: 1, minWidth: 0 }}>
           <div style={{
-            fontWeight: 800, fontSize: 14, color: '#1E1B4B',
+            fontWeight: 800, fontSize: 14, color: 'var(--text)',
             whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis',
           }}>{title}</div>
-          <div style={{ fontSize: 11, color: '#6B7280', marginTop: 2 }}>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
             {lastDate && <span>{lastDate} · </span>}
             {sessions.length}회 세션 · {totalPagesRead.toLocaleString()}쪽 읽음
           </div>
           {progressPct != null && (
             <div style={{ marginTop: 5 }}>
-              <div style={{ height: 4, background: '#E5E7EB', borderRadius: 99, overflow: 'hidden' }}>
+              <div style={{ height: 4, background: 'var(--glass-2)', borderRadius: 99, overflow: 'hidden' }}>
                 <div style={{
                   height: '100%', borderRadius: 99, width: `${progressPct}%`,
-                  background: 'linear-gradient(90deg,#5B4FCF,#9B59D0)',
+                  background: 'var(--btn-grad)',
                 }} />
               </div>
-              <span style={{ fontSize: 10, color: '#9CA3AF' }}>{progressPct}% 진행</span>
+              <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{progressPct}% 진행</span>
             </div>
           )}
         </div>
 
         <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', flexShrink: 0, gap: 4 }}>
           <span style={{
-            background: '#EDE9FE', color: '#5B4FCF',
+            background: 'var(--gold-soft)', color: 'var(--primary)',
             fontSize: 12, fontWeight: 700, padding: '2px 8px', borderRadius: 99,
           }}>+{totalScore.toLocaleString()}점</span>
-          <span style={{ fontSize: 11, color: '#9CA3AF' }}>{open ? '▲ 접기' : '▼ 세션 보기'}</span>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)' }}>{open ? '▲ 접기' : '▼ 세션 보기'}</span>
         </div>
       </button>
 
       {open && (
         <div style={{ padding: '0 16px 12px' }}>
-          <div style={{ fontSize: 11, color: '#6B7280', fontWeight: 600, marginBottom: 4 }}>
+          <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginBottom: 4 }}>
             📋 독서 세션 ({sessions.length}회)
           </div>
           {sessions.map(log => (
@@ -207,11 +207,11 @@ function ReadingSection({ books, onEdit, onDelete, deletingId }) {
     <>
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0 10px', marginTop: 4 }}>
         <span style={{ fontSize: 16 }}>📖</span>
-        <span style={{ fontWeight: 700, fontSize: 14, color: '#5B4FCF' }}>읽는 중</span>
-        <span style={{ background: '#5B4FCF20', color: '#5B4FCF', fontSize: 12, fontWeight: 700, padding: '1px 8px', borderRadius: 99 }}>
+        <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--primary)' }}>읽는 중</span>
+        <span style={{ background: 'rgba(255,196,107,.2)', color: 'var(--primary)', fontSize: 12, fontWeight: 700, padding: '1px 8px', borderRadius: 99 }}>
           {books.length}권
         </span>
-        <span style={{ fontSize: 11, color: '#9CA3AF', marginLeft: 2 }}>클릭하면 세션 기록을 볼 수 있어요</span>
+        <span style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 2 }}>클릭하면 세션 기록을 볼 수 있어요</span>
       </div>
       {visible.map(({ title, sessions }) => (
         <ReadingBookCard
@@ -222,8 +222,8 @@ function ReadingSection({ books, onEdit, onDelete, deletingId }) {
       {books.length > DEFAULT_SHOW && (
         <button onClick={() => setExpanded(v => !v)} style={{
           width: '100%', padding: '9px 0', marginTop: 6,
-          background: '#5B4FCF10', border: '1px solid #5B4FCF30',
-          borderRadius: 10, color: '#5B4FCF', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+          background: 'rgba(255,196,107,.08)', border: '1px solid rgba(255,196,107,.3)',
+          borderRadius: 10, color: 'var(--primary)', fontSize: 13, fontWeight: 600, cursor: 'pointer',
         }}>
           {expanded ? '▲ 접기' : `▼ 더 보기 (${hidden}권 더)`}
         </button>
@@ -288,11 +288,11 @@ export default function LogList({ logs, onEdit, onDelete, deletingId }) {
         <>
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '8px 0 10px', marginTop: 4 }}>
             <span style={{ fontSize: 16 }}>✅</span>
-            <span style={{ fontWeight: 700, fontSize: 14, color: '#059669' }}>완독</span>
-            <span style={{ background: '#05966920', color: '#059669', fontSize: 12, fontWeight: 700, padding: '1px 8px', borderRadius: 99 }}>
+            <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--green)' }}>완독</span>
+            <span style={{ background: 'rgba(128,237,153,.2)', color: 'var(--green)', fontSize: 12, fontWeight: 700, padding: '1px 8px', borderRadius: 99 }}>
               {books.length}권
             </span>
-            <span style={{ fontSize: 11, color: '#9CA3AF', marginLeft: 2 }}>클릭하면 세션 기록을 볼 수 있어요</span>
+            <span style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 2 }}>클릭하면 세션 기록을 볼 수 있어요</span>
           </div>
 
           {visibleBooks.map(({ title, sessions }) => (
@@ -305,8 +305,8 @@ export default function LogList({ logs, onEdit, onDelete, deletingId }) {
           {books.length > BOOK_DEFAULT && (
             <button onClick={() => setShowAll(v => !v)} style={{
               width: '100%', padding: '9px 0', marginTop: 2,
-              background: '#05966910', border: '1px solid #05966930',
-              borderRadius: 10, color: '#059669', fontSize: 13, fontWeight: 600, cursor: 'pointer',
+              background: 'rgba(128,237,153,.08)', border: '1px solid rgba(128,237,153,.3)',
+              borderRadius: 10, color: 'var(--green)', fontSize: 13, fontWeight: 600, cursor: 'pointer',
             }}>
               {showAll ? '▲ 접기' : `▼ 더 보기 (${hiddenCount}권 더)`}
             </button>

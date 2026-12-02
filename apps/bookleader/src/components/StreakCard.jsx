@@ -61,19 +61,19 @@ export default function StreakCard({ logs, streak }) {
       {/* ── 헤더: 스트릭 요약 한 줄 ── */}
       <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 10 }}>
         <span style={{ fontSize: 20 }}>{msg.emoji}</span>
-        <span style={{ fontWeight: 900, fontSize: 20, color: '#5B4FCF', lineHeight: 1 }}>{streak}</span>
-        <span style={{ fontSize: 13, color: '#6B7280' }}>일 연속</span>
-        <span style={{ fontSize: 13, fontWeight: 700, color: '#374151' }}>{msg.title}</span>
+        <span style={{ fontWeight: 900, fontSize: 20, color: 'var(--primary)', lineHeight: 1 }}>{streak}</span>
+        <span style={{ fontSize: 13, color: 'var(--text-muted)' }}>일 연속</span>
+        <span style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>{msg.title}</span>
         {nextTarget && streak > 0 && (
-          <span style={{ marginLeft: 'auto', fontSize: 11, color: '#A78BFA', fontWeight: 600 }}>
+          <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--violet)', fontWeight: 600 }}>
             목표 {nextTarget}일 (+{nextTarget - streak})
           </span>
         )}
         {bestStreak > 0 && !nextTarget && (
-          <span style={{ marginLeft: 'auto', fontSize: 11, color: '#9CA3AF' }}>최고 {bestStreak}일</span>
+          <span style={{ marginLeft: 'auto', fontSize: 11, color: 'var(--text-muted)' }}>최고 {bestStreak}일</span>
         )}
         {bestStreak > 0 && nextTarget && (
-          <span style={{ fontSize: 11, color: '#9CA3AF', marginLeft: 4 }}>최고 {bestStreak}일</span>
+          <span style={{ fontSize: 11, color: 'var(--text-muted)', marginLeft: 4 }}>최고 {bestStreak}일</span>
         )}
       </div>
 
@@ -81,8 +81,8 @@ export default function StreakCard({ logs, streak }) {
       {!todayRead && isThisMonth && (
         <div style={{
           fontSize: 12, padding: '6px 10px', borderRadius: 8, marginBottom: 10,
-          background: streak > 0 ? '#FFF7ED' : '#F0EDFF',
-          color: streak > 0 ? '#C2410C' : '#5B4FCF',
+          background: streak > 0 ? 'var(--gold-soft)' : 'var(--gold-soft)',
+          color: streak > 0 ? 'var(--gold-deep)' : 'var(--primary)',
         }}>
           {streak > 0
             ? `⚠️ 오늘 기록하지 않으면 ${streak}일 연속이 끊겨요!`
@@ -96,22 +96,22 @@ export default function StreakCard({ logs, streak }) {
         <div style={{ display: 'flex', alignItems: 'center', marginBottom: 6 }}>
           <button
             onClick={() => setViewDate(d => new Date(d.getFullYear(), d.getMonth() - 1, 1))}
-            style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: 18, padding: '0 6px', lineHeight: 1 }}
+            style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: 18, padding: '0 6px', lineHeight: 1 }}
           >‹</button>
-          <span style={{ flex: 1, textAlign: 'center', fontSize: 13, fontWeight: 700, color: '#374151' }}>
+          <span style={{ flex: 1, textAlign: 'center', fontSize: 13, fontWeight: 700, color: 'var(--text)' }}>
             {viewDate.getFullYear()}년 {viewDate.getMonth() + 1}월
           </span>
           <button
             onClick={() => setViewDate(d => new Date(d.getFullYear(), d.getMonth() + 1, 1))}
             disabled={isThisMonth}
-            style={{ background: 'none', border: 'none', cursor: isThisMonth ? 'default' : 'pointer', color: isThisMonth ? '#E5E7EB' : '#9CA3AF', fontSize: 18, padding: '0 6px', lineHeight: 1 }}
+            style={{ background: 'none', border: 'none', cursor: isThisMonth ? 'default' : 'pointer', color: isThisMonth ? 'var(--text-muted)' : 'var(--text-muted)', fontSize: 18, padding: '0 6px', lineHeight: 1 }}
           >›</button>
         </div>
 
         {/* 요일 헤더 */}
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 3, marginBottom: 3 }}>
           {WEEKDAYS.map(d => (
-            <div key={d} style={{ textAlign: 'center', fontSize: 10, color: '#9CA3AF', fontWeight: 600 }}>{d}</div>
+            <div key={d} style={{ textAlign: 'center', fontSize: 10, color: 'var(--text-muted)', fontWeight: 600 }}>{d}</div>
           ))}
         </div>
 
@@ -125,12 +125,12 @@ export default function StreakCard({ logs, streak }) {
               fontSize: 11,
               fontWeight: cell?.hasRead ? 700 : 400,
               background: cell?.hasRead
-                ? (cell.isToday ? '#5B4FCF' : '#DDD6FE')
-                : (cell?.isToday ? '#FEF9C3' : 'transparent'),
+                ? (cell.isToday ? 'var(--primary)' : 'var(--gold-soft)')
+                : (cell?.isToday ? 'var(--gold-soft)' : 'transparent'),
               color: cell?.hasRead
-                ? (cell.isToday ? '#fff' : '#5B4FCF')
-                : (cell?.isToday ? '#92400E' : '#9CA3AF'),
-              border: cell?.isToday ? '1.5px solid #5B4FCF' : '1.5px solid transparent',
+                ? (cell.isToday ? 'var(--on-gold)' : 'var(--primary)')
+                : (cell?.isToday ? 'var(--cream)' : 'var(--text-muted)'),
+              border: cell?.isToday ? '1.5px solid var(--primary)' : '1.5px solid transparent',
             }}>
               {cell?.day ?? ''}
             </div>
@@ -138,11 +138,11 @@ export default function StreakCard({ logs, streak }) {
         </div>
 
         {/* 범례 */}
-        <div style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 10, color: '#9CA3AF', alignItems: 'center' }}>
+        <div style={{ display: 'flex', gap: 12, marginTop: 8, fontSize: 10, color: 'var(--text-muted)', alignItems: 'center' }}>
           {[
-            { bg: '#DDD6FE', border: 'none',             label: '독서함' },
-            { bg: '#F3F4F6', border: '1px solid #E5E7EB', label: '미기록' },
-            { bg: '#5B4FCF', border: 'none',             label: '오늘' },
+            { bg: 'var(--gold-soft)', border: 'none',             label: '독서함' },
+            { bg: 'var(--glass-2)', border: '1px solid var(--line)', label: '미기록' },
+            { bg: 'var(--primary)', border: 'none',             label: '오늘' },
           ].map(({ bg, border, label }) => (
             <span key={label} style={{ display: 'flex', alignItems: 'center', gap: 3 }}>
               <span style={{ width: 8, height: 8, borderRadius: 2, background: bg, border, display: 'inline-block' }} />

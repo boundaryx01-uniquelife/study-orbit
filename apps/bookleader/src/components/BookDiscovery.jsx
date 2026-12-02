@@ -85,22 +85,22 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
     return (
       <div style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
         <div style={{
-          background: '#FFFBEB', border: '1px solid #FDE68A',
+          background: 'var(--gold-soft)', border: '1px solid var(--gold-line)',
           borderRadius: 14, padding: '16px',
         }}>
-          <div style={{ fontWeight: 700, fontSize: 14, color: '#92400E', marginBottom: 8 }}>
+          <div style={{ fontWeight: 700, fontSize: 14, color: 'var(--cream)', marginBottom: 8 }}>
             🔑 도서관 API 키 설정이 필요합니다
           </div>
-          <div style={{ fontSize: 13, color: '#78350F', lineHeight: 1.7 }}>
-            1. <a href="https://www.data4library.kr/api/intro" target="_blank" rel="noopener noreferrer" style={{ color: '#B45309', fontWeight: 600 }}>data4library.kr</a>에서 무료 이용 신청<br />
-            2. 발급받은 키를 프로젝트 <code style={{ background: '#FEF3C7', padding: '1px 5px', borderRadius: 4 }}>.env.local</code>에 추가:<br />
-            <code style={{ display: 'block', marginTop: 6, background: '#FEF3C7', padding: '8px 10px', borderRadius: 8, fontSize: 12 }}>
+          <div style={{ fontSize: 13, color: 'var(--cream)', lineHeight: 1.7 }}>
+            1. <a href="https://www.data4library.kr/api/intro" target="_blank" rel="noopener noreferrer" style={{ color: 'var(--gold)', fontWeight: 600 }}>data4library.kr</a>에서 무료 이용 신청<br />
+            2. 발급받은 키를 프로젝트 <code style={{ background: 'var(--gold-soft)', padding: '1px 5px', borderRadius: 4 }}>.env.local</code>에 추가:<br />
+            <code style={{ display: 'block', marginTop: 6, background: 'var(--gold-soft)', padding: '8px 10px', borderRadius: 8, fontSize: 12 }}>
               VITE_LIBRARY_API_KEY=여기에_키_입력
             </code>
             3. 개발 서버 재시작 (<code style={{ fontSize: 12 }}>npm run dev</code>)
           </div>
         </div>
-        <div style={{ fontSize: 12, color: '#9CA3AF', textAlign: 'center' }}>
+        <div style={{ fontSize: 12, color: 'var(--text-muted)', textAlign: 'center' }}>
           API 키 신청 승인까지 보통 1~2일 소요됩니다
         </div>
       </div>
@@ -117,7 +117,7 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
           placeholder="책 제목 입력..."
           style={{
             flex: 1, padding: '11px 14px', borderRadius: 12, fontSize: 14,
-            border: '1.5px solid #C4B5FD', outline: 'none', background: '#fff',
+            border: '1.5px solid var(--gold-line)', outline: 'none', background: 'var(--glass-2)',
           }}
         />
         <button
@@ -125,7 +125,7 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
           disabled={step === 'searching' || step === 'libsLoading'}
           style={{
             padding: '11px 18px', borderRadius: 12, fontSize: 14, fontWeight: 700,
-            background: '#5B4FCF', color: '#fff', border: 'none', cursor: 'pointer',
+            background: 'var(--btn-grad)', color: 'var(--on-gold)', border: 'none', cursor: 'pointer',
             opacity: (step === 'searching' || step === 'libsLoading') ? 0.6 : 1,
           }}
         >{step === 'searching' ? '검색 중…' : '검색'}</button>
@@ -133,14 +133,14 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
 
       {/* 로딩 */}
       {(step === 'searching' || step === 'libsLoading') && (
-        <div style={{ textAlign: 'center', padding: '20px', color: '#9CA3AF', fontSize: 13 }}>
+        <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: 13 }}>
           {step === 'searching' ? '📚 도서 검색 중…' : '🏛️ 부산 도서관 조회 중…'}
         </div>
       )}
 
       {/* 오류 */}
       {step === 'error' && (
-        <div style={{ background: '#FEF2F2', border: '1px solid #FECACA', borderRadius: 12, padding: '12px 14px', fontSize: 13, color: '#991B1B' }}>
+        <div style={{ background: 'var(--red-soft)', border: '1px solid var(--red-line)', borderRadius: 12, padding: '12px 14px', fontSize: 13, color: 'var(--red)' }}>
           ⚠️ {errorMsg}
         </div>
       )}
@@ -148,7 +148,7 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
       {/* 도서 목록 */}
       {step === 'books' && (
         <div>
-          <div style={{ fontSize: 12, color: '#9CA3AF', marginBottom: 8 }}>
+          <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
             총 {total}건 · {bookList.length}건 표시 — 도서 선택 시 부산 도서관 소장 현황 확인
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
@@ -158,32 +158,32 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
                 onClick={() => handleBookSelect(book)}
                 style={{
                   display: 'flex', alignItems: 'center', gap: 12, width: '100%', textAlign: 'left',
-                  padding: '12px 14px', borderRadius: 12, border: '1.5px solid #E5E7EB',
-                  background: '#fff', cursor: 'pointer',
+                  padding: '12px 14px', borderRadius: 12, border: '1.5px solid var(--line)',
+                  background: 'var(--glass-2)', cursor: 'pointer',
                 }}
               >
                 <span style={{ fontSize: 24, flexShrink: 0 }}>📖</span>
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
-                    <span style={{ fontWeight: 700, fontSize: 13, color: '#1E1B4B', wordBreak: 'keep-all' }}>{book.bookname}</span>
+                    <span style={{ fontWeight: 700, fontSize: 13, color: 'var(--text)', wordBreak: 'keep-all' }}>{book.bookname}</span>
                     {book.vol && (
                       <span style={{
-                        background: '#5B4FCF', color: '#fff',
+                        background: 'var(--btn-grad)', color: 'var(--on-gold)',
                         fontSize: 11, fontWeight: 700, padding: '1px 6px', borderRadius: 6,
                       }}>{book.vol}권</span>
                     )}
                   </div>
-                  <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 2 }}>
+                  <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 2 }}>
                     {book.authors} · {book.publisher}
                     {book.publication_year && (
                       <span style={{
-                        marginLeft: 6, background: '#F3F4F6', padding: '1px 5px',
-                        borderRadius: 4, fontWeight: 600, color: '#6B7280',
+                        marginLeft: 6, background: 'var(--glass-2)', padding: '1px 5px',
+                        borderRadius: 4, fontWeight: 600, color: 'var(--text-muted)',
                       }}>{book.publication_year}년</span>
                     )}
                   </div>
                 </div>
-                <span style={{ fontSize: 11, color: '#A78BFA', flexShrink: 0 }}>선택 →</span>
+                <span style={{ fontSize: 11, color: 'var(--violet)', flexShrink: 0 }}>선택 →</span>
               </button>
             ))}
           </div>
@@ -193,8 +193,8 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
               disabled={loadingMore}
               style={{
                 width: '100%', marginTop: 10, padding: '10px', borderRadius: 12,
-                border: '1.5px solid #DDD6FE', background: '#F0EDFF',
-                fontSize: 13, fontWeight: 700, color: '#5B4FCF',
+                border: '1.5px solid var(--gold-line)', background: 'var(--gold-soft)',
+                fontSize: 13, fontWeight: 700, color: 'var(--primary)',
                 cursor: loadingMore ? 'default' : 'pointer',
                 opacity: loadingMore ? 0.6 : 1,
               }}
@@ -208,27 +208,27 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
         <div>
           {/* 선택한 책 */}
           <div style={{
-            background: '#F0EDFF', borderRadius: 12, padding: '10px 14px',
+            background: 'var(--gold-soft)', borderRadius: 12, padding: '10px 14px',
             marginBottom: 12, display: 'flex', alignItems: 'center', gap: 10,
           }}>
             <span style={{ fontSize: 20 }}>📖</span>
             <div style={{ flex: 1, minWidth: 0 }}>
-              <div style={{ fontWeight: 700, fontSize: 13, color: '#1E1B4B' }}>{selected.bookname}</div>
-              <div style={{ fontSize: 11, color: '#6D28D9' }}>{selected.authors}</div>
+              <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text)' }}>{selected.bookname}</div>
+              <div style={{ fontSize: 11, color: 'var(--violet)' }}>{selected.authors}</div>
             </div>
             <button
               onClick={() => { setStep('books'); setSelected(null); setLibList([]); }}
-              style={{ background: 'none', border: 'none', cursor: 'pointer', color: '#9CA3AF', fontSize: 13 }}
+              style={{ background: 'none', border: 'none', cursor: 'pointer', color: 'var(--text-muted)', fontSize: 13 }}
             >다시선택</button>
           </div>
 
           {libList.length === 0 ? (
-            <div style={{ textAlign: 'center', padding: '20px', color: '#9CA3AF', fontSize: 13 }}>
+            <div style={{ textAlign: 'center', padding: '20px', color: 'var(--text-muted)', fontSize: 13 }}>
               😅 부산 지역 도서관에 소장 정보가 없습니다
             </div>
           ) : (
             <>
-              <div style={{ fontSize: 12, color: '#9CA3AF', marginBottom: 8 }}>
+              <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 8 }}>
                 부산 내 {libList.length}개 도서관 소장
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
@@ -238,19 +238,19 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
                     <div key={i} style={{
                       display: 'flex', alignItems: 'center', gap: 10,
                       padding: '10px 14px', borderRadius: 10,
-                      background: canLoan ? '#ECFDF5' : '#F9FAFB',
-                      border: `1px solid ${canLoan ? '#A7F3D0' : '#E5E7EB'}`,
+                      background: canLoan ? 'var(--green-soft)' : 'var(--glass-2)',
+                      border: `1px solid ${canLoan ? 'var(--green-line)' : 'var(--line)'}`,
                     }}>
                       <span style={{ fontSize: 16, flexShrink: 0 }}>{canLoan ? '✅' : '⏳'}</span>
                       <div style={{ flex: 1, minWidth: 0 }}>
-                        <div style={{ fontWeight: 700, fontSize: 13, color: '#1E1B4B' }}>{lib.libName}</div>
-                        <div style={{ fontSize: 11, color: '#9CA3AF', marginTop: 1 }}>{lib.address}</div>
+                        <div style={{ fontWeight: 700, fontSize: 13, color: 'var(--text)' }}>{lib.libName}</div>
+                        <div style={{ fontSize: 11, color: 'var(--text-muted)', marginTop: 1 }}>{lib.address}</div>
                       </div>
                       <span style={{
                         flexShrink: 0, fontSize: 11, fontWeight: 700, padding: '2px 8px',
                         borderRadius: 99,
-                        background: canLoan ? '#D1FAE5' : '#F3F4F6',
-                        color: canLoan ? '#065F46' : '#6B7280',
+                        background: canLoan ? 'var(--green-soft)' : 'var(--glass-2)',
+                        color: canLoan ? 'var(--green)' : 'var(--text-muted)',
                       }}>
                         {canLoan ? '대출가능' : '대출중'}
                       </span>
@@ -313,8 +313,8 @@ export default function BookDiscovery({ logs }) {
             style={{
               flex: 1, padding: '10px 0', borderRadius: 12, border: 'none', cursor: 'pointer',
               fontWeight: 700, fontSize: 13,
-              background: activeTab === tab.id ? '#5B4FCF' : '#F3F4F6',
-              color: activeTab === tab.id ? '#fff' : '#6B7280',
+              background: activeTab === tab.id ? 'var(--btn-grad)' : 'var(--glass-2)',
+              color: activeTab === tab.id ? 'var(--on-gold)' : 'var(--text-muted)',
             }}
           >{tab.label}</button>
         ))}
@@ -324,7 +324,7 @@ export default function BookDiscovery({ logs }) {
       {activeTab === 'recommend' && (
         <div>
           {/* 추천 근거 안내 */}
-          <div style={{ background: '#F0EDFF', borderRadius: 12, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#5B4FCF' }}>
+          <div style={{ background: 'var(--gold-soft)', borderRadius: 12, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: 'var(--primary)' }}>
             {logs.length > 0 ? (
               <>
                 📊 <strong>{displayGenre}</strong> 장르를{' '}
@@ -346,9 +346,9 @@ export default function BookDiscovery({ logs }) {
                 onClick={() => setSelectedGenre(genre === selectedGenre ? null : genre)}
                 style={{
                   flexShrink: 0, padding: '6px 14px', borderRadius: 99,
-                  border: `1.5px solid ${displayGenre === genre ? '#5B4FCF' : '#E5E7EB'}`,
-                  background: displayGenre === genre ? '#5B4FCF' : '#fff',
-                  color: displayGenre === genre ? '#fff' : '#6B7280',
+                  border: `1.5px solid ${displayGenre === genre ? 'var(--primary)' : 'var(--line)'}`,
+                  background: displayGenre === genre ? 'var(--btn-grad)' : 'var(--glass-2)',
+                  color: displayGenre === genre ? 'var(--on-gold)' : 'var(--text-muted)',
                   fontSize: 13, fontWeight: 600, cursor: 'pointer', whiteSpace: 'nowrap',
                 }}
               >
@@ -364,8 +364,8 @@ export default function BookDiscovery({ logs }) {
               const isRead = readTitles.has(book.title);
               return (
                 <div key={i} style={{
-                  background: isRead ? '#F9FAFB' : '#fff',
-                  border: `1px solid ${isRead ? '#E5E7EB' : '#EDE9FE'}`,
+                  background: isRead ? 'var(--glass-2)' : 'var(--glass-2)',
+                  border: `1px solid ${isRead ? 'var(--line)' : 'var(--gold-line)'}`,
                   borderRadius: 14, padding: '14px 16px',
                   opacity: isRead ? 0.75 : 1,
                   position: 'relative',
@@ -373,38 +373,38 @@ export default function BookDiscovery({ logs }) {
                   {isRead && (
                     <span style={{
                       position: 'absolute', top: 10, right: 12,
-                      background: '#ECFDF5', color: '#059669',
+                      background: 'var(--green-soft)', color: 'var(--green)',
                       fontSize: 11, fontWeight: 700, padding: '2px 8px', borderRadius: 99,
                     }}>✅ 읽었어요</span>
                   )}
                   <div style={{ display: 'flex', alignItems: 'flex-start', gap: 12 }}>
                     <div style={{
                       width: 44, height: 44, borderRadius: 10, flexShrink: 0,
-                      background: 'linear-gradient(135deg, #5B4FCF, #9B59D0)',
+                      background: 'var(--btn-grad)',
                       display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 22,
                     }}>
                       {categoryEmoji(displayGenre)}
                     </div>
                     <div style={{ flex: 1, minWidth: 0 }}>
-                      <div style={{ fontWeight: 700, fontSize: 15, color: '#1E1B4B', marginBottom: 2 }}>
+                      <div style={{ fontWeight: 700, fontSize: 15, color: 'var(--text)', marginBottom: 2 }}>
                         {book.title}
                       </div>
-                      <div style={{ fontSize: 12, color: '#9CA3AF', marginBottom: 4 }}>
+                      <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>
                         {book.author} · {book.pages}쪽
                         <span style={{
-                          marginLeft: 8, background: '#F0EDFF', color: '#5B4FCF',
+                          marginLeft: 8, background: 'var(--gold-soft)', color: 'var(--primary)',
                           padding: '1px 7px', borderRadius: 99, fontSize: 11, fontWeight: 600,
                         }}>{book.tag}</span>
                       </div>
-                      <div style={{ fontSize: 13, color: '#4B5563', marginBottom: 6, lineHeight: 1.5 }}>
+                      <div style={{ fontSize: 13, color: 'var(--text-muted)', marginBottom: 6, lineHeight: 1.5 }}>
                         {book.desc}
                       </div>
                       {/* 추천 근거 + 도서관 확인 */}
                       <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                         <div style={{
                           display: 'inline-flex', alignItems: 'center', gap: 4,
-                          background: '#F8F7FF', border: '1px solid #DDD6FE',
-                          borderRadius: 8, padding: '3px 8px', fontSize: 11, color: '#6D28D9',
+                          background: 'var(--gold-soft)', border: '1px solid var(--gold-line)',
+                          borderRadius: 8, padding: '3px 8px', fontSize: 11, color: 'var(--violet)',
                         }}>
                           📌 {book.source}
                         </div>
@@ -413,8 +413,8 @@ export default function BookDiscovery({ logs }) {
                           style={{
                             display: 'inline-flex', alignItems: 'center', gap: 3,
                             fontSize: 11, fontWeight: 600, padding: '3px 8px', borderRadius: 8,
-                            background: '#ECFDF5', border: '1px solid #A7F3D0',
-                            color: '#065F46', cursor: 'pointer',
+                            background: 'var(--green-soft)', border: '1px solid var(--green-line)',
+                            color: 'var(--green)', cursor: 'pointer',
                           }}
                         >🏛️ 부산 도서관 확인</button>
                       </div>
@@ -432,10 +432,10 @@ export default function BookDiscovery({ logs }) {
         <div>
           {/* 실시간 베스트셀러 바로가기 */}
           <div style={{ marginBottom: 16 }}>
-            <div style={{ fontSize: 13, fontWeight: 700, color: '#374151', marginBottom: 4 }}>
+            <div style={{ fontSize: 13, fontWeight: 700, color: 'var(--text)', marginBottom: 4 }}>
               📊 실시간 베스트셀러 바로가기
             </div>
-            <div style={{ fontSize: 11, color: '#9CA3AF', marginBottom: 10 }}>
+            <div style={{ fontSize: 11, color: 'var(--text-muted)', marginBottom: 10 }}>
               접속 후 어린이 카테고리를 직접 선택해 주세요
             </div>
             <div style={{ display: 'flex', gap: 8 }}>
@@ -452,13 +452,13 @@ export default function BookDiscovery({ logs }) {
                   style={{
                     flex: 1, display: 'flex', flexDirection: 'column', alignItems: 'center',
                     gap: 4, padding: '10px 0', borderRadius: 12,
-                    background: '#F9FAFB', border: '1px solid #E5E7EB',
-                    textDecoration: 'none', color: '#374151',
+                    background: 'var(--glass-2)', border: '1px solid var(--line)',
+                    textDecoration: 'none', color: 'var(--text)',
                   }}
                 >
                   <span style={{ fontSize: 22 }}>{site.emoji}</span>
                   <span style={{ fontSize: 12, fontWeight: 700 }}>{site.label}</span>
-                  <span style={{ fontSize: 10, color: '#9CA3AF' }}>{site.sub}</span>
+                  <span style={{ fontSize: 10, color: 'var(--text-muted)' }}>{site.sub}</span>
                 </a>
               ))}
             </div>
@@ -466,15 +466,15 @@ export default function BookDiscovery({ logs }) {
 
           {/* 구분선 */}
           <div style={{ display: 'flex', alignItems: 'center', gap: 8, marginBottom: 14 }}>
-            <div style={{ flex: 1, height: 1, background: '#E5E7EB' }} />
-            <span style={{ fontSize: 12, color: '#9CA3AF', whiteSpace: 'nowrap' }}>편집부 선정 추천 도서</span>
-            <div style={{ flex: 1, height: 1, background: '#E5E7EB' }} />
+            <div style={{ flex: 1, height: 1, background: 'var(--glass-2)' }} />
+            <span style={{ fontSize: 12, color: 'var(--text-muted)', whiteSpace: 'nowrap' }}>편집부 선정 추천 도서</span>
+            <div style={{ flex: 1, height: 1, background: 'var(--glass-2)' }} />
           </div>
 
           {/* 안내문 */}
           <div style={{
-            background: '#FFFBEB', border: '1px solid #FDE68A',
-            borderRadius: 12, padding: '10px 14px', marginBottom: 14, fontSize: 12, color: '#92400E', lineHeight: 1.6,
+            background: 'var(--gold-soft)', border: '1px solid var(--gold-line)',
+            borderRadius: 12, padding: '10px 14px', marginBottom: 14, fontSize: 12, color: 'var(--cream)', lineHeight: 1.6,
           }}>
             ℹ️ 아래 목록은 실시간 순위가 아닙니다. 어린이도서연구회·한국과학창의재단·학교도서관저널 추천 및 교과 연계도 기준으로 편집부가 선정했습니다 (2024년 기준).
           </div>
@@ -485,31 +485,31 @@ export default function BookDiscovery({ logs }) {
               return (
                 <div key={i} style={{
                   display: 'flex', alignItems: 'flex-start', gap: 12,
-                  background: isRead ? '#F9FAFB' : '#fff',
-                  border: '1px solid #F3F4F6', borderRadius: 14,
+                  background: isRead ? 'var(--glass-2)' : 'var(--glass-2)',
+                  border: '1px solid var(--line)', borderRadius: 14,
                   padding: '12px 14px', opacity: isRead ? 0.75 : 1,
                 }}>
                   <div style={{
                     width: 32, height: 32, borderRadius: 8, flexShrink: 0,
-                    background: '#F0EDFF',
+                    background: 'var(--gold-soft)',
                     display: 'flex', alignItems: 'center', justifyContent: 'center', fontSize: 18,
                   }}>
                     {categoryEmoji(book.genre)}
                   </div>
                   <div style={{ flex: 1, minWidth: 0 }}>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, marginBottom: 2, flexWrap: 'wrap' }}>
-                      <span style={{ fontWeight: 700, fontSize: 14, color: '#1E1B4B' }}>{book.title}</span>
-                      {isRead && <span style={{ fontSize: 11, color: '#059669', fontWeight: 700 }}>✅ 읽었어요</span>}
+                      <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--text)' }}>{book.title}</span>
+                      {isRead && <span style={{ fontSize: 11, color: 'var(--green)', fontWeight: 700 }}>✅ 읽었어요</span>}
                     </div>
-                    <div style={{ fontSize: 12, color: '#9CA3AF', marginBottom: 4 }}>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 4 }}>
                       {book.author} · {categoryEmoji(book.genre)} {book.genre}
                     </div>
-                    <div style={{ fontSize: 12, color: '#6B7280', marginBottom: 6 }}>{book.desc}</div>
+                    <div style={{ fontSize: 12, color: 'var(--text-muted)', marginBottom: 6 }}>{book.desc}</div>
                     <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}>
                       <div style={{
                         display: 'inline-flex', alignItems: 'center', gap: 4,
-                        background: '#FFFBEB', border: '1px solid #FDE68A',
-                        borderRadius: 8, padding: '3px 8px', fontSize: 11, color: '#92400E',
+                        background: 'var(--gold-soft)', border: '1px solid var(--gold-line)',
+                        borderRadius: 8, padding: '3px 8px', fontSize: 11, color: 'var(--cream)',
                       }}>
                         📌 {book.basis}
                       </div>
@@ -518,8 +518,8 @@ export default function BookDiscovery({ logs }) {
                         style={{
                           display: 'inline-flex', alignItems: 'center', gap: 3,
                           fontSize: 11, fontWeight: 600, padding: '3px 8px', borderRadius: 8,
-                          background: '#ECFDF5', border: '1px solid #A7F3D0',
-                          color: '#065F46', cursor: 'pointer',
+                          background: 'var(--green-soft)', border: '1px solid var(--green-line)',
+                          color: 'var(--green)', cursor: 'pointer',
                         }}
                       >🏛️ 부산 도서관 확인</button>
                     </div>

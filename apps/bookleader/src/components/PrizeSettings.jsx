@@ -37,9 +37,9 @@ export default function PrizeSettings({ weights, onSave }) {
       {PRIZES.map(p => {
         const pct = total > 0 ? (num(p.id) / total) * 100 : 0;
         return (
-          <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid #F3F4F6' }}>
+          <div key={p.id} style={{ display: 'flex', alignItems: 'center', gap: 8, padding: '6px 0', borderTop: '1px solid var(--line)' }}>
             <span style={{ fontSize: 20, width: 28, textAlign: 'center' }}>{p.emoji}</span>
-            <span style={{ flex: 1, fontSize: 14, color: num(p.id) === 0 ? '#9CA3AF' : '#1E1B4B', fontWeight: 600 }}>{p.label}</span>
+            <span style={{ flex: 1, fontSize: 14, color: num(p.id) === 0 ? 'var(--text-muted)' : 'var(--text)', fontWeight: 600 }}>{p.label}</span>
             <input
               type="number" min={0} step={1} inputMode="numeric"
               value={values[p.id]}
@@ -47,7 +47,7 @@ export default function PrizeSettings({ weights, onSave }) {
               aria-label={`${p.label} 비율`}
               style={{ width: 64, textAlign: 'center', padding: '8px 4px' }}
             />
-            <span style={{ width: 52, textAlign: 'right', fontSize: 13, fontWeight: 700, color: '#5B4FCF' }}>{pct.toFixed(1)}%</span>
+            <span style={{ width: 52, textAlign: 'right', fontSize: 13, fontWeight: 700, color: 'var(--primary)' }}>{pct.toFixed(1)}%</span>
           </div>
         );
       })}
@@ -57,7 +57,7 @@ export default function PrizeSettings({ weights, onSave }) {
           {saving ? '저장 중...' : '비율 저장'}
         </button>
       </div>
-      {msg && <p style={{ marginTop: 8, fontSize: 13, color: msg.includes('실패') || msg.includes('없') ? '#B91C1C' : '#047857' }}>{msg}</p>}
+      {msg && <p style={{ marginTop: 8, fontSize: 13, color: msg.includes('실패') || msg.includes('없') ? 'var(--red)' : 'var(--green)' }}>{msg}</p>}
     </div>
   );
 }

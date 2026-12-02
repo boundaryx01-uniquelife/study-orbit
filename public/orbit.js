@@ -455,7 +455,7 @@ function renderToday() {
     `${userStrip()}<div class="desktop-two"><section class="panel"><div class="section-title"><div><h2>오늘의 목표</h2><div class="muted">${goals.filter((g) => g.is_done).length}/${goals.length} 완료</div></div><button id="addGoal" class="secondary">+ 추가</button></div><div class="stack">${goals.length ? goals.map(goalCard).join('') : '<div class="muted">아직 오늘 목표가 없습니다.</div>'}</div></section><section class="panel"><p class="today-line"><b>오늘 ${fmtShort(selfMin + academyMin)}</b><span class="muted"> · 개인공부 ${fmtShort(selfMin)} · 학원숙제 ${fmtShort(academyMin)}</span></p><button id="goStudy" class="primary wide" style="margin-top:14px">학습 궤도 진입</button></section></div>${timer ? '' : sideApps()}`,
   );
   bindLogout();
-  $('#addGoal').onclick = openGoal;
+  $('#addGoal').onclick = () => openGoal();
   $('#goStudy').onclick = () => {
     screen = 'study';
     render();
@@ -464,11 +464,14 @@ function renderToday() {
     .querySelectorAll('[data-goal-toggle]')
     .forEach((b) => (b.onclick = () => act(() => toggleGoal(b.dataset.goalToggle))));
   document
+    .querySelectorAll('[data-goal-edit]')
+    .forEach((b) => (b.onclick = () => openGoal(data.goals.find((x) => x.id === b.dataset.goalEdit))));
+  document
     .querySelectorAll('[data-goal-delete]')
     .forEach((b) => (b.onclick = () => act(() => deleteGoal(b.dataset.goalDelete))));
 }
 function goalCard(g) {
-  return `<div class="goal-card ${g.is_done ? 'done' : ''}"><button type="button" class="goal-check" data-goal-toggle="${g.id}" aria-label="${g.is_done ? '완료 취소' : '완료 표시'}" aria-pressed="${g.is_done ? 'true' : 'false'}">${g.is_done ? '✓' : ''}</button><div><strong>${esc(g.title)}</strong><div class="muted small">${esc(g.subject)}${g.target_amount ? ' · ' + esc(g.target_amount) : ''}</div></div><button class="ghost small" data-goal-delete="${g.id}">삭제</button></div>`;
+  return `<div class="goal-card ${g.is_done ? 'done' : ''}"><button type="button" class="goal-check" data-goal-toggle="${g.id}" aria-label="${g.is_done ? '완료 취소' : '완료 표시'}" aria-pressed="${g.is_done ? 'true' : 'false'}">${g.is_done ? '✓' : ''}</button><div><strong>${esc(g.title)}</strong><div class="muted small">${esc(g.subject)}${g.target_amount ? ' · ' + esc(g.target_amount) : ''}</div></div><div class="task-actions"><button class="ghost small" data-goal-edit="${g.id}">수정</button><button class="ghost small" data-goal-delete="${g.id}">삭제</button></div></div>`;
 }
 async function toggleGoal(id) {
   const g = data.goals.find((x) => x.id === id);
@@ -487,25 +490,38 @@ async function deleteGoal(id) {
   await loadData();
   renderToday();
 }
-function openGoal() {
+function openGoal(g) {
   const m = $('#modal');
-  m.innerHTML = `<form class="modal-body" id="goalForm"><h3>오늘 목표 추가</h3><div class="field"><label class="label" for="gs">과목</label><select id="gs">${subjectOptions()}</select></div><div class="field"><label class="label" for="gt">내용</label><input id="gt" required placeholder="예: 수학 4단원 문제 풀기"></div><div class="field"><label class="label" for="ga">목표량 (선택)</label><input id="ga" placeholder="예: 30문제"></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">저장</button></div></form>`;
+  m.innerHTML = `<form class="modal-body" id="goalForm"><h3>${g ? '오늘 목표 수정' : '오늘 목표 추가'}</h3><div class="field"><label class="label" for="gs">과목</label><select id="gs">${subjectOptions(g?.subject)}</select></div><div class="field"><label class="label" for="gt">내용</label><input id="gt" required placeholder="예: 수학 4단원 문제 풀기" value="${esc(g?.title || '')}"></div><div class="field"><label class="label" for="ga">목표량 (선택)</label><input id="ga" placeholder="예: 30문제" value="${esc(g?.target_amount || '')}"></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">저장</button></div></form>`;
   m.showModal();
   $('#goalForm').onsubmit = (e) => {
     e.preventDefault();
     saveForm(e.currentTarget, async () => {
-      await sb('/rest/v1/daily_goals', {
-        method: 'POST',
-        headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({
-          user_id: session.user.id,
-          goal_date: today(),
-          subject: $('#gs').value,
-          title: $('#gt').value.trim(),
-          target_amount: $('#ga').value.trim(),
-          is_done: false,
-        }),
-      });
+      if (g) {
+        await sb(`/rest/v1/daily_goals?id=eq.${g.id}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            subject: $('#gs').value,
+            title: $('#gt').value.trim(),
+            target_amount: $('#ga').value.trim(),
+            updated_at: new Date().toISOString(),
+          }),
+        });
+      } else {
+        await sb('/rest/v1/daily_goals', {
+          method: 'POST',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({
+            user_id: session.user.id,
+            goal_date: today(),
+            subject: $('#gs').value,
+            title: $('#gt').value.trim(),
+            target_amount: $('#ga').value.trim(),
+            is_done: false,
+          }),
+        });
+      }
       await loadData();
       m.close();
       renderToday();
@@ -524,11 +540,14 @@ function renderStudy() {
     bindTimerButtons();
     startTimerTick();
   } else $('#startTimer').onclick = openTimerStart;
-  $('#addTask').onclick = openAcademyTask;
+  $('#addTask').onclick = () => openAcademyTask();
   document.querySelectorAll('[data-task-done]').forEach((b) => (b.onclick = () => completeTask(b.dataset.taskDone)));
   document
     .querySelectorAll('[data-task-undo]')
     .forEach((b) => (b.onclick = () => act(() => undoTask(b.dataset.taskUndo))));
+  document
+    .querySelectorAll('[data-task-edit]')
+    .forEach((b) => (b.onclick = () => openAcademyTask(data.academy.find((x) => x.id === b.dataset.taskEdit))));
   document
     .querySelectorAll('[data-task-delete]')
     .forEach((b) => (b.onclick = () => act(() => deleteTask(b.dataset.taskDelete))));
@@ -599,28 +618,35 @@ function openTimerStart() {
   };
 }
 function taskCard(t) {
-  return `<div class="task-card ${t.is_done ? 'done' : ''}"><div><strong>${esc(t.title)}</strong><div class="muted small">${esc(t.subject)}${t.due_date ? ' · ' + esc(t.due_date) : ''}${Number(t.minutes || 0) ? ' · ' + fmtShort(t.minutes) : ''}</div>${t.memo ? `<div class="small" style="margin-top:5px">${esc(t.memo)}</div>` : ''}</div><div class="task-actions">${t.is_done ? `<button class="ghost small" data-task-undo="${t.id}">되돌리기</button>` : `<button class="primary small" data-task-done="${t.id}">완료</button>`}<button class="ghost small" data-task-delete="${t.id}">삭제</button></div></div>`;
+  return `<div class="task-card ${t.is_done ? 'done' : ''}"><div><strong>${esc(t.title)}</strong><div class="muted small">${esc(t.subject)}${t.due_date ? ' · ' + esc(t.due_date) : ''}${Number(t.minutes || 0) ? ' · ' + fmtShort(t.minutes) : ''}</div>${t.memo ? `<div class="small" style="margin-top:5px">${esc(t.memo)}</div>` : ''}</div><div class="task-actions">${t.is_done ? `<button class="ghost small" data-task-undo="${t.id}">되돌리기</button>` : `<button class="primary small" data-task-done="${t.id}">완료</button>`}<button class="ghost small" data-task-edit="${t.id}">수정</button><button class="ghost small" data-task-delete="${t.id}">삭제</button></div></div>`;
 }
-function openAcademyTask() {
+function openAcademyTask(t) {
   const m = $('#modal');
-  m.innerHTML = `<form class="modal-body" id="taskForm"><h3>학원 숙제 추가</h3><div class="field"><label class="label" for="as">과목</label><select id="as">${subjectOptions()}</select></div><div class="field"><label class="label" for="at">숙제 내용</label><input id="at" required placeholder="예: 학원 교재 72~76쪽"></div><div class="grid2"><div class="field"><label class="label" for="ad">기한 (선택)</label><input id="ad" type="date" value="${today()}"></div><div class="field"><label class="label" for="am">예상/소요시간(분) (선택)</label><input id="am" type="number" inputmode="numeric" min="0" value="0"></div></div><div class="field"><label class="label" for="an">메모 (선택)</label><input id="an"></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">저장</button></div></form>`;
+  m.innerHTML = `<form class="modal-body" id="taskForm"><h3>${t ? '학원 숙제 수정' : '학원 숙제 추가'}</h3><div class="field"><label class="label" for="as">과목</label><select id="as">${subjectOptions(t?.subject)}</select></div><div class="field"><label class="label" for="at">숙제 내용</label><input id="at" required placeholder="예: 학원 교재 72~76쪽" value="${esc(t?.title || '')}"></div><div class="grid2"><div class="field"><label class="label" for="ad">기한 (선택)</label><input id="ad" type="date" value="${t ? esc(t.due_date || '') : today()}"></div><div class="field"><label class="label" for="am">예상/소요시간(분) (선택)</label><input id="am" type="number" inputmode="numeric" min="0" value="${Number(t?.minutes || 0)}"></div></div><div class="field"><label class="label" for="an">메모 (선택)</label><input id="an" value="${esc(t?.memo || '')}"></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">저장</button></div></form>`;
   m.showModal();
   $('#taskForm').onsubmit = (e) => {
     e.preventDefault();
     saveForm(e.currentTarget, async () => {
-      await sb('/rest/v1/academy_tasks', {
-        method: 'POST',
-        headers: { Prefer: 'return=minimal' },
-        body: JSON.stringify({
-          user_id: session.user.id,
-          subject: $('#as').value,
-          title: $('#at').value.trim(),
-          due_date: $('#ad').value || null,
-          minutes: Number($('#am').value || 0),
-          memo: $('#an').value.trim(),
-          is_done: false,
-        }),
-      });
+      const fields = {
+        subject: $('#as').value,
+        title: $('#at').value.trim(),
+        due_date: $('#ad').value || null,
+        minutes: Number($('#am').value || 0),
+        memo: $('#an').value.trim(),
+      };
+      if (t) {
+        await sb(`/rest/v1/academy_tasks?id=eq.${t.id}`, {
+          method: 'PATCH',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ ...fields, updated_at: new Date().toISOString() }),
+        });
+      } else {
+        await sb('/rest/v1/academy_tasks', {
+          method: 'POST',
+          headers: { Prefer: 'return=minimal' },
+          body: JSON.stringify({ user_id: session.user.id, ...fields, is_done: false }),
+        });
+      }
       await loadData();
       m.close();
       renderStudy();

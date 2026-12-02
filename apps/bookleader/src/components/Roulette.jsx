@@ -145,14 +145,14 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
             }}
           >
             {prizes.map((p, i) => (
-              <path key={p.id} d={segPath(i, SEG)} fill={p.color} stroke="#fff" strokeWidth="2" />
+              <path key={p.id} d={segPath(i, SEG)} fill={p.color} stroke="#070b1e" strokeWidth="2" />
             ))}
             {prizes.map((p, i) => (
               <g key={`t${p.id}`} transform={`rotate(${i * SEG} ${CX} ${CY})`}>
                 <text x={CX} y={50} textAnchor="middle" fontSize="24">{p.emoji}</text>
                 <text
                   x={CX} y={76} textAnchor="middle" fontSize="11" fontWeight="800"
-                  fill="#fff" stroke="rgba(0,0,0,.35)" strokeWidth="2.5" paintOrder="stroke"
+                  fill="#fff" stroke="rgba(26,18,6,.75)" strokeWidth="3" paintOrder="stroke"
                 >
                   {SHORT[p.id] || p.label}
                 </text>

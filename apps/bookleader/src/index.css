@@ -153,26 +153,58 @@ textarea { resize: vertical; min-height: 72px; }
 
 /* ── 대시보드 ── */
 .dash-wrap {
-  max-width: 700px;
+  max-width: 560px;
   margin: 0 auto;
-  padding: 0 0 80px;
-  /* PC에서 카드 그림자가 더 잘 보이도록 */
+  padding: 0 0 calc(104px + env(safe-area-inset-bottom));
   background: transparent;
 }
 
-.dash-header {
-  background: var(--card);
-  border: 1px solid var(--border);
-  border-radius: 0 0 24px 24px;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
-  padding: 20px 20px 28px;
-  color: var(--text);
+/* 머리글: ORBIT/Voca와 같은 틀 */
+.dash-hero {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: calc(24px + env(safe-area-inset-top)) 20px 12px;
 }
+.dash-logo {
+  flex: none;
+  width: 58px; height: 58px;
+  border-radius: 50%;
+  object-fit: contain;
+  padding: 4px;
+  background: rgba(255,255,255,.1);
+  border: 1px solid var(--line);
+}
+.dash-hero-text { min-width: 0; }
+.dash-eyebrow { margin: 0 0 4px; color: #c7d2fe; letter-spacing: .16em; font-size: 12px; font-weight: 900; }
+.dash-title {
+  margin: 0;
+  font-size: 32px; line-height: 1.08; font-weight: 900; letter-spacing: -.03em;
+  color: #ffc46b;
+  background: linear-gradient(135deg, #ffe8a3, #ffc46b);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+.dash-back {
+  display: inline-flex; align-items: center; min-height: 36px;
+  color: #cbd5e1; font-size: 14px; font-weight: 800;
+  text-decoration: underline; text-underline-offset: 3px;
+}
+.dash-back:hover { color: var(--primary); }
 
-.dash-header-top { display: flex; justify-content: space-between; align-items: center; margin-bottom: 16px; }
-.dash-header-title { font-size: 20px; font-weight: 800; }
-.dash-header-actions { display: flex; gap: 8px; }
+.summary-top { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 14px; }
+.summary-nick { font-size: 15px; font-weight: 800; }
+.summary-sub { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
+.summary-days {
+  display: flex; align-items: center; justify-content: center; gap: 10px;
+  margin-top: 12px; padding-top: 12px;
+  border-top: 1px solid var(--line);
+  font-size: 13px; color: var(--text-muted);
+}
+.summary-dplus {
+  background: var(--gold-soft); color: var(--primary);
+  border-radius: 99px; padding: 2px 10px; font-weight: 800; letter-spacing: .5px;
+}
 
 .btn-icon {
   background: var(--glass-2);
@@ -199,11 +231,37 @@ textarea { resize: vertical; min-height: 72px; }
   border-radius: 14px;
   padding: 10px 8px;
   text-align: center;
-  backdrop-filter: blur(4px);
 }
 
 .stat-chip-val { font-size: 22px; font-weight: 800; }
-.stat-chip-lbl { font-size: 11px; opacity: 0.85; margin-top: 2px; }
+.stat-chip-lbl { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+
+/* ── 하단 탭: 떠 있는 캡슐형 (ORBIT과 같은 값) ── */
+.tabbar {
+  position: fixed; left: 50%; transform: translateX(-50%);
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  width: min(536px, calc(100% - 24px)); height: 70px;
+  display: grid; grid-template-columns: repeat(4, 1fr);
+  padding: 0 6px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: rgba(14,22,52,.72);
+  -webkit-backdrop-filter: blur(20px); backdrop-filter: blur(20px);
+  box-shadow: 0 14px 40px rgba(0,0,0,.45);
+  z-index: 100;
+}
+.tabbar button {
+  border: 0; background: transparent; cursor: pointer;
+  display: grid; place-items: center; align-content: center; gap: 2px;
+  margin: 6px 0; padding: 4px 2px; border-radius: 999px;
+  color: #b6c3dc; font-family: inherit;
+}
+.tabbar button img { display: block; width: 36px; height: 36px; object-fit: contain; }
+.tabbar button span { font-size: 11px; font-weight: 900; }
+.tabbar button.active {
+  color: #fff;
+  background: rgba(255,196,107,.2);
+  box-shadow: inset 0 0 0 1px rgba(255,196,107,.5), 0 0 18px rgba(255,196,107,.2);
+}
 
 /* ── 섹션 카드 ── */
 .section { padding: 16px; }
@@ -444,5 +502,5 @@ textarea { resize: vertical; min-height: 72px; }
   .form-grid { grid-template-columns: 1fr; }
   .form-grid .full { grid-column: 1; }
   .login-card { padding: 28px 20px; }
-  .dash-header { padding: 16px 16px 24px; }
+  .dash-title { font-size: 28px; }
 }

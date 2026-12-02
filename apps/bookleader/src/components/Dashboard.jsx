@@ -22,10 +22,10 @@ import ScorePopup from './ScorePopup';
 const ADMIN_KEY = 'master';
 
 const NAV_TABS = [
-  { id: 'home',     label: '기록',  icon: '📖' },
-  { id: 'discover', label: '탐색',  icon: '🔍' },
-  { id: 'reward',   label: '보상',  icon: '🎁' },
-  { id: 'league',   label: '리그',  icon: '🏆' },
+  { id: 'home',     label: '기록',  img: '/img/tabs/books.webp' },
+  { id: 'discover', label: '탐색',  img: '/img/tabs/decks.webp' },
+  { id: 'reward',   label: '보상',  img: '/img/tabs/tickets.webp' },
+  { id: 'league',   label: '리그',  img: '/img/tabs/report.webp' },
 ];
 
 export default function Dashboard({ userCode, onLogout }) {
@@ -252,48 +252,46 @@ export default function Dashboard({ userCode, onLogout }) {
     : null;
 
   return (
-    <div className="dash-wrap" style={{ paddingBottom: 72 }}>
+    <div className="dash-wrap">
       {scorePopup && <ScorePopup info={scorePopup} onClose={() => setScorePopup(null)} />}
 
-      {/* ── 헤더 ── */}
-      <div className="dash-header">
-        <div className="dash-header-top">
-          <div>
-            <div className="dash-header-title">📚 북리더 리그</div>
-            <div style={{ fontSize: 13, opacity: 0.85, marginTop: 2 }}>
-              {nickname}
-              {stats.streak > 0 && <span className="streak-badge" style={{ marginLeft: 8 }}>🔥 {stats.streak}일 연속</span>}
-            </div>
-            <div style={{ fontSize: 12, opacity: 0.8, marginTop: 2 }}>🕒 {clock}</div>
-          </div>
-          <div className="dash-header-actions">
-            <button className="btn-icon" onClick={fetchAll}>🔄</button>
-            <button className="btn-icon" onClick={onLogout} title="학습 기록으로" aria-label="STUDY ORBIT 학습 기록으로">🪐</button>
-          </div>
+      {/* ── 머리글 (Voca Battle과 같은 틀) ── */}
+      <header className="dash-hero">
+        <img src="/img/logo.webp" alt="" className="dash-logo" width="58" height="58" />
+        <div className="dash-hero-text">
+          <p className="dash-eyebrow">STUDY ORBIT</p>
+          <h1 className="dash-title">북리더 리그</h1>
+          <a className="dash-back" href="/">← ORBIT로 돌아가기</a>
         </div>
-        <div className="stat-grid">
-          <div className="stat-chip"><div className="stat-chip-val">{stats.completedCount}</div><div className="stat-chip-lbl">완독 권수</div></div>
-          <div className="stat-chip"><div className="stat-chip-val">{stats.totalScore.toLocaleString()}</div><div className="stat-chip-lbl">총 점수</div></div>
-          <div className="stat-chip"><div className="stat-chip-val">{stats.totalPages.toLocaleString()}</div><div className="stat-chip-lbl">읽은 쪽수</div></div>
-          <div className="stat-chip"><div className="stat-chip-val">{stats.totalLogs}</div><div className="stat-chip-lbl">세션 수</div></div>
-        </div>
-        {daysElapsed !== null && (
-          <div style={{
-            display: 'flex', alignItems: 'center', justifyContent: 'center',
-            gap: 10, marginTop: 10, paddingTop: 10,
-            borderTop: '1px solid rgba(255,255,255,0.15)',
-            fontSize: 13, opacity: 0.9,
-          }}>
-            <span>📅 {startDateStr} 시작</span>
-            <span style={{
-              background: 'rgba(255,255,255,0.2)', borderRadius: 99,
-              padding: '2px 10px', fontWeight: 800, letterSpacing: 0.5,
-            }}>D+{daysElapsed}</span>
-          </div>
-        )}
-      </div>
+      </header>
 
       <div className="section">
+        {/* ── 요약 카드 ── */}
+        <div className="card summary-card">
+          <div className="summary-top">
+            <div>
+              <div className="summary-nick">
+                {nickname}
+                {stats.streak > 0 && <span className="streak-badge" style={{ marginLeft: 8 }}>🔥 {stats.streak}일 연속</span>}
+              </div>
+              <div className="summary-sub">🕒 {clock}</div>
+            </div>
+            <button className="btn-icon" onClick={fetchAll} title="새로고침" aria-label="새로고침">🔄</button>
+          </div>
+          <div className="stat-grid">
+            <div className="stat-chip"><div className="stat-chip-val">{stats.completedCount}</div><div className="stat-chip-lbl">완독 권수</div></div>
+            <div className="stat-chip"><div className="stat-chip-val">{stats.totalScore.toLocaleString()}</div><div className="stat-chip-lbl">총 점수</div></div>
+            <div className="stat-chip"><div className="stat-chip-val">{stats.totalPages.toLocaleString()}</div><div className="stat-chip-lbl">읽은 쪽수</div></div>
+            <div className="stat-chip"><div className="stat-chip-val">{stats.totalLogs}</div><div className="stat-chip-lbl">세션 수</div></div>
+          </div>
+          {daysElapsed !== null && (
+            <div className="summary-days">
+              <span>📅 {startDateStr} 시작</span>
+              <span className="summary-dplus">D+{daysElapsed}</span>
+            </div>
+          )}
+        </div>
+
         {error && <div className="error-box">{error}</div>}
 
         {/* ── 기록 탭 ── */}
@@ -327,9 +325,9 @@ export default function Dashboard({ userCode, onLogout }) {
             </div>
 
             <div className="card">
-              <div className="card-title">
-                📖 독서 기록
-                <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-muted)', marginLeft: 8 }}>
+              <div className="card-title" style={{ flexWrap: 'wrap', rowGap: 4 }}>
+                <span style={{ whiteSpace: 'nowrap' }}>📖 독서 기록</span>
+                <span style={{ fontSize: 12, fontWeight: 400, color: 'var(--text-muted)' }}>
                   완독 {stats.completedCount}권 · 읽는 중 {readingBookCount}권
                   <span style={{ color: 'var(--text-muted)' }}> · 총 {stats.totalLogs}회 세션</span>
                 </span>
@@ -463,30 +461,17 @@ export default function Dashboard({ userCode, onLogout }) {
       </div>
 
       {/* ── 하단 탭 내비게이션 ── */}
-      <nav style={{
-        position: 'fixed', bottom: 0, left: 0, right: 0,
-        background: 'var(--surface)', borderTop: '1px solid var(--line)',
-        display: 'flex', zIndex: 100,
-        paddingBottom: 'env(safe-area-inset-bottom)',
-        boxShadow: '0 -2px 12px rgba(0,0,0,0.35)',
-      }}>
+      <nav className="tabbar" aria-label="북리더 메뉴">
         {NAV_TABS.map(tab => (
           <button
             key={tab.id}
+            type="button"
+            className={navTab === tab.id ? 'active' : ''}
+            aria-current={navTab === tab.id ? 'page' : undefined}
             onClick={() => setNavTab(tab.id)}
-            style={{
-              flex: 1, border: 'none', background: 'none', cursor: 'pointer',
-              padding: '10px 0 8px',
-              display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 3,
-              color: navTab === tab.id ? 'var(--primary)' : 'var(--text-muted)',
-              transition: 'color 0.15s',
-            }}
           >
-            <span style={{ fontSize: 20 }}>{tab.icon}</span>
-            <span style={{ fontSize: 11, fontWeight: navTab === tab.id ? 700 : 400 }}>{tab.label}</span>
-            {navTab === tab.id && (
-              <span style={{ position: 'absolute', bottom: 0, width: 32, height: 2, background: 'var(--btn-grad)', borderRadius: 2 }} />
-            )}
+            <img src={tab.img} alt="" width="36" height="36" />
+            <span>{tab.label}</span>
           </button>
         ))}
       </nav>

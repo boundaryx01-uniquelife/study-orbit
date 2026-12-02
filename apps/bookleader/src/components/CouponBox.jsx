@@ -1,3 +1,4 @@
+import { textOn } from '../utils/contrast';
 import { useState } from 'react';
 import { COUPON_STATUS } from '../utils/rewards';
 
@@ -110,7 +111,7 @@ function Card({ c, isAdmin, verifyKey, onRequest, onApprove, onStamp }) {
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', marginBottom: 4 }}>
           <span
             style={{
-              fontSize: 11, fontWeight: 700, color: '#fff', background: st.color,
+              fontSize: 11, fontWeight: 700, color: textOn(st.color), background: st.color,
               borderRadius: 20, padding: '2px 9px',
             }}
           >

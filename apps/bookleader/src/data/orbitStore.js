@@ -50,6 +50,14 @@ async function token(force = false) {
   return refreshing;
 }
 
+// STUDY ORBIT 서버 프록시(/api/...)는 로그인한 사용자만 쓸 수 있어 토큰을 함께 보낸다.
+export async function orbitApi(path, retry = true) {
+  const r = await fetch(path, { headers: { Authorization: `Bearer ${await token()}` } });
+  if (r.status === 401 && retry) { await token(true); return orbitApi(path, false); }
+  if (!r.ok) throw new Error(r.status === 401 ? '로그인이 만료됐어요. STUDY ORBIT에 다시 로그인해 주세요.' : `HTTP ${r.status}`);
+  return r.json();
+}
+
 async function request(path, { method = 'GET', body, headers = {} } = {}, retry = true) {
   const r = await fetch(config.supabaseUrl + path, {
     method,

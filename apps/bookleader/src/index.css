@@ -75,6 +75,21 @@ body {
   text-align: center;
 }
 
+/* 로딩·로그인 안내·프로필 만들기: ORBIT 로그인 카드와 같은 틀 */
+.gate-wrap { padding-bottom: calc(32px + env(safe-area-inset-bottom)); }
+.gate-card { padding: 24px 22px; }
+.gate-title { margin: 0 0 8px; font-size: 24px; font-weight: 900; letter-spacing: -.02em; color: var(--text); }
+.gate-text { margin: 0 0 18px; font-size: 15px; line-height: 1.55; color: var(--text-muted); }
+.btn.gate-btn { display: flex; width: 100%; min-height: 54px; border-radius: 999px; font-size: 17px; font-weight: 900; text-decoration: none; }
+.btn.gate-btn + .btn.gate-btn { margin-top: 10px; }
+.gate-loading { display: flex; align-items: center; gap: 12px; font-size: 15px; font-weight: 700; color: var(--text-muted); }
+.gate-spinner {
+  width: 22px; height: 22px; flex: none; border-radius: 50%;
+  border: 3px solid var(--gold-soft); border-top-color: var(--gold);
+  animation: gate-spin .9s linear infinite;
+}
+@keyframes gate-spin { to { transform: rotate(360deg); } }
+
 .login-logo { font-size: 56px; margin-bottom: 8px; }
 .login-title { font-size: 26px; font-weight: 800; color: var(--primary); margin-bottom: 6px; }
 .login-subtitle { font-size: 14px; color: var(--text-muted); margin-bottom: 28px; }

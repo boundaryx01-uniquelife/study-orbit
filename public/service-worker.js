@@ -1,5 +1,5 @@
-const CACHE = 'study-orbit-shell-v091';
-const SHELL = ['/', '/index.html', '/orbit.css?v=0.9.0', '/orbit-buttons.css?v=0.9.0', '/orbit-archive.css?v=0.9.0', '/orbit.js?v=0.9.0', '/orbit-progress.js?v=0.9.0', '/orbit-archive.js?v=0.9.0', '/pwa.js?v=0.9.1', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png', '/icons/apple-touch-icon.png', '/img/logo.webp', '/img/orbit-bg.webp', '/img/tabs/today.webp', '/img/tabs/study.webp', '/img/tabs/books.webp', '/img/tabs/report.webp', '/img/tabs/archive.webp', '/img/tabs/battle.webp'];
+const CACHE = 'study-orbit-shell-v092';
+const SHELL = ['/', '/index.html', '/orbit.css?v=0.9.0', '/orbit-buttons.css?v=0.9.2', '/orbit-archive.css?v=0.9.0', '/orbit.js?v=0.9.2', '/orbit-progress.js?v=0.9.0', '/orbit-archive.js?v=0.9.0', '/pwa.js?v=0.9.1', '/manifest.webmanifest', '/icons/icon-192.png', '/icons/icon-512.png', '/icons/maskable-512.png', '/icons/apple-touch-icon.png', '/img/logo.webp', '/img/orbit-bg.webp', '/img/tabs/today.webp', '/img/tabs/study.webp', '/img/tabs/books.webp', '/img/tabs/report.webp', '/img/tabs/archive.webp', '/img/tabs/battle.webp'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(SHELL)));
 });

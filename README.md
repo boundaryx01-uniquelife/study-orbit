@@ -70,6 +70,15 @@ Supabase URL: loaded
 Supabase anon key: loaded
 ```
 
+## 자동 테스트
+
+```powershell
+npm test          # DB 규칙·계산 (브라우저 불필요)
+npm run test:ui   # 화면 흐름 (가짜 Supabase + 브라우저)
+```
+
+`test:ui`는 `tests/ui/fake-supabase.js`(메모리 DB)를 띄우므로 운영 DB에 닿지 않습니다. 브라우저는 설치된 Chrome·Edge를 쓰며, 없으면 `npx playwright-core install chromium`으로 받습니다. 특정 브라우저는 `UI_BROWSER_CHANNEL=msedge`로 고릅니다.
+
 ## 테스트 체크리스트
 
 1. 회원가입

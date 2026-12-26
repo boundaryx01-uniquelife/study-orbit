@@ -67,6 +67,22 @@ export function startFakeSupabase({ port = 0 } = {}) {
     return params.get('on_conflict')?.split(',') || (name === 'bookleader_profiles' ? ['user_id'] : ['id']);
   }
 
+  // books 누적치 = 옛 기록분(orbit_legacy_*, 없으면 0) + 로그 합계. 페이지는 합계와 최대 도달 페이지 중 큰 값.
+  function recalcBook(bookId) {
+    const book = table('books').find(x => x.id === bookId);
+    if (!book) return;
+    const logs = table('book_progress_logs').filter(l => l.book_id === bookId);
+    const sum = k => logs.reduce((n, l) => n + Number(l[k] || 0), 0);
+    const maxCurrent = Math.max(0, ...logs.map(l => Number(l.current_page || 0)));
+    Object.assign(book, {
+      solved_count: Number(book.orbit_legacy_solved_count || 0) + sum('solved_count'),
+      wrong_count: Number(book.orbit_legacy_wrong_count || 0) + sum('wrong_count'),
+      total_minutes: Number(book.orbit_legacy_minutes || 0) + sum('minutes'),
+      completed_pages: Math.max(Number(book.orbit_legacy_pages || 0) + sum('pages_added'), maxCurrent),
+      updated_at: now(),
+    });
+  }
+
   const rpc = {
     record_book_progress(p) {
       const book = table('books').find(b => b.id === p.p_book_id && b.user_id === TEST_USER.id);
@@ -85,6 +101,30 @@ export function startFakeSupabase({ port = 0 } = {}) {
       table('book_progress_logs').push(log);
       Object.assign(book, { solved_count: book.solved_count + p.p_solved, wrong_count: book.wrong_count + p.p_wrong, total_minutes: book.total_minutes + p.p_minutes, completed_pages: next, updated_at: now() });
       return log.id;
+    },
+    // 로그를 고친 뒤 책 누적치를 그 책의 로그 전체로 다시 계산한다(SQL recalculate_book_progress와 같은 규칙).
+    update_book_progress(p) {
+      const log = table('book_progress_logs').find(l => l.id === p.p_log_id && l.user_id === TEST_USER.id);
+      if (!log) throw httpError(400, '학습 기록을 찾을 수 없습니다.');
+      if (p.p_solved < 0 || p.p_wrong < 0 || p.p_wrong > p.p_solved || p.p_minutes < 0 || p.p_pages_added < 0) throw httpError(400, '페이지·풀이·오답·시간 입력을 확인해 주세요.');
+      const oldDate = log.log_date, oldMinutes = log.minutes;
+      Object.assign(log, { log_date: p.p_log_date, solved_count: p.p_solved, wrong_count: p.p_wrong, minutes: p.p_minutes, memo: p.p_memo ?? '', pages_added: p.p_pages_added, current_page: p.p_current_page ?? null });
+      const session = log.study_session_id && table('study_sessions').find(s => s.id === log.study_session_id);
+      if (session) {
+        const shift = Math.round((Date.parse(p.p_log_date) - Date.parse(oldDate)) / 86400000) * 86400000;
+        if (session.started_at) session.started_at = new Date(Date.parse(session.started_at) + shift).toISOString();
+        if (p.p_minutes !== oldMinutes && session.started_at) session.ended_at = new Date(Date.parse(session.started_at) + p.p_minutes * 60000).toISOString();
+        else if (session.ended_at) session.ended_at = new Date(Date.parse(session.ended_at) + shift).toISOString();
+        Object.assign(session, { minutes: p.p_minutes, solved_count: p.p_solved, wrong_count: p.p_wrong });
+      }
+      recalcBook(log.book_id);
+    },
+    delete_book_progress(p) {
+      const log = table('book_progress_logs').find(l => l.id === p.p_log_id && l.user_id === TEST_USER.id);
+      if (!log) throw httpError(400, '학습 기록을 찾을 수 없습니다.');
+      db.book_progress_logs = table('book_progress_logs').filter(l => l !== log);
+      if (log.study_session_id) db.study_sessions = table('study_sessions').filter(s => s.id !== log.study_session_id);
+      recalcBook(log.book_id);
     },
     bookleader_record_spin(p) {
       const spin = table('bookleader_spins').find(s => s.id === p.p_spin_id);
@@ -173,6 +213,10 @@ export function startFakeSupabase({ port = 0 } = {}) {
     if (req.method === 'DELETE') {
       const rows = new Set(query(name, params));
       db[name] = table(name).filter(r => !rows.has(r));
+      if (name === 'books') { // FK cascade 흉내: 책을 지우면 그 책의 로그·세션·기억문제도 함께 지운다.
+        const ids = new Set([...rows].map(r => r.id));
+        for (const t of ['book_progress_logs', 'study_sessions', 'memorable_mistakes']) db[t] = table(t).filter(r => !ids.has(r.book_id));
+      }
       return send(res, 204);
     }
     return send(res, 405, { message: 'method not allowed' });

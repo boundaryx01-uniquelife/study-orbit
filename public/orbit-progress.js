@@ -54,14 +54,23 @@ registerBook = function(b, m) {
 };
 function editBookCounts(id) {
   const b = bookById(id), m = $('#modal');
-  m.innerHTML = `<form class="modal-body" id="editCounts"><h3>책 정보 수정</h3><p>${esc(b.title)}</p>${bookCountFields(b)}<div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">저장</button></div></form>`;
+  m.innerHTML = `<form class="modal-body" id="editCounts"><h3>책 정보 수정</h3><div class="grid2"><div class="field"><label class="label" for="ebt">제목</label><input id="ebt" required value="${esc(b.title)}"></div><div class="field"><label class="label" for="ebs">과목</label><select id="ebs">${subjectOptions(b.subject)}</select></div></div>${bookCountFields(b)}<button type="button" class="danger wide" id="deleteBook">문제집 삭제</button><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">저장</button></div></form>`;
   m.showModal();
   $('#editCounts').onsubmit = e => { e.preventDefault(); saveForm(e.currentTarget, async () => {
+    const title = $('#ebt').value.trim();
+    if (!title) throw Error('제목을 입력해 주세요.');
     const total = countInput($('#rbp').value,'전체 페이지',true);
     if (total !== null && total < Number(b.completed_pages || 0)) throw Error('전체 페이지는 누적 페이지보다 작을 수 없습니다.');
-    await sb(`/rest/v1/books?id=eq.${id}`, {method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({total_pages:total,total_problems:countInput($('#rbt').value,'전체 문항',true)||0,updated_at:new Date().toISOString()})});
+    await sb(`/rest/v1/books?id=eq.${id}`, {method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({title,subject:$('#ebs').value,total_pages:total,total_problems:countInput($('#rbt').value,'전체 문항',true)||0,updated_at:new Date().toISOString()})});
     m.close(); await loadData(); b.status === 'archived' ? renderArchiveDetail(id) : renderBooks();
   }); };
+  $('#deleteBook').onclick = () => {
+    if (!confirm('이 문제집을 삭제할까요?\n이 책으로 남긴 학습 기록·공부시간·기억문제가 모두 함께 지워지고 되돌릴 수 없습니다.')) return;
+    saveForm($('#editCounts'), async () => {
+      await sb(`/rest/v1/books?id=eq.${id}`, {method:'DELETE',headers:{Prefer:'return=minimal'}});
+      m.close(); await loadData(); b.status === 'archived' ? renderArchive() : renderBooks();
+    }, {busy:'삭제 중…',fail:'삭제 실패'});
+  };
 }
 addBookProgress = async function(id, { date=today(), solved=0, wrong=0, minutes=0, memo='', pages=0, current=null, requestId, startedAt=null, endedAt=null, subject=null }) {
   return sb('/rest/v1/rpc/record_book_progress', {method:'POST',body:JSON.stringify({p_book_id:id,p_request_id:requestId,p_log_date:date,p_solved:solved,p_wrong:wrong,p_minutes:minutes,p_memo:memo,p_pages_added:pages,p_current_page:current,p_timer_started_at:startedAt,p_timer_ended_at:endedAt,p_subject:subject})});
@@ -73,7 +82,47 @@ renderStudy = function() {
   if (timer || !$('#startTimer')) return;
   $('#startTimer').insertAdjacentHTML('afterend', '<button id="manualStudy" class="secondary big wide" style="margin-top:10px">시간 직접 기록</button>');
   $('#manualStudy').onclick = openManualStudy;
+  const sessions = data.sessions.filter(x=>x.mode==='self').sort((a,b)=>String(b.started_at||b.created_at).localeCompare(String(a.started_at||a.created_at))).slice(0,10);
+  const row = x => { const log = data.bookLogs.find(l=>l.study_session_id===x.id), book = bookById(x.book_id || log?.book_id);
+    return `<div class="log-entry"><div class="log-row">${esc(localDateKey(x.started_at||x.created_at))} · ${esc(x.subject)} · ${fmtShort(x.minutes)}${book ? ` · ${esc(book.title)}` : ''}</div><div class="log-actions"><button class="ghost small" data-session-edit="${x.id}">수정</button><button class="ghost small" data-session-delete="${x.id}">삭제</button></div></div>`; };
+  $('#startTimer').closest('section').insertAdjacentHTML('beforeend', `<details class="log-details"><summary>최근 공부 기록 ${sessions.length}개 <span>수정·삭제</span></summary><div class="log-stack">${sessions.length ? sessions.map(row).join('') : '<div class="muted small">아직 공부 기록이 없습니다.</div>'}</div></details>`);
+  document.querySelectorAll('[data-session-edit]').forEach(b=>b.onclick=()=>editStudySession(b.dataset.sessionEdit));
+  document.querySelectorAll('[data-session-delete]').forEach(b=>b.onclick=()=>deleteStudySession(b.dataset.sessionDelete));
 };
+function hhmm(iso, date) { if (!iso) return ''; const d = new Date(iso); return localDateKey(d) === date ? `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}` : ''; }
+function editStudySession(id) {
+  const s = data.sessions.find(x=>x.id===id); if (!s) return;
+  const linked = data.bookLogs.find(l=>l.study_session_id===id);
+  if (linked) return editBookProgress(linked.id, renderStudy);
+  const m = $('#modal'), date0 = localDateKey(s.started_at||s.created_at), start0 = hhmm(s.started_at, date0), end0 = start0 ? hhmm(s.ended_at, date0) : '';
+  m.innerHTML = `<form class="modal-body" id="studyEditForm"><h3>공부 기록 수정</h3><div class="field"><label class="label" for="msSubject">과목</label><select id="msSubject">${subjectOptions(s.subject)}</select></div><div class="field"><label class="label" for="msDate">학습 날짜</label><input id="msDate" type="date" required value="${esc(date0)}"></div><div class="grid2"><div class="field"><label class="label" for="msStart">시작 시간 (선택)</label><input id="msStart" type="time" value="${start0}"></div><div class="field"><label class="label" for="msEnd">종료 시간 (선택)</label><input id="msEnd" type="time" value="${end0}"></div></div><div class="field"><label class="label" for="msMinutes">학습 시간(분) <span class="muted">시간대를 바꾸면 자동 계산</span></label><input id="msMinutes" type="number" inputmode="numeric" min="1" step="1" value="${Number(s.minutes||0)}"></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">수정 저장</button></div></form>`;
+  m.showModal();
+  $('#msStart').onchange = updateManualMinutes;
+  $('#msEnd').onchange = updateManualMinutes;
+  $('#studyEditForm').onsubmit = e => { e.preventDefault(); saveForm(e.currentTarget, async () => {
+    const date = $('#msDate').value, start = $('#msStart').value, end = $('#msEnd').value;
+    if ((start && !end) || (!start && end)) throw Error('시작 시간과 종료 시간을 함께 입력해 주세요.');
+    let minutes = countInput($('#msMinutes').value, '학습 시간', true), startedAt, endedAt;
+    if (start && end && (start !== start0 || end !== end0)) {
+      startedAt = manualIso(date, start); endedAt = manualIso(date, end);
+      minutes = Math.round((new Date(endedAt) - new Date(startedAt)) / 60000);
+      if (minutes <= 0) throw Error('종료 시간은 시작 시간보다 늦어야 합니다.');
+    } else {
+      if (!minutes || minutes < 1) throw Error('시간대 또는 학습 시간(분)을 입력해 주세요.');
+      startedAt = start ? manualIso(date, start) : new Date(`${date}T12:00:00`).toISOString();
+      endedAt = new Date(new Date(startedAt).getTime() + minutes * 60000).toISOString();
+    }
+    await sb(`/rest/v1/study_sessions?id=eq.${id}`, {method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({subject:$('#msSubject').value,started_at:startedAt,ended_at:endedAt,minutes})});
+    m.close(); await loadData(); renderStudy();
+  }); };
+}
+function deleteStudySession(id) {
+  const s = data.sessions.find(x=>x.id===id); if (!s) return;
+  const linked = data.bookLogs.find(l=>l.study_session_id===id);
+  if (linked) return deleteBookProgress(linked.id, renderStudy);
+  if (!confirm('이 공부 기록을 삭제할까요? 오늘·리포트 시간에서 빠집니다.')) return;
+  return act(async () => { await sb(`/rest/v1/study_sessions?id=eq.${id}`, {method:'DELETE',headers:{Prefer:'return=minimal'}}); await loadData(); renderStudy(); });
+}
 function manualIso(date, time) { return time ? new Date(`${date}T${time}:00`).toISOString() : null; }
 function openManualStudy() {
   const m = $('#modal'), requestId = crypto.randomUUID();
@@ -151,7 +200,7 @@ renderBooks = function() {
 };
 
 function progressLogById(id) { return data.bookLogs.find(l=>l.id===id); }
-function editBookProgress(id) {
+function editBookProgress(id, after = renderBooks) {
   const l = progressLogById(id), b = bookById(l?.book_id), m = $('#modal');
   if (!l || !b) return;
   m.innerHTML = `<form class="modal-body" id="editLogForm"><h3>학습 기록 수정</h3><p><b>${esc(b.title)}</b></p><div class="field"><label class="label" for="elDate">날짜</label><input id="elDate" type="date" required value="${esc(l.log_date||today())}"></div><div class="grid2"><div class="field"><label class="label" for="elPages">학습한 페이지 수</label><input id="elPages" type="number" inputmode="numeric" min="0" step="1" value="${Number(l.pages_added||0)}"></div><div class="field"><label class="label" for="elCurrent">현재 도달 페이지 (선택)</label><input id="elCurrent" type="number" inputmode="numeric" min="0" step="1" value="${l.current_page == null ? '' : Number(l.current_page)}"></div></div>${problemFields('elSolved','elWrong')}<div class="field"><label class="label" for="elMinutes">시간(분)</label><input id="elMinutes" type="number" inputmode="numeric" min="0" step="1" value="${Number(l.minutes||0)}"></div><div class="field"><label class="label" for="elMemo">메모 (선택)</label><textarea id="elMemo">${esc(l.memo||'')}</textarea></div><p class="muted small">수정 후 문제집의 누적 통계도 이 로그들을 기준으로 다시 계산됩니다.</p><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">수정 저장</button></div></form>`;
@@ -160,11 +209,11 @@ function editBookProgress(id) {
     const current = countInput($('#elCurrent').value, '현재 페이지', true);
     const counts = readProblems('#elSolved','#elWrong');
     await sb('/rest/v1/rpc/update_book_progress', {method:'POST',body:JSON.stringify({p_log_id:id,p_log_date:$('#elDate').value,p_solved:counts.solved,p_wrong:counts.wrong,p_minutes:countInput($('#elMinutes').value,'시간'),p_memo:$('#elMemo').value.trim(),p_pages_added:countInput($('#elPages').value,'페이지'),p_current_page:current})});
-    m.close(); await loadData(); renderBooks();
+    m.close(); await loadData(); after();
   }); };
 }
-async function deleteBookProgress(id) {
+async function deleteBookProgress(id, after = renderBooks) {
   const l = progressLogById(id); if (!l || !confirm('이 학습 기록을 삭제할까요? 책의 누적 통계에서도 함께 제외됩니다.')) return;
-  try { await sb('/rest/v1/rpc/delete_book_progress',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({p_log_id:id})}); await loadData(); renderBooks(); }
+  try { await sb('/rest/v1/rpc/delete_book_progress',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({p_log_id:id})}); await loadData(); after(); }
   catch (error) { console.error('delete_book_progress failed', error); const hint=/function|schema cache|PGRST202|does not exist/i.test(error.message) ? '\nSupabase에서 20260917_orbit_v073_edit_logs.sql을 다시 실행한 뒤 새로고침해 주세요.' : ''; alert('삭제 실패: '+error.message+hint); }
 }

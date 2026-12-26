@@ -193,3 +193,201 @@ test('기록관: 완주 서고와 기억문제를 보여 주고 상세로 들어
   await page.locator('#backShelf').click();
   await page.locator('.bookshelf').waitFor({ timeout: T });
 });
+
+// ── 기록한 뒤 고치기 ──
+const LINKED_SESSION_ID = '40000000-0000-4000-8000-000000000002';
+const LINKED_LOG_ID = '60000000-0000-4000-8000-000000000001';
+
+// 수학 문제집(BOOK_ID)에 연결된 공부기록 1건(+ 로그·기억문제)을 더한 시드. 책 누적치는 로그와 맞춰 둔다.
+function linkedSeed() {
+  const db = seed();
+  const created = new Date(Date.now() - 120000).toISOString();
+  db.study_sessions.push({ id: LINKED_SESSION_ID, user_id: TEST_USER.id, book_id: BOOK_ID, subject: '수학', mode: 'self', started_at: created, ended_at: new Date(Date.parse(created) + 30 * 60000).toISOString(), minutes: 30, solved_count: 10, wrong_count: 2, created_at: created });
+  db.book_progress_logs.push({ id: LINKED_LOG_ID, user_id: TEST_USER.id, book_id: BOOK_ID, study_session_id: LINKED_SESSION_ID, log_date: todayKST(), solved_count: 10, wrong_count: 2, minutes: 30, memo: '', pages_added: 20, current_page: null, request_id: 'req-1', created_at: created });
+  Object.assign(db.books[0], { orbit_legacy_solved_count: 0, orbit_legacy_wrong_count: 0, orbit_legacy_minutes: 0, orbit_legacy_pages: 0 });
+  db.memorable_mistakes.push({ id: '50000000-0000-4000-8000-000000000002', user_id: TEST_USER.id, book_id: BOOK_ID, problem_label: 'p.5 1번', reason: '[개념] 공식 착각', memo: '', review_status: 'needs_review', created_at: created });
+  return db;
+}
+async function waitDb(pred, what) {
+  const end = Date.now() + T;
+  let db;
+  while (Date.now() < end) {
+    db = await h.db();
+    if (pred(db)) return db;
+    await new Promise(r => setTimeout(r, 100));
+  }
+  assert.fail(`가짜 DB에 반영되지 않았습니다: ${what}`);
+}
+const sessionRow = (page, text) => page.locator('.log-details .log-entry', { hasText: text });
+
+test('문제집 없는 공부기록: 분을 고치면 Today 시간에 반영되고, 삭제하면 빠진다', async () => {
+  const page = await open('/');
+  await page.locator('.today-line', { hasText: '오늘 45m' }).waitFor({ timeout: T });
+  await tab(page, 'study');
+  const details = page.locator('.log-details', { hasText: '최근 공부 기록' });
+  await details.locator('summary').click({ timeout: T });
+  await details.locator('[data-session-edit]').click();
+  assert.equal(await page.inputValue('#msMinutes'), '45', '기존 시간으로 채운다');
+  await page.fill('#msMinutes', '90');
+  await page.locator('#studyEditForm button.primary').click();
+  await sessionRow(page, '1h 30m').waitFor({ timeout: T, state: 'attached' });
+  const s = (await h.db()).study_sessions[0];
+  assert.equal(s.minutes, 90);
+  assert.equal((Date.parse(s.ended_at) - Date.parse(s.started_at)) / 60000, 90, '종료 시각도 분에 맞춘다');
+  const patch = (await h.calls()).find(c => c.method === 'PATCH' && c.path.startsWith('/rest/v1/study_sessions'));
+  assert.deepEqual(Object.keys(patch.body).sort(), ['ended_at', 'minutes', 'started_at', 'subject'], 'study_sessions에는 updated_at을 보내지 않는다');
+  await tab(page, 'today');
+  await page.locator('.today-line', { hasText: '오늘 1h 30m' }).waitFor({ timeout: T });
+
+  await tab(page, 'study');
+  await page.locator('.log-details summary').click();
+  await page.locator('[data-session-delete]').click();
+  await page.locator('.log-details', { hasText: '최근 공부 기록 0개' }).waitFor({ timeout: T });
+  assert.equal((await waitDb(d => d.study_sessions.length === 0, '세션 삭제')).study_sessions.length, 0);
+  await tab(page, 'today');
+  await page.locator('.today-line', { hasText: '오늘 0m' }).waitFor({ timeout: T });
+});
+
+test('문제집에 연결된 공부기록: 학습 화면 목록에서 고치면 로그·세션·책 누적이 함께 바뀐다', async () => {
+  await h.reset(linkedSeed());
+  const page = await open('/');
+  await tab(page, 'study');
+  const row = sessionRow(page, '테스트 수학 문제집');
+  await row.waitFor({ timeout: T, state: 'attached' });
+  assert.match(await row.textContent(), /30m/);
+  await page.locator('.log-details summary').click();
+  await row.locator('[data-session-edit]').click();
+  await page.locator('#editLogForm').waitFor({ timeout: T });
+  await page.fill('#elMinutes', '50');
+  await page.locator('#editLogForm button.primary').click();
+  await sessionRow(page, '50m').waitFor({ timeout: T, state: 'attached' });
+  assert.equal(await page.locator('#startTimer').count(), 1, '학습 화면으로 돌아온다');
+  const db = await h.db();
+  const log = db.book_progress_logs.find(l => l.id === LINKED_LOG_ID);
+  const session = db.study_sessions.find(x => x.id === LINKED_SESSION_ID);
+  assert.equal(log.minutes, 50);
+  assert.equal(session.minutes, 50);
+  assert.equal((Date.parse(session.ended_at) - Date.parse(session.started_at)) / 60000, 50);
+  assert.equal(db.books.find(b => b.id === BOOK_ID).total_minutes, 50, '책 누적 시간도 다시 계산');
+
+  // 같은 로그를 지우면 세션도 함께 빠진다.
+  await page.locator('.log-details summary').click();
+  await sessionRow(page, '테스트 수학 문제집').locator('[data-session-delete]').click();
+  const after = await waitDb(d => !d.book_progress_logs.length, '로그 삭제');
+  assert.equal(after.study_sessions.some(x => x.id === LINKED_SESSION_ID), false);
+  assert.equal(after.books.find(b => b.id === BOOK_ID).total_minutes, 0);
+});
+
+test('오늘 목표를 고친다', async () => {
+  const page = await open('/');
+  await page.locator('[data-goal-edit]').click({ timeout: T });
+  assert.equal(await page.locator('#goalForm h3').textContent(), '오늘 목표 수정');
+  assert.equal(await page.inputValue('#gt'), '기존 목표');
+  await page.selectOption('#gs', '영어');
+  await page.fill('#gt', '영단어 100개');
+  await page.fill('#ga', '100개');
+  await page.locator('#goalForm button.primary').click();
+  const card = page.locator('.goal-card', { hasText: '영단어 100개' });
+  await card.waitFor({ timeout: T });
+  assert.match(await card.textContent(), /영어 · 100개/);
+  const goals = (await h.db()).daily_goals;
+  assert.equal(goals.length, 1, '새 목표가 생기지 않는다');
+  assert.deepEqual([goals[0].subject, goals[0].title, goals[0].target_amount], ['영어', '영단어 100개', '100개']);
+});
+
+test('학원 숙제를 고친다(완료된 숙제도)', async () => {
+  const db = seed();
+  const created = new Date().toISOString();
+  db.academy_tasks.push(
+    { id: '70000000-0000-4000-8000-000000000001', user_id: TEST_USER.id, subject: '수학', title: '진행 숙제', due_date: todayKST(), minutes: 20, memo: '', is_done: false, created_at: created },
+    { id: '70000000-0000-4000-8000-000000000002', user_id: TEST_USER.id, subject: '영어', title: '끝낸 숙제', due_date: null, minutes: 10, memo: '기존 메모', is_done: true, created_at: created },
+  );
+  await h.reset(db);
+  const page = await open('/');
+  await tab(page, 'study');
+  await page.locator('.task-card', { hasText: '진행 숙제' }).locator('[data-task-edit]').click({ timeout: T });
+  assert.equal(await page.locator('#taskForm h3').textContent(), '학원 숙제 수정');
+  await page.fill('#at', '진행 숙제 수정본');
+  await page.fill('#am', '35');
+  await page.locator('#taskForm button.primary').click();
+  await page.locator('.task-card', { hasText: '진행 숙제 수정본' }).waitFor({ timeout: T });
+
+  const done = page.locator('.task-card.done', { hasText: '끝낸 숙제' });
+  await done.locator('[data-task-edit]').click();
+  assert.equal(await page.inputValue('#at'), '끝낸 숙제');
+  assert.equal(await page.inputValue('#an'), '기존 메모');
+  assert.equal(await page.inputValue('#ad'), '');
+  await page.selectOption('#as', '과학');
+  await page.fill('#an', '새 메모');
+  await page.fill('#ad', todayKST(1));
+  await page.locator('#taskForm button.primary').click();
+  await page.locator('.task-card.done', { hasText: '새 메모' }).waitFor({ timeout: T });
+  const tasks = (await h.db()).academy_tasks;
+  assert.equal(tasks.length, 2);
+  const a = tasks.find(t => t.id.endsWith('1')), b = tasks.find(t => t.id.endsWith('2'));
+  assert.deepEqual([a.title, a.minutes, a.is_done], ['진행 숙제 수정본', 35, false]);
+  assert.deepEqual([b.subject, b.memo, b.due_date, b.is_done], ['과학', '새 메모', todayKST(1), true], '완료 상태는 그대로');
+});
+
+test('기억문제를 고친다: 구분·위치·이유·메모가 채워져 열리고 저장 후 상세로 돌아온다', async () => {
+  const page = await open('/');
+  await tab(page, 'archive');
+  await page.locator('.shelf-book', { hasText: '끝낸 과학 문제집' }).click({ timeout: T });
+  await page.locator('[data-memory-edit]').click({ timeout: T });
+  assert.equal(await page.inputValue('#memoryType'), '오답');
+  assert.equal(await page.inputValue('#memoryLabel'), 'p.12 3번');
+  assert.equal(await page.inputValue('#memoryReason'), '조건을 반대로 읽음');
+  await page.selectOption('#memoryType', '개념');
+  await page.fill('#memoryLabel', 'p.13 4번');
+  await page.fill('#memoryReason', '공식을 착각');
+  await page.fill('#memoryMemo', '다시 풀기');
+  await page.locator('#memoryForm button.primary').click();
+  const card = page.locator('.memory-card', { hasText: 'p.13 4번' });
+  await card.waitFor({ timeout: T });
+  assert.match(await card.textContent(), /개념/);
+  assert.equal(await page.locator('#backShelf').count(), 1, '기록관 상세에 머문다');
+  const ms = (await h.db()).memorable_mistakes;
+  assert.equal(ms.length, 1);
+  assert.deepEqual([ms[0].problem_label, ms[0].reason, ms[0].memo, ms[0].review_status], ['p.13 4번', '[개념] 공식을 착각', '다시 풀기', 'needs_review']);
+});
+
+test('문제집 제목·과목을 고친다', async () => {
+  const page = await open('/');
+  await tab(page, 'books');
+  await page.locator('[data-book-counts]').click({ timeout: T });
+  assert.equal(await page.inputValue('#ebt'), '테스트 수학 문제집');
+  await page.fill('#ebt', '새 제목 문제집');
+  await page.selectOption('#ebs', '영어');
+  await page.locator('#editCounts button.primary').click();
+  const card = page.locator('.book-card', { hasText: '새 제목 문제집' });
+  await card.waitFor({ timeout: T });
+  assert.match(await card.textContent(), /영어/);
+  const b = (await h.db()).books.find(x => x.id === BOOK_ID);
+  assert.deepEqual([b.title, b.subject], ['새 제목 문제집', '영어']);
+});
+
+test('서고에서 꺼내면 진행 중 문제집 목록에 다시 나온다', async () => {
+  const page = await open('/');
+  await tab(page, 'archive');
+  await page.locator('.shelf-book', { hasText: '끝낸 과학 문제집' }).click({ timeout: T });
+  await page.locator('#unarchiveBook').click({ timeout: T });
+  await page.locator('.book-card', { hasText: '끝낸 과학 문제집' }).waitFor({ timeout: T });
+  assert.equal(await page.locator('#screenTitle').textContent(), '문제집 행성');
+  const b = (await h.db()).books.find(x => x.id === DONE_BOOK_ID);
+  assert.deepEqual([b.status, b.archived_at], ['active', null]);
+});
+
+test('문제집을 삭제하면 그 책의 로그·공부시간·기억문제도 함께 사라진다', async () => {
+  await h.reset(linkedSeed());
+  const page = await open('/');
+  await tab(page, 'books');
+  await page.locator('.book-card', { hasText: '테스트 수학 문제집' }).locator('[data-book-counts]').click({ timeout: T });
+  await page.locator('#deleteBook').click();
+  await page.locator('.book-card', { hasText: '테스트 수학 문제집' }).waitFor({ state: 'detached', timeout: T });
+  const db = await h.db();
+  assert.equal(db.books.some(b => b.id === BOOK_ID), false);
+  assert.equal(db.book_progress_logs.length, 0);
+  assert.deepEqual(db.study_sessions.map(s => s.id), ['40000000-0000-4000-8000-000000000001'], '연결 없는 공부기록은 남는다');
+  assert.deepEqual(db.memorable_mistakes.map(m => m.book_id), [DONE_BOOK_ID], '다른 책의 기억문제는 남는다');
+  assert.equal(db.books.length, 1);
+});

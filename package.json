@@ -12,5 +12,11 @@
   "devDependencies": {
     "@electric-sql/pglite": "^0.5.8",
     "playwright-core": "^1.65.2"
+  },
+  "dependencies": {
+    "@tesseract.js-data/eng": "1.0.0",
+    "@tesseract.js-data/kor": "1.0.0",
+    "tesseract.js": "7.0.0",
+    "tesseract.js-core": "7.0.0"
   }
 }

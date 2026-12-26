@@ -74,7 +74,8 @@ function setHead(t, s) {
 }
 function html(v) {
   viewSeq++;
-  $('#screen').innerHTML = v;
+  const trial = cfg?.isolatedTrial === true ? '<section class="panel" style="margin-bottom:12px"><div class="row"><span class="pill">격리 검증판 · 가상 계정</span><a href="/trial/">시험판 안내</a></div></section>' : '';
+  $('#screen').innerHTML = trial + v;
 }
 function tabs(v) {
   const el = $('.tabbar');
@@ -342,7 +343,7 @@ async function refreshData() {
   }
 }
 function sideApps() {
-  return `<nav class="side-apps" aria-label="함께 쓰는 공간"><a href="/voca/"><img src="/img/tabs/battle.webp" alt="" width="32" height="32"><span>Voca Battle</span></a><a href="/bookleader/"><img src="/img/tabs/books.webp" alt="" width="32" height="32"><span>북리더 리그</span></a></nav>`;
+  return `<nav class="side-apps" aria-label="함께 쓰는 공간"><a href="/voca/"><img src="/img/tabs/battle.webp" alt="" width="32" height="32"><span>Voca Battle</span></a><a href="/bookleader/"><img src="/img/tabs/books.webp" alt="" width="32" height="32"><span>북리더 리그</span></a><a href="/master/"><img src="/master/assets/logo.webp" alt="" width="32" height="32"><span>ORBIT MASTER</span></a></nav>`;
 }
 function bindTabs() {
   document.querySelectorAll('.tabbar button').forEach(
@@ -768,6 +769,7 @@ function renderReport() {
   html(
     `${userStrip()}<section class="panel light"><div class="report-switch"><button class="secondary ${reportMode === 'day' ? 'active' : ''}" data-report="day">오늘</button><button class="secondary ${reportMode === 'week' ? 'active' : ''}" data-report="week">최근 7일</button><button class="secondary ${reportMode === 'month' ? 'active' : ''}" data-report="month">이번 달</button></div><div class="statgrid"><div class="stat"><b>${fmtShort(summary.minutes)}</b><small>총 학습</small></div><div class="stat"><b>${summary.selfMin}</b><small>개인공부 분</small></div><div class="stat"><b>${summary.academyMin}</b><small>학원숙제 분</small></div><div class="stat"><b>${summary.solved}</b><small>문제 풀이</small></div></div><div class="subject-bars">${summary.subjects.map((s) => `<div class="subject-bar"><span>${esc(s.subject)}</span><div class="subject-track"><span style="width:${summary.maxSubject ? Math.round((s.minutes / summary.maxSubject) * 100) : 0}%"></span></div><b>${s.minutes}m</b></div>`).join('')}</div></section><section class="panel light"><div class="section-title"><h2>${range.label} 기록</h2><span class="pill">${rows.length}일</span></div>${rows.length ? rows.map((r) => `<div class="daily-row"><b>${r.date.slice(5)}</b><div><div>${fmtShort(r.minutes)} · ${r.solved}문제</div><div class="muted small">목표 ${r.goalDone}/${r.goalTotal} · 학원숙제 ${r.academyDone}개</div></div><strong>${r.minutes}m</strong></div>`).join('') : '<div class="empty muted">기록이 없습니다.</div>'}</section>`,
   );
+  $('#screen').insertAdjacentHTML('beforeend',`<section class="panel light"><h2>인앱 통합 학습 기록</h2><p class="muted">MASTER 자동 기록 · 주간 비교 · 월별 학원 일정 · 보상함${cfg?.isolatedTrial?' (운영과 분리)':''}</p><a class="primary wide" href="/hub-preview/">${cfg?.isolatedTrial?'통합 리포트 시제품':'통합 학습 리포트'} 열기</a></section>`);
   bindLogout();
   document.querySelectorAll('[data-report]').forEach(
     (b) =>

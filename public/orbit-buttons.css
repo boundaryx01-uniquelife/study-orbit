@@ -57,3 +57,4 @@ button {
 .side-apps a:hover{background:rgba(255,255,255,.1);color:#ffe8a3}
 .side-apps img{width:32px;height:32px;object-fit:contain;flex:none}
 .side-apps span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.side-apps a[href="/master/"]{grid-column:1/-1}

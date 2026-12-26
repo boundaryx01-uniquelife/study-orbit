@@ -40,3 +40,7 @@ for(const lang of ["eng","kor"])await fs.copyFile(path.join(nm,"@tesseract.js-da
 await fs.copyFile(path.join(nm,"tesseract.js/LICENSE.md"),path.join(oc,"tesseract.js-LICENSE.txt"));
 await fs.copyFile(path.join(nm,"tesseract.js-core/LICENSE"),path.join(oc,"tesseract.js-core-LICENSE.txt"));
 for(const file of ["shared/session.js","shared/master-sync.js","master/teach.js","master/assets/logo.webp","voca/photo/index.html","voca/photo/vendor/tesseract.min.js"])await fs.access(path.join(dist,file));
+
+// The Vercel Node framework may bundle server.js with public/ as its static
+// source instead of dist/. Keep an identical allowlisted build-time copy there.
+await fs.cp(oc,path.join(publicDir,"voca/photo/vendor"),{recursive:true,force:true});

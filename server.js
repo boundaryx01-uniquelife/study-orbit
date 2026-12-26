@@ -9,7 +9,26 @@ import { fileURLToPath } from "node:url";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
-const root = path.join(__dirname, "public");
+// serve the reviewed build output; source-only development remains supported.
+const distRoot = path.join(__dirname, "dist");
+const root = existsSync(path.join(distRoot, "index.html")) ? distRoot : path.join(__dirname, "public");
+const ocrPrefix = "/voca/photo/vendor/";
+// Literal dependency paths allow Node file tracing to bundle pinned OCR assets
+// even when the static build directory is handled separately by the hosting provider.
+const ocrDependencies = new Map([
+  ["tesseract.min.js", () => fs.readFile(new URL("./node_modules/tesseract.js/dist/tesseract.min.js", import.meta.url))],
+  ["worker.min.js", () => fs.readFile(new URL("./node_modules/tesseract.js/dist/worker.min.js", import.meta.url))],
+  ["tesseract.js-LICENSE.txt", () => fs.readFile(new URL("./node_modules/tesseract.js/LICENSE.md", import.meta.url))],
+  ["tesseract.js-core-LICENSE.txt", () => fs.readFile(new URL("./node_modules/tesseract.js-core/LICENSE", import.meta.url))],
+  ["core/tesseract-core-lstm.wasm", () => fs.readFile(new URL("./node_modules/tesseract.js-core/tesseract-core-lstm.wasm", import.meta.url))],
+  ["core/tesseract-core-lstm.wasm.js", () => fs.readFile(new URL("./node_modules/tesseract.js-core/tesseract-core-lstm.wasm.js", import.meta.url))],
+  ["core/tesseract-core-simd-lstm.wasm", () => fs.readFile(new URL("./node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm", import.meta.url))],
+  ["core/tesseract-core-simd-lstm.wasm.js", () => fs.readFile(new URL("./node_modules/tesseract.js-core/tesseract-core-simd-lstm.wasm.js", import.meta.url))],
+  ["core/tesseract-core-relaxedsimd-lstm.wasm", () => fs.readFile(new URL("./node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm", import.meta.url))],
+  ["core/tesseract-core-relaxedsimd-lstm.wasm.js", () => fs.readFile(new URL("./node_modules/tesseract.js-core/tesseract-core-relaxedsimd-lstm.wasm.js", import.meta.url))],
+  ["lang/eng.traineddata.gz", () => fs.readFile(new URL("./node_modules/@tesseract.js-data/eng/4.0.0_best_int/eng.traineddata.gz", import.meta.url))],
+  ["lang/kor.traineddata.gz", () => fs.readFile(new URL("./node_modules/@tesseract.js-data/kor/4.0.0_best_int/kor.traineddata.gz", import.meta.url))],
+]);
 
 loadDotEnv();
 
@@ -27,12 +46,18 @@ const mime = {
   ".svg": "image/svg+xml; charset=utf-8",
   ".png": "image/png",
   ".webp": "image/webp",
-  ".ico": "image/x-icon"
+  ".ico": "image/x-icon",
+  ".wasm": "application/wasm",
+  ".gz": "application/gzip",
+  ".txt": "text/plain; charset=utf-8"
 };
 
 const server = http.createServer(async (req, res) => {
   try {
-    const url = new URL(req.url, `http://${req.headers.host}`);
+    // Parse only origin-form request targets; preserve leading double slashes
+    // as path, not an alternate host interpreted by the URL constructor.
+    if (!req.url?.startsWith("/")) return sendText(res, 400, "Invalid path");
+    const url = new URL("http://orbit.local" + req.url);
 
     if (url.pathname === "/api/config") {
       sendJson(res, 200, { supabaseUrl: SUPABASE_URL, supabaseAnonKey: SUPABASE_ANON_KEY });
@@ -105,13 +130,41 @@ async function handleBookSearch(url, res) {
 }
 
 async function serveStatic(url, res) {
-  let requestPath = decodeURIComponent(url.pathname);
-  if (requestPath === "/voca") requestPath = "/voca/";
-  if (requestPath === "/bookleader") requestPath = "/bookleader/";
-  if (requestPath.endsWith("/")) requestPath += "index.html";
-  const normalized = path.normalize(requestPath).replace(/^(\.\.[/\\])+/, "");
-  const filePath = path.join(root, normalized);
-  if (!filePath.startsWith(root)) return sendText(res, 403, "Forbidden");
+  let requestPath;
+  try {
+    // The URL parser has not decoded percent-encoded separators. Canonicalize
+    // once here, before any policy check, and consistently use this same path.
+    const decoded = decodeURIComponent(url.pathname);
+    if (decoded.includes("\0") || !decoded.startsWith("/")) return sendText(res, 400, "Invalid path");
+    requestPath = path.posix.normalize(decoded.replaceAll("\\", "/"));
+  } catch { return sendText(res, 400, "Invalid path"); }
+  // Reject trial artifacts and internal mock ledger regardless of source/build root.
+  if (/^\/trial(?:\/|$)/.test(requestPath) ||
+      requestPath === "/ledger/local.js" ||
+      requestPath === "/voca/photo/sample.png") {
+    return sendText(res, 404, "Not found");
+  }
+  // OCR paths are an explicit allowlist, independent of the static root.
+  // Read the verified build asset first, then its pinned local package counterpart.
+  if (requestPath.startsWith(ocrPrefix)) {
+    const name = requestPath.slice(ocrPrefix.length);
+    const readDependency = ocrDependencies.get(name);
+    if (!readDependency) return sendText(res, 404, "Not found");
+    try {
+      let content;
+      try { content = await fs.readFile(path.join(root, "voca/photo/vendor", name)); }
+      catch { content = await readDependency(); }
+      res.writeHead(200, { "Content-Type": mime[path.extname(name)] || "application/octet-stream",
+                           "X-Content-Type-Options": "nosniff" });
+      return res.end(content);
+    } catch {
+      return sendText(res, 404, "OCR asset not available");
+    }
+  }
+  if (["/voca", "/bookleader", "/master", "/hub-preview", "/voca/photo"].includes(requestPath)) requestPath += "/";
+  const relative = requestPath.replace(/^\/+/, "");
+  const filePath = path.resolve(root, relative + (requestPath.endsWith("/") ? "index.html" : ""));
+  if (filePath !== root && !filePath.startsWith(root + path.sep)) return sendText(res, 403, "Forbidden");
 
   try {
     const content = await fs.readFile(filePath);
@@ -119,6 +172,8 @@ async function serveStatic(url, res) {
     res.writeHead(200, { "Content-Type": mime[ext] || "application/octet-stream" });
     res.end(content);
   } catch {
+    // Never return HTML in place of missing file assets or an unknown API.
+    if (path.extname(requestPath) || requestPath.startsWith("/api/")) return sendText(res, 404, "Not found");
     const index = await fs.readFile(path.join(root, "index.html"));
     res.writeHead(200, { "Content-Type": "text/html; charset=utf-8" });
     res.end(index);

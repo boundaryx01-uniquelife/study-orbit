@@ -90,8 +90,13 @@ export const createCharacter = body => request('/rest/v1/voca_characters', { met
 export const updateCharacter = (id, body) => request(`/rest/v1/voca_characters?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body });
 export const createDeck = body => request('/rest/v1/voca_decks', { method: 'POST', body });
 export const updateDeck = (id, body) => request(`/rest/v1/voca_decks?id=eq.${encodeURIComponent(id)}`, { method: 'PATCH', body });
-export async function searchBooks(query) {
-  const r = await fetch(`/api/book-search?q=${encodeURIComponent(query)}`);
+// 책 검색 프록시는 로그인한 사용자만 쓸 수 있어 Supabase 토큰을 함께 보낸다.
+export async function searchBooks(query, retry = true) {
+  const r = await fetch(`/api/book-search?q=${encodeURIComponent(query)}`, {
+    headers: { Authorization: `Bearer ${await token()}` }
+  });
+  if (r.status === 401 && retry) { await token(true); return searchBooks(query, false); }
+  if (r.status === 401) throw Error('로그인이 만료됐어요. STUDY ORBIT에 다시 로그인해 주세요.');
   if (!r.ok) throw Error('도서 검색에 실패했습니다. 직접 입력해 주세요.');
   return (await r.json()).items || [];
 }

@@ -5,3 +5,7 @@ Thumbs.db
 
 # 로컬 개발 도구 설정
 .claude/
+
+# Vercel release artifact (generated)
+dist/
+public/voca/photo/vendor/

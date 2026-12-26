@@ -28,7 +28,7 @@ function deckCard(deck, data, ctx) {
     ${rows || '<p class="muted small">아직 이 단어장으로 본 시험이 없습니다.</p>'}
     ${review.length ? `<div class="stack tight"><strong class="small">다시 대결 추천 (최근 정답률 ${REVIEW_BELOW}% 미만)</strong>${review.map(r =>
       `<button type="button" class="ghost small" data-start="${esc(deck.id)}" data-day="${r.day}">Day ${r.day} · ${esc(byId(r.characterId)?.name)} ${r.latest}%</button>`).join('')}</div>` : ''}
-    <div class="actions">${deck.archived ? '' : `<button type="button" class="primary small" data-start="${esc(deck.id)}">대결</button>`}
+    <div class="actions">${deck.archived ? '' : `<button type="button" class="primary small" data-start="${esc(deck.id)}">대결 기록</button><a class="ghost small" href="/voca/photo/?deck=${encodeURIComponent(deck.id)}">사진 단어장 · 종이 시험</a>`}
       <button type="button" class="ghost small" data-deck-edit="${esc(deck.id)}">수정</button>
       <button type="button" class="ghost small" data-archive="${esc(deck.id)}">${deck.archived ? '다시 사용' : '보관'}</button></div></section>`;
 }

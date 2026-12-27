@@ -39,7 +39,7 @@ export function masterBridge(owner,onStatus=()=>{}){
     memory.delete(key);try{localStorage.removeItem(key)}catch{acknowledged.add(key)}
     batches=pending().filter(([k])=>k!==key);
    }
-   onStatus('학습 기록 동기화 완료');return {state:lastState,events:lastEvents}
+   onStatus('학습 기록 동기화 완료');return {state:structuredClone(lastState),events:structuredClone(lastEvents)}
   }catch(e){onStatus('동기화 실패 · '+e.message);throw e}
  }
  function sync(){
@@ -60,5 +60,5 @@ export function masterBridge(owner,onStatus=()=>{}){
   }
   return {clock,checkpoint,input(){clock.input(now())},active(on){clock.setActive(on,now());checkpoint()},finish(){checkpoint();ended=true}};
  }
- return {sync,flush,submitState,attempt(a){attemptsQueue.push(attemptEvent(a,Date.now()))},tracker};
+ return {sync,flush,submitState,attempt(a,now=Date.now()){attemptsQueue.push(attemptEvent(a,now))},tracker};
 }

@@ -47,9 +47,14 @@ const events=[
  evt('master-unassigned',today,'activity',{learnerConfirmed:false,durationKind:'manual',minutes:300})
 ];
 const ARead={
+ academy_tasks:[{id:'home-t',user_id:A,subject:'영어',title:'완료 숙제 fixture',minutes:45,is_done:true,due_date:previous,completed_at:'2027-01-01T00:58:00+09:00',created_at:'2026-12-30T12:00:00Z'}],
+ books:[{id:'home-b',user_id:A,subject:'수학',title:'문제집 fixture',created_at:'2026-12-31T12:00:00Z'}],
+ book_progress_logs:[{id:'home-l',user_id:A,book_id:'home-b',study_session_id:'a-orbit',log_date:today,solved_count:15,wrong_count:2,minutes:25,created_at:'2026-12-31T15:55:00Z'}],
+ daily_goals:[{id:'home-g',user_id:A,goal_date:today,subject:'과학',title:'오늘 목표 fixture',is_done:false,created_at:'2026-12-31T15:30:00Z'}],
+
  bookleader_coupons:[{id:'a-coupon',user_id:A,issuer:'legacy',label:'독서 보상 fixture',status:'issued',issued_at:'2026-12-31T15:35:00Z'}],
  master:{events,state:{attempts:[]}},
- study_sessions:[{id:'a-orbit',user_id:A,subject:'수학 ORBIT fixture',mode:'academy',started_at:'2026-12-31T15:30:00Z',ended_at:'2027-01-01T00:55:00+09:00',minutes:35,created_at:'2026-12-31T15:40:00Z'}],
+ study_sessions:[{id:'a-orbit',user_id:A,subject:'수학 ORBIT fixture',mode:'self',started_at:'2026-12-31T15:30:00Z',ended_at:'2027-01-01T00:55:00+09:00',minutes:25,created_at:'2026-12-31T15:40:00Z'}],
  bookleader_logs:[{id:'a-read',user_id:A,data:{title:'독서 fixture 책',readDate:today,pagesRead:26,completed:true},created_at:'2026-12-31T15:45:00Z',updated_at:'2026-12-31T15:45:00Z'}],
  voca_battles:[{id:'a-voca-1',user_id:A,deck_title:'단어장 fixture',total:10,played_on:today,created_at:'2026-12-31T15:45:00Z'},{id:'a-voca-2',user_id:A,deck_title:'단어장 fixture 2',total:20,played_on:today,created_at:'2026-12-31T15:50:00Z'}],
  teaching:{open:null,history:[{id:'a-parent',date:today,scope:['10통과1-01-01'],score:10,total:10,timeGranted:true,minutesGranted:10,rewardPending:false,couponGranted:false}],coupons:[]}
@@ -126,14 +131,27 @@ try{
   const observed=await page.locator(section).first().evaluate(el=>{const c=getComputedStyle(el);return {background:c.backgroundColor,foreground:c.color,scheme:c.colorScheme}});
   console.log(name,width,observed);assert(observed.scheme.includes('light'),name+' foreground must have light surfaces');
  };
- await page.goto(base+'/');await page.locator('.hub-dashboard').waitFor({timeout:15000});assert.match(page.url(),/hub-preview/);await page.locator('#nav [data-view=study]').click();await page.locator('#addGoal').waitFor({timeout:15000});
+ await page.goto(base+'/');await page.locator('.hub-dashboard').waitFor({timeout:15000});assert.match(page.url(),/hub-preview/);
+ assert.match(await page.locator('.hub-time-manual').innerText(),/70분/);
+ assert.match(await page.locator('.hub-metric-table').innerText(),/15문제/);
+ assert.match(await page.locator('.hub-action-caption').innerText(),/0\/1/);
+ await page.locator('.hub-start-action').click();await page.locator('#startTimer').waitFor({timeout:15000});
+ await page.locator('[data-screen=today]').click();await page.locator('#addGoal').waitFor({timeout:15000});
+ assert.match(await page.locator('.today-line').first().innerText(),/1h 10m/);
+ await page.locator('[data-screen=report]').click();assert.match(await page.locator('.statgrid').innerText(),/1h 10m/);assert.match(await page.locator('.statgrid').innerText(),/15/);
+
  for(const view of (process.env.SKIP_CORE?[]:['today','study','books','report','archive'])){
   await page.locator('[data-screen="'+view+'"]').click();await page.locator('#screen .panel').first().waitFor();
   for(const width of [390,1440])await capture('core-'+view,width,'#screen .panel');
  }
  for(const [view,selector] of [['home','.hub-dashboard'],['calendar','.cal-board'],['report','.hero'],['schedule','#ruleForm'],['reward','.reward-hero']]){
   if(view==='home')await page.goto(base+'/hub-preview/#home');else if(view==='schedule'){await page.locator('#nav [data-view=calendar]').click();await page.locator('#calendarScheduleTop').click();}else await page.locator('#nav [data-view='+view+']').click();await page.locator(selector).first().waitFor();
-  if(view==='calendar')await page.locator('[data-calendar-day="'+today+'"]').click();
+  assert.equal(await page.locator('#nav [data-view="'+(view==='schedule'?'calendar':view)+'"]').getAttribute('aria-current'),'page');
+  if(view==='calendar'){
+   const day=page.locator('[data-calendar-day="'+today+'"]');
+   await day.focus();await day.press('Enter');await page.locator('#calendarDayDetails').waitFor({state:'visible'});
+   assert.equal(await day.evaluate(el=>document.activeElement===el),true,'keyboard selected date retains focus');
+  }
   for(const width of [360,768,1440])await capture('hub-'+view,width,view==='home'?'.hub-dashboard-card':view==='report'||view==='reward'?'.hero':'.card');if(view==='calendar'){await page.locator('#calendarMonth').click();for(const width of [360,1440])await capture('hub-month',width,'.cal-board')}
  }
  assert.equal(external.length,0,external.join(';'));assert.equal(errors.length,0,errors.join(';'));assert.equal(readWrites.length,0,readWrites.join(';'));

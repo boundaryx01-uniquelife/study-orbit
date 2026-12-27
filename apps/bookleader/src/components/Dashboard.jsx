@@ -6,7 +6,7 @@ import {
 } from '../data/orbitStore';
 import { computeEligible, getWheelPrizes, SCORE_PER_TICKET } from '../utils/rewards';
 import { todayKST, formatNowKST } from '../utils/kst';
-import { calculateReadingScore, aggregateLogs } from '../utils/scoring';
+import { calculateReadingScore, aggregateLogs, continuationDefaults } from '../utils/scoring';
 import { calculateLeague, generateVirtualRivals } from '../utils/league';
 import LeagueCard, { AllLeaguesList } from './LeagueCard';
 import LogForm from './LogForm';
@@ -49,8 +49,10 @@ export default function Dashboard({ userCode, onLogout }) {
 
   // 폼 상태
   const [showForm, setShowForm]     = useState(false);
+  const [continuationData, setContinuationData] = useState(null);
   const [editingLog, setEditingLog] = useState(null); // null=새 기록, log=수정 모드
   const formRef = useRef(null);
+  const pendingCreateRef = useRef(null);
 
   // 관리자 잠금
   const [adminUnlocked, setAdminUnlocked] = useState(false);
@@ -137,55 +139,81 @@ export default function Dashboard({ userCode, onLogout }) {
 
   // ── 폼 열기 ──────────────────────────────────────────
   function openNewForm() {
+    if (formLoading) return;
+    setError('');
+    pendingCreateRef.current = null;
+    setContinuationData(null);
     setEditingLog(null);
     setShowForm(true);
     setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
   }
 
+  function openContinueForm(title) {
+    if (formLoading) return;
+    const next = continuationDefaults(logs, title);
+    if (!next) return;
+    setError('');
+    pendingCreateRef.current = null;
+    setEditingLog(null);
+    setContinuationData(next);
+    setShowForm(true);
+    setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
+  }
+
   function openEditForm(log) {
+    if (formLoading) return;
+    setError('');
+    setContinuationData(null);
     setEditingLog(log);
     setShowForm(true);
     setTimeout(() => formRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 100);
   }
 
   function closeForm() {
+    pendingCreateRef.current = null;
     setShowForm(false);
     setEditingLog(null);
+    setContinuationData(null);
   }
 
   // ── 핸들러 ───────────────────────────────────────────
   async function handleAddLog(logData) {
     setFormLoading(true);
+    setError('');
     try {
-      const id = await addReadingLog(userCode, logData);
+      pendingCreateRef.current ??= crypto.randomUUID();
+      const id = await addReadingLog(userCode, logData, pendingCreateRef.current);
       // 이번 기록으로 새로 열리는 룰렛 기회 수 (점수 기준)
       const before = logs.reduce((sum, l) => sum + (l.score || 0), 0);
       const base   = reward.baseline ?? before;
       const newTickets = Math.floor((before + (logData.score || 0) - base) / SCORE_PER_TICKET)
                        - Math.floor((before - base) / SCORE_PER_TICKET);
-      setLogs(prev => [{ id, ...logData }, ...prev]);
+      setLogs(prev => [{ id, ...logData }, ...prev.filter(l => l.id !== id)]);
       setScorePopup({
         title: logData.title, category: logData.category, pagesRead: logData.pagesRead,
         completed: logData.completed, memoCount: (logData.memoLines ?? []).length,
         score: logData.score, newTickets,
       });
       closeForm();
+      return true;
     } catch (e) {
-      setError('기록 추가에 실패했습니다.');
+      return false;
     } finally {
       setFormLoading(false);
     }
   }
 
   async function handleUpdateLog(logData) {
-    if (!editingLog) return;
+    if (!editingLog) return false;
     setFormLoading(true);
+    setError('');
     try {
       await updateReadingLog(userCode, editingLog.id, logData);
       setLogs(prev => prev.map(l => l.id === editingLog.id ? { ...l, ...logData } : l));
       closeForm();
+      return true;
     } catch (e) {
-      setError('수정에 실패했습니다.');
+      return false;
     } finally {
       setFormLoading(false);
     }
@@ -273,7 +301,7 @@ export default function Dashboard({ userCode, onLogout }) {
             <button className="btn-icon" onClick={fetchAll} title="새로고침" aria-label="새로고침">🔄</button>
           </div>
           <div className="stat-grid">
-            <div className="stat-chip"><div className="stat-chip-val">{stats.completedCount}</div><div className="stat-chip-lbl">완독 권수</div></div>
+            <div className="stat-chip"><div className="stat-chip-val">{stats.completedCount}</div><div className="stat-chip-lbl">완독 제목 수</div></div>
             <div className="stat-chip"><div className="stat-chip-val">{stats.totalScore.toLocaleString()}</div><div className="stat-chip-lbl">총 점수</div></div>
             <div className="stat-chip"><div className="stat-chip-val">{stats.totalPages.toLocaleString()}</div><div className="stat-chip-lbl">읽은 쪽수</div></div>
             <div className="stat-chip"><div className="stat-chip-val">{stats.totalLogs}</div><div className="stat-chip-lbl">세션 수</div></div>
@@ -286,7 +314,7 @@ export default function Dashboard({ userCode, onLogout }) {
           )}
         </div>
 
-        {error && <div className="error-box">{error}</div>}
+        {error && <div className="error-box" role="alert">{error}</div>}
 
         {/* ── 기록 탭 ── */}
         {navTab === 'home' && (
@@ -297,9 +325,9 @@ export default function Dashboard({ userCode, onLogout }) {
 
             <div className="card" ref={formRef}>
               <div className="card-title">
-                {editingLog ? '✏️ 기록 수정' : '📝 독서 기록 추가'}
+                {editingLog ? '✏️ 기록 수정' : continuationData ? '📖 이어 읽기 기록' : '📝 독서 기록 추가'}
                 {showForm && (
-                  <button className="btn btn-secondary btn-sm" style={{ marginLeft: 'auto' }} onClick={closeForm}>
+                  <button className="btn btn-secondary btn-sm" style={{ marginLeft: 'auto' }} onClick={closeForm} disabled={formLoading}>
                     접기 ▲
                   </button>
                 )}
@@ -310,6 +338,7 @@ export default function Dashboard({ userCode, onLogout }) {
                   onCancel={closeForm}
                   loading={formLoading}
                   initialData={editingLog}
+                  continuationData={continuationData}
                 />
               ) : (
                 <button className="btn btn-primary" onClick={openNewForm}>
@@ -329,6 +358,8 @@ export default function Dashboard({ userCode, onLogout }) {
               <LogList
                 logs={logs}
                 onEdit={openEditForm}
+                onContinue={openContinueForm}
+                continuingDisabled={formLoading}
                 onDelete={handleDelete}
                 deletingId={deletingId}
               />
@@ -336,14 +367,15 @@ export default function Dashboard({ userCode, onLogout }) {
 
             {Object.keys(stats.byCategory).length > 0 && (
               <div className="card">
-                <div className="card-title">📊 장르별 독서 현황</div>
+                <div className="card-title">📊 장르별 독서 기록 횟수</div>
+                <p className="text-muted">한 권을 여러 번 읽은 기록도 각각 집계됩니다. 완독은 제목 기준 중복 제외 {stats.completedCount}권입니다.</p>
                 {Object.entries(stats.byCategory).sort((a, b) => b[1] - a[1]).map(([cat, cnt]) => (
                   <div key={cat} style={{ display: 'flex', alignItems: 'center', gap: 10, marginBottom: 8 }}>
                     <span style={{ minWidth: 80, fontSize: 14 }}>{cat}</span>
                     <div style={{ flex: 1, height: 10, background: 'var(--glass-2)', borderRadius: 99, overflow: 'hidden' }}>
                       <div style={{ height: '100%', borderRadius: 99, background: 'var(--btn-grad)', width: `${Math.min(100, (cnt / stats.totalLogs) * 100)}%` }} />
                     </div>
-                    <span style={{ fontSize: 13, fontWeight: 700, minWidth: 28 }}>{cnt}권</span>
+                    <span style={{ fontSize: 13, fontWeight: 700, minWidth: 28 }}>{cnt}회</span>
                   </div>
                 ))}
               </div>
@@ -443,7 +475,8 @@ export default function Dashboard({ userCode, onLogout }) {
         {navTab === 'league' && (
           <>
             <div className="card">
-              <div className="card-title">🏆 이번 주 리그 순위</div>
+              <div className="card-title">🏆 가상 라이벌 · 누적 점수</div>
+              <p className="text-muted">실제 이용자 순위가 아닙니다. 내 누적 점수를 기준으로 모의 라이벌 점수가 매일 바뀝니다.</p>
               <RivalBoard rivals={rivals} />
             </div>
             <div className="card">

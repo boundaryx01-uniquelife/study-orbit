@@ -148,5 +148,27 @@ try{
  const records=page.locator('#calendarRecordDetails');assert(!(await records.evaluate(e=>e.open)));await records.locator('summary').click();assert(await records.evaluate(e=>e.open));let detail=await detailText(page);expectText(detail,/26쪽/);expectText(detail,/10\/10/);expectText(detail,/35분/);expectText(detail,/25분/);assert(!detail.includes('60분'));assert(await noOverflow(page));
  await page.locator('#calendarWeek').click();await page.locator('button[data-calendar-day="'+next+'"]').waitFor();await selectDay(page,next);const saturday=page.locator('button[data-calendar-day="'+next+'"]');assert.doesNotMatch(await saturday.innerText(),/23:20|23:40|픽업 알림 예정|새벽 학원 fixture/);const cancelled=plans.filter({hasText:'영어학원 fixture'});expectText(await cancelled.innerText(),/휴강/);assert.equal(await cancelled.locator('.pickup-occurrence').count(),0);const overnightText=await n.locator('.pickup-occurrence').innerText();expectText(overnightText,/23:20/);expectText(overnightText,/23:40/);expectText(overnightText,/2027-01-01|전날/);assert(await noOverflow(page));
  assert.equal(calls.filter(c=>c.path==='/rest/v1/rpc/orbit_schedule_save').length,2);assert.equal(readWrites.length,0,readWrites.join(';'));assert.equal(external.length,0,external.join(';'));assert.equal(errors.length,0,errors.join(';'));
+ // Exercise approved-month amendment through the actual form and RPC. The
+ // moved source is fixed December but actual date January 1 is still today.
+ await page.locator('#calendarScheduleTop').click();await page.locator('#ruleForm').waitFor();
+ await page.locator('#month').fill('2026-12');await page.locator('.frozen').waitFor();
+ const amend=page.locator('[data-move="science:2026-12-31"]');assert(await amend.isEnabled());assert(await page.locator('[data-move="science:2026-12-24"]').isDisabled());
+ await amend.click();const moveForm=page.locator('#moveForm');
+ await moveForm.locator('[name=date]').fill('2027-01-04');await moveForm.locator('[name=start]').fill('14:00');await moveForm.locator('[name=end]').fill('16:00');await moveForm.getByRole('button',{name:'보강 저장'}).click();
+ await waitFor(async()=> (await scheduleGet(A)).exceptions.some(e=>e.key==='science:2026-12-31'&&e.date==='2027-01-04'&&e.amendment?.history.length===1),'amendment persisted');
+ assert.deepEqual((await scheduleGet(A)).frozenByMonth,frozen);
+ expectText(await page.locator('.schedule').filter({hasText:'과학학원 fixture'}).filter({hasText:'2027-01-04'}).innerText(),/확정 후 변경/);
+ await page.locator('#scheduleCalendar').click();await page.locator('#calendarToday').waitFor();await page.locator('#calendarToday').click();await page.locator('#calendarNext').click();await selectDay(page,'2027-01-04');
+ const revised=page.locator('.cal-plan-row').filter({hasText:'과학학원 fixture'});expectText(await revised.innerText(),/확정 후 변경/);expectText(await revised.innerText(),/13:20/);expectText(await revised.innerText(),/15:30/);
+ await page.locator('#calendarSchedule').click();await page.locator('#ruleForm').waitFor();assert.equal(await page.locator('#month').inputValue(),'2027-01');
+ await page.locator('[data-rule-edit="math"]').click();await page.locator('#ruleFormTitle').getByText('반복 일정 수정',{exact:true}).waitFor();
+ const ef=page.locator('#ruleForm');assert.equal(await ef.locator('[name=start]').inputValue(),'19:00');await ef.locator('[name=validFrom]').fill('2027-01-15');await ef.locator('[name=start]').fill('18:00');await ef.locator('[name=end]').fill('19:00');await ef.locator('#ruleSubmit').click();
+ await waitFor(async()=> (await scheduleGet(A)).rules.some(r=>r.previousRuleId==='math'&&r.start==='18:00'&&r.validFrom==='2027-01-15'),'versioned repeat saved');
+ const edited=await scheduleGet(A);assert.equal(edited.rules.find(r=>r.id==='math').validTo,'2027-01-14');assert.deepEqual(edited.frozenByMonth,frozen);assert(await noOverflow(page));assert.equal(errors.length,0,errors.join(';'));assert.equal(external.length,0);
+ await page.locator('#month').fill('2026-12');await page.locator('.frozen').waitFor();await page.locator('[data-cancel-amend="science:2026-12-31"]').click();
+ await waitFor(async()=> (await scheduleGet(A)).exceptions.some(e=>e.key==='science:2026-12-31'&&e.status==='cancelled'&&e.amendment?.history.length===2),'cancel moved approved occurrence');
+ assert.deepEqual((await scheduleGet(A)).frozenByMonth,frozen);
+ const canceledAmend=page.locator('.schedule').filter({hasText:'과학학원 fixture'}).filter({hasText:'2027-01-04'});expectText(await canceledAmend.innerText(),/휴강/);expectText(await canceledAmend.locator('.pickup-occurrence').innerText(),/알림 없음/);
+ console.log('PASS approved month adjustment UI and effective-date recurring edit: immutable snapshots and past days preserved');
  console.log('PASS dual reminder & compact calendar: no auto enable, explicit preset, original weekday, moved times, KST, frozen unchanged, legacy/cancelled, minimal grid, hidden expandable detail, separate time/reward/assessments, 360/390/1440, no push');
 }finally{if(browserB)await browserB.close().catch(()=>{});await browser.close().catch(()=>{});srv.close();await queue;await db.close()}

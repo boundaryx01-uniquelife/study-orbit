@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useRef } from 'react';
 import {
   CATEGORIES, calculateReadingScore, COMPLETION_BONUS, categoryEmoji,
   MEMO_LINES, MEMO_LINE_SCORE, MEMO_FULL_BONUS, validMemoLines, calculateMemoScore, getMemoLines,
@@ -8,7 +8,7 @@ import { todayKST, nowTimeKST, formatTimeKorean } from '../utils/kst';
 
 const today = todayKST;
 
-const EMPTY = {
+const emptyForm = () => ({
   title:      '',
   category:   '문학',
   totalPages: '',
@@ -17,11 +17,12 @@ const EMPTY = {
   completed:  false,
   readDate:   today(),
   memoLines:  Array(MEMO_LINES).fill(''),
-};
+});
 
-export default function LogForm({ onSubmit, onCancel, loading, initialData }) {
+export default function LogForm({ onSubmit, onCancel, loading, initialData, continuationData }) {
   const isEdit = Boolean(initialData);
-  const [form, setForm]   = useState(EMPTY);
+  const [form, setForm]   = useState(emptyForm);
+  const submitting = useRef(false);
   const [error, setError] = useState('');
 
   // 수정 모드: 기존 데이터 채우기
@@ -38,10 +39,10 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData }) {
         memoLines:  Array.from({ length: MEMO_LINES }, (_, i) => getMemoLines(initialData)[i] ?? ''),
       });
     } else {
-      setForm(EMPTY);
+      setForm({ ...emptyForm(), ...(continuationData ?? {}) });
     }
     setError('');
-  }, [initialData]);
+  }, [initialData, continuationData]);
 
   const set = (field, value) => { setForm(f => ({ ...f, [field]: value })); setError(''); };
 
@@ -59,6 +60,7 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData }) {
 
   async function handleSubmit(e) {
     e.preventDefault();
+    if (loading || submitting.current) return;
     if (!form.title.trim())          { setError('책 제목을 입력해 주세요.'); return; }
     if (!totalPages || totalPages < 1) { setError('전체 페이지 수를 입력해 주세요.'); return; }
     if (!startPage || startPage < 1)   { setError('시작 쪽을 입력해 주세요.'); return; }
@@ -83,32 +85,41 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData }) {
       score,
     };
 
-    await onSubmit(logData);
-    if (!isEdit) setForm(EMPTY);
+    submitting.current = true;
+    setError('');
+    try {
+      const saved = await onSubmit(logData);
+      if (saved !== true) setError('저장이 확인되지 않았어요. 입력 내용은 유지됩니다. 연결을 확인하고 다시 시도해 주세요.');
+    } catch {
+      setError('저장이 확인되지 않았어요. 입력 내용은 유지됩니다. 연결을 확인하고 다시 시도해 주세요.');
+    } finally {
+      submitting.current = false;
+    }
   }
 
   return (
     <form onSubmit={handleSubmit}>
-      {error && <div className="error-box">{error}</div>}
+      {error && <div className="error-box" role="alert">{error}</div>}
+      {continuationData && !isEdit && <p className="text-muted">이전 기록을 불러왔어요. 전체 페이지와 시작 쪽을 확인하고 이번에 읽은 끝 쪽을 입력하세요.</p>}
 
       <div className="form-grid">
         {/* 책 제목 */}
         <div className="form-group full">
-          <label>📖 책 제목</label>
-          <input type="text" placeholder="읽은 책 제목" value={form.title} onChange={e => set('title', e.target.value)} />
+          <label htmlFor="reading-title">📖 책 제목</label>
+          <input id="reading-title" type="text" placeholder="읽은 책 제목" value={form.title} onChange={e => set('title', e.target.value)} />
         </div>
 
         {/* 장르 / 날짜 */}
         <div className="form-group">
-          <label>📂 장르</label>
-          <select value={form.category} onChange={e => set('category', e.target.value)}>
+          <label htmlFor="reading-category">📂 장르</label>
+          <select id="reading-category" value={form.category} onChange={e => set('category', e.target.value)}>
             {CATEGORIES.map(c => <option key={c} value={c}>{categoryEmoji(c)} {c}</option>)}
           </select>
         </div>
 
         <div className="form-group">
-          <label>📅 읽은 날짜</label>
-          <input type="date" value={form.readDate} onChange={e => set('readDate', e.target.value)} />
+          <label htmlFor="reading-date">📅 읽은 날짜</label>
+          <input id="reading-date" type="date" value={form.readDate} onChange={e => set('readDate', e.target.value)} />
           <div style={{ marginTop: 4, fontSize: 11, color: 'var(--text-muted)' }}>
             🕒 {isEdit
               ? (initialData?.readTime ? `기록 시각 ${formatTimeKorean(initialData.readTime)}` : '기록 시각 없음 (이전 기록)')
@@ -118,26 +129,26 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData }) {
 
         {/* 전체 페이지 */}
         <div className="form-group full">
-          <label>📄 전체 페이지 수</label>
+          <label htmlFor="reading-total">📄 전체 페이지 수</label>
           <input
-            type="number" placeholder="책 전체 페이지 (예: 350)" min={1}
+            id="reading-total" type="number" placeholder="책 전체 페이지 (예: 350)" min={1}
             value={form.totalPages} onChange={e => set('totalPages', e.target.value)}
           />
         </div>
 
         {/* 읽은 구간 */}
         <div className="form-group">
-          <label>▶ 시작 쪽</label>
+          <label htmlFor="reading-start">▶ 시작 쪽</label>
           <input
-            type="number" placeholder="예: 1" min={1}
+            id="reading-start" type="number" placeholder="예: 1" min={1}
             value={form.startPage} onChange={e => set('startPage', e.target.value)}
           />
         </div>
 
         <div className="form-group">
-          <label>⏹ 끝 쪽</label>
+          <label htmlFor="reading-end">⏹ 끝 쪽</label>
           <input
-            type="number" placeholder="예: 80" min={1}
+            id="reading-end" type="number" placeholder="예: 80" min={1}
             value={form.endPage} onChange={e => set('endPage', e.target.value)}
           />
         </div>
@@ -185,7 +196,7 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData }) {
           </label>
           {form.memoLines.map((line, i) => (
             <input
-              key={i} type="text" value={line} maxLength={100}
+              key={i} type="text" value={line} maxLength={100} aria-label={`세 줄 쓰기 ${i + 1}번`}
               placeholder={['1. 오늘 읽은 내용은?', '2. 가장 기억에 남는 장면이나 생각은?', '3. 나라면 어떻게 했을까?'][i]}
               onChange={e => setForm(f => ({ ...f, memoLines: f.memoLines.map((l, j) => (j === i ? e.target.value : l)) }))}
               style={{ marginTop: i === 0 ? 0 : 6 }}

@@ -1,8 +1,9 @@
 // Presentation only. Weekly overview shows activities; numerical details are on demand.
 import {datePlus,mondayOf,weekday,kstDay} from './core.js';
+import {recordedSources} from './calendar-core.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dayNames=['일','월','화','수','목','금','토'];
-const sourceNames={orbit:'ORBIT',master:'MASTER',bookleader:'북리더',voca:'VOCA',teaching:'아빠 평가',schedule:'학원 일정',rewards:'자율시간 보상',rewardCoupons:'쿠폰 보상'};
+const sourceNames={orbit:'ORBIT',academy:'학원 숙제',booklog:'문제집',books:'문제집 정보',goals:'목표',master:'MASTER',bookleader:'북리더',voca:'VOCA',teaching:'아빠 평가',schedule:'학원 일정',rewards:'자율시간 보상',rewardCoupons:'쿠폰 보상'};
 const finite=n=>n!==null&&n!==undefined&&Number.isFinite(Number(n))&&Number(n)>=0;
 const num=n=>finite(n)?Math.round(Number(n)*10)/10:0;
 const short=d=>d.slice(5).replace('-','.');
@@ -30,7 +31,7 @@ export function calendarPeriod(mode,focus){if(mode==='week'){const start=mondayO
 export function shiftCalendarDate(mode,focus,step){if(mode==='week')return datePlus(focus,7*step);const month=monthAt(focus,step),last=Number(datePlus(monthAt(month,1),-1).slice(8));return month.slice(0,8)+String(Math.min(Number(focus.slice(8)),last)).padStart(2,'0')}
 const otherRecord=a=>a.source==='voca'||a.source==='teaching'||a.unassigned===true;
 const clockText=(n,compact=false)=>{if(!finite(n))return '—';if(n===0)return '0분';if(n<1)return compact?'&lt;1분':'1분 미만';return (compact?Math.round(n):num(n))+'분'};
-const manualKnown=(d,errors)=>!errors.orbit&&d.manualKnown>0;
+const manualKnown=(d,errors)=>!recordedSources.some(k=>errors[k])&&d.manualKnown>0;
 const estimateKnown=(d,errors)=>!errors.master&&d.measuredMinutes>0;
 const assessmentPresent=(d,errors)=>(!errors.master&&d.masterExamEvents>0)||(!errors.voca&&d.vocaBattles>0)||(!errors.teaching&&d.teachingAttempts>0);
 const rewardPresent=(d,errors)=>(!errors.rewards&&d.rewardEarns.length>0)||(!errors.rewardCoupons&&d.rewardCoupons.length>0);
@@ -58,7 +59,7 @@ function activityNames(d,errors){
  const names=new Set();
  for(const a of d.actual||[]){
   if(errors[a.source])continue;
-  if(a.source==='orbit'||a.source==='master')names.add(a.subject||'학습');
+  if(recordedSources.includes(a.source)||a.source==='master')names.add(a.subject||'학습');
   else if(a.source==='bookleader')names.add('독서');
   else if(a.source==='voca')names.add('영어 단어 대결');
   else if(a.source==='teaching')names.add('아빠 평가');
@@ -103,7 +104,8 @@ function ariaLabel(d,errors,mode){
  return esc(labels.join(' · '));
 }
 function actualMetrics(a){const m=[];
- if(a.source==='orbit')m.push(finite(a.minutes)?'기록 '+num(a.minutes)+'분 (미검증)':'학습 시간 미기록');
+ if(recordedSources.includes(a.source)&&!a.linkedSession)m.push(finite(a.minutes)?'기록 '+num(a.minutes)+'분 (미검증)':'학습 시간 미기록');
+ if(a.source==='booklog'){if(finite(a.items))m.push('풀이 '+num(a.items)+'문제');if(finite(a.wrong))m.push('오답 '+num(a.wrong)+'문제')}
  if(a.source==='master'){
   if(a.durationKind==='timed'&&finite(a.minutes))m.push('활성 추정 '+num(a.minutes)+'분');
   if(finite(a.items)&&Number(a.items)>0)m.push('응답 '+num(a.items)+'문항');
@@ -128,24 +130,26 @@ function pickupSummary(p){
 }
 function planRow(p){
  const origin=p.sourceDate&&p.sourceDate!==p.date?'원래 '+p.sourceDate:'',state=p.status==='cancelled'?'휴강':p.status==='moved'?'보강':'';
- return `<article class="cal-plan-row ${p.status==='cancelled'?'cal-canceled':''}" data-source-month="${esc(p.sourceMonth||p.date.slice(0,7))}"><div class="cal-plan-main"><strong><span aria-hidden="true">${subjectIcon(p.subject).icon}</span> ${esc(p.title||p.subject)}</strong><span class="cal-record-clock">${esc(p.start)}–${esc(p.end)}</span></div>${state||origin||p.frozen?`<p class="cal-note">${[state,origin,p.frozen?'확정':''].filter(Boolean).map(esc).join(' · ')}</p>`:''}${pickupSummary(p)}${p.crossMonth&&!p.frozen?`<button type="button" class="cal-origin" data-calendar-origin="${esc(p.sourceMonth)}">원래 월 일정 수정</button>`:''}</article>`;
+ return `<article class="cal-plan-row ${p.status==='cancelled'?'cal-canceled':''}" data-source-month="${esc(p.sourceMonth||p.date.slice(0,7))}"><div class="cal-plan-main"><strong><span aria-hidden="true">${subjectIcon(p.subject).icon}</span> ${esc(p.title||p.subject)}</strong><span class="cal-record-clock">${esc(p.start)}–${esc(p.end)}</span></div>${state||origin||p.frozen?`<p class="cal-note">${[state,origin,p.amended?'확정 후 변경 '+p.amendmentCount+'회':p.frozen?'확정':''].filter(Boolean).map(esc).join(' · ')}</p>`:''}${p.amended&&p.approvedPlan?'<p class="cal-note">확정 원본: '+esc(p.approvedPlan.date)+' '+esc(p.approvedPlan.start)+'–'+esc(p.approvedPlan.end)+'</p>':''}${pickupSummary(p)}${p.crossMonth&&(!p.frozen||p.date>=kstDay(Date.now()))?`<button type="button" class="cal-origin" data-calendar-origin="${esc(p.sourceMonth)}">원래 월 일정 수정</button>`:''}</article>`;
 }
 function actualRow(a){
  const duration=timeLabel(a),metrics=actualMetrics(a),isOther=otherRecord(a),knownDuration=finite(a.minutes)&&!isOther&&(a.durationKind==='manual'||a.durationKind==='timed');
- return `<article class="${isOther?'cal-other-row':'cal-study-row'} ${knownDuration||duration?'':'cal-untimed-row'}"><div class="cal-row-head"><span class="cal-tag ${isOther?'cal-other':'cal-record'}">${esc(sourceNames[a.source]||a.source)}</span>${duration?'<span class="cal-record-clock">'+esc(duration)+'</span>':''}</div><strong>${esc(actualTitle(a))}</strong>${metrics.length?'<p>'+metrics.map(esc).join(' · ')+'</p>':''}${a.note?'<p class="cal-note">'+esc(a.note)+'</p>':''}${!knownDuration&&!duration&&!isOther?'<p class="cal-note">시간 기록 없음 · 성과 기록만 표시</p>':''}</article>`;
+ return `<article class="${isOther?'cal-other-row':'cal-study-row'} ${knownDuration||duration?'':'cal-untimed-row'}"><div class="cal-row-head"><span class="cal-tag ${isOther?'cal-other':'cal-record'}">${esc(sourceNames[a.source]||a.source)}</span>${duration?'<span class="cal-record-clock">'+esc(duration)+'</span>':''}</div><strong>${esc(actualTitle(a))}</strong>${metrics.length?'<p>'+metrics.map(esc).join(' · ')+'</p>':''}${a.note?'<p class="cal-note">'+esc(a.note)+'</p>':''}${!knownDuration&&!duration&&!isOther&&!a.linkedSession?'<p class="cal-note">시간 기록 없음 · 성과 기록만 표시</p>':''}</article>`;
 }
 const hasErrors=(errors,keys)=>keys.some(k=>errors[k]);
 function details(d,errors,showDetail){
- const plans=d.planned||[],actual=d.actual||[],studyErr=hasErrors(errors,['orbit','master','bookleader']),assessErr=hasErrors(errors,['master','voca','teaching']),rewardErr=hasErrors(errors,['rewards','rewardCoupons']);
+ const plans=d.planned||[],actual=d.actual||[],studyErr=hasErrors(errors,[...recordedSources,'master','bookleader','goals']),assessErr=hasErrors(errors,['master','voca','teaching']),rewardErr=hasErrors(errors,['rewards','rewardCoupons']);
  const assess=assessmentSummary(d,errors),reward=rewardSummary(d,errors);
- const topTime=errors.orbit?'조회 실패':manualKnown(d,errors)?clockText(d.manualMinutes):'—';
+ const learner=d.vocaLearner;
+ if(learner&&!errors.voca)assess.push(learner.name+' 개인 전적 '+learner.win+'승 '+learner.draw+'무 '+learner.loss+'패'+(learner.partial?' (일부 미확인)':''));
+ const topTime=recordedSources.some(k=>errors[k])?'조회 실패':manualKnown(d,errors)?clockText(d.manualMinutes):'—';
  const altTime=errors.master?'조회 실패':estimateKnown(d,errors)?clockText(d.measuredMinutes):'—';
- const hints=[d.manualUnknown&&!errors.orbit?'일부 ORBIT 시간 미기록':'',d.masterDurationUnknown&&!errors.master?'일부 MASTER 시간 미기록':''].filter(Boolean);
+ const hints=[d.manualUnknown&&!recordedSources.some(k=>errors[k])?'일부 ORBIT 시간 미기록':'',d.masterDurationUnknown&&!errors.master?'일부 MASTER 시간 미기록':''].filter(Boolean);
  return `<section id="calendarDayDetails" class="card cal-details" aria-live="polite" ${showDetail?'':'hidden'}><div class="cal-detail-head"><h2>${esc(dayTitle(d.date))}</h2><button type="button" id="calendarSchedule" class="cal-edit-link">학원 일정 수정</button></div>
  <div class="cal-detail-totals"><div class="cal-total-primary"><span>학습 시간 · ORBIT 기록</span><strong>${esc(topTime)}</strong><small>기록된 시간</small></div><div class="cal-total-secondary"><span>MASTER 활동 추정</span><strong>${esc(altTime)}</strong><small>별도 · 합산하지 않음</small></div></div>
  ${hints.length?'<p class="cal-note">'+hints.map(esc).join(' · ')+'</p>':''}
- <section class="cal-day-section"><h3>학원</h3>${errors.schedule?'<p class="cal-note">학원 일정 조회 실패</p>':(plans.map(planRow).join('')||'<p class="cal-note">등록한 학원 일정이 없습니다.</p>')+(plans.some(p=>p.pickupAlerts?.length)?'<p class="cal-note">픽업 예정 시각만 표시 · 닷 연결 전에는 알림을 보내지 않습니다.</p>':'')}</section>
- <section class="cal-day-section"><h3>평가 · 보상</h3><div class="cal-summary-assessment"><span aria-hidden="true">📝</span><div><strong>평가</strong><p>${assess.map(esc).join(' · ')|| (assessErr?'조회 불가':'기록 없음')}${assess.length&&assessErr?' · 일부 조회 불가':''}</p></div></div><div class="cal-summary-reward"><span aria-hidden="true">🎁</span><div><strong>${!errors.rewards&&d.pendingMinutes?'보상 (대기 포함)':'보상 적립'}</strong><p>${reward.map(esc).join(' · ')|| (rewardErr?'조회 불가':'기록 없음')}${reward.length&&rewardErr?' · 일부 조회 불가':''}</p></div></div></section>
+ <section class="cal-day-section"><h3>학원</h3>${errors.schedule?'<p class="cal-note">학원 일정 조회 실패</p>':(plans.map(planRow).join('')||'<p class="cal-note">등록한 학원 일정이 없습니다.</p>')+(plans.some(p=>p.pickupAlerts?.length)?'<p class="cal-note">픽업 예정 시각만 표시 · 실제 알림 발송 여부는 확인되지 않았습니다.</p>':'')}</section>
+ <section class="cal-day-section"><h3>학습 목표</h3>${errors.goals?'<p class="cal-note">목표 조회 실패</p>':(d.goals||[]).map(g=>'<p>'+esc(g.subject+' · '+g.title)+' · '+(g.done?'완료':'예정')+'</p>').join('')||'<p class="cal-note">등록한 목표 없음</p>'}</section><section class="cal-day-section"><h3>평가 · 보상</h3><div class="cal-summary-assessment"><span aria-hidden="true">📝</span><div><strong>평가</strong><p>${assess.map(esc).join(' · ')|| (assessErr?'조회 불가':'기록 없음')}${assess.length&&assessErr?' · 일부 조회 불가':''}</p></div></div><div class="cal-summary-reward"><span aria-hidden="true">🎁</span><div><strong>${!errors.rewards&&d.pendingMinutes?'보상 (대기 포함)':'보상 적립'}</strong><p>${reward.map(esc).join(' · ')|| (rewardErr?'조회 불가':'기록 없음')}${reward.length&&rewardErr?' · 일부 조회 불가':''}</p></div></div></section>
  <details class="cal-record-details" id="calendarRecordDetails"><summary>상세 학습·평가 기록 ${actual.length?'<span>'+actual.length+'건</span>':''}</summary>${studyErr||assessErr?'<p class="cal-note">일부 기록을 불러오지 못했습니다.</p>':''}${actual.map(actualRow).join('')||'<p class="cal-note">확인 가능한 기록이 없습니다.</p>'}<p class="hint">학원 예정 시간, ORBIT 기록 시간, MASTER 활성 추정 시간을 합산하지 않습니다. 평가·독서량·보상은 학습 시간으로 바꾸지 않습니다.</p></details></section>`;
 }
 export function calendarMarkup({byDay,focus,mode='week',errors={},today=kstDay(Date.now()),showDetail=false}){

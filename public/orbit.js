@@ -7,11 +7,13 @@ let cfg = null,
   timer = null,
   timerTick = null,
   reportMode = 'week';
+let buildRecordCalendar, optionalErrors={};
 let data = { goals: [], books: [], sessions: [], mistakes: [], academy: [], bookLogs: [] };
 const subjects = ['국어', '영어', '수학', '과학', '사회', '기타'];
 const localDateKey = (d) => {
-  const x = d ? new Date(d) : new Date();
-  return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, '0')}-${String(x.getDate()).padStart(2, '0')}`;
+  if(typeof d==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(d))return d;
+  const x=d?new Date(d):new Date();
+  return Number.isFinite(x.getTime())?new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Seoul',year:'numeric',month:'2-digit',day:'2-digit'}).format(x):'';
 };
 const today = () => localDateKey();
 const esc = (v) =>
@@ -234,17 +236,37 @@ async function ensureProfile(meta = {}) {
   profile = ins?.[0] || body;
 }
 async function loadData() {
-  const [p, b, g, s, m, a, l] = await Promise.all([
-    sb(`/rest/v1/profiles?select=*&id=eq.${encodeURIComponent(session.user.id)}`),
-    sb('/rest/v1/books?select=*&order=created_at.desc'),
-    sb('/rest/v1/daily_goals?select=*&order=goal_date.desc&limit=500'),
-    sb('/rest/v1/study_sessions?select=*&order=created_at.desc&limit=1000'),
+  buildRecordCalendar ||= (await import('./hub-preview/calendar-core.js')).buildCalendar;
+  const paged=async(table,order,optional=false)=>{
+    try{
+      const all=[];let page;
+      do{page=await sb('/rest/v1/'+table+'?select=*&user_id=eq.'+encodeURIComponent(session.user.id)+'&order='+order+',id.asc&limit=500&offset='+all.length);if(!Array.isArray(page))throw Error('기록 형식 오류');all.push(...page)}while(page.length===500);
+      return all;
+    }catch(e){if(!optional)throw e;optionalErrors[table]=true;return []}
+  };
+  optionalErrors={};
+  const [p,b,g,s,m,a,l]=await Promise.all([
+    sb('/rest/v1/profiles?select=*&id=eq.'+encodeURIComponent(session.user.id)),
+    paged('books','created_at.desc'),paged('daily_goals','goal_date.desc'),paged('study_sessions','created_at.desc'),
     sb('/rest/v1/memorable_mistakes?select=*&order=created_at.desc&limit=300'),
-    optional('/rest/v1/academy_tasks?select=*&order=created_at.desc&limit=500'),
-    optional('/rest/v1/book_progress_logs?select=*&order=created_at.desc&limit=1000'),
+    paged('academy_tasks','created_at.desc',true),paged('book_progress_logs','created_at.desc',true)
   ]);
-  profile = p?.[0] || profile;
-  data = { books: b || [], goals: g || [], sessions: s || [], mistakes: m || [], academy: a || [], bookLogs: l || [] };
+  profile=p?.[0]||profile;
+  data={books:b||[],goals:g||[],sessions:s||[],mistakes:m||[],academy:a||[],bookLogs:l||[]};
+}
+function orbitRecordDays(start,end){
+  return buildRecordCalendar({start,end,sessions:data.sessions,academy:data.academy,bookLogs:data.bookLogs,books:data.books,goals:data.goals});
+}
+function orbitRecordTotals(days){
+ const sm={};let selfMin=0,academyMin=0;
+ const subjects=[];
+ for(const d of Object.values(days))for(const a of d.actual){
+  if(!Number.isFinite(a.minutes)||a.durationKind!=='manual')continue;
+  if(a.mode==='academy'||a.source==='academy')academyMin+=a.minutes;else selfMin+=a.minutes;
+  sm[a.subject]=(sm[a.subject]||0)+a.minutes;
+ }
+ subjects.push(...Object.entries(sm).map(([subject,minutes])=>({subject,minutes})).sort((a,b)=>b.minutes-a.minutes));
+ return {minutes:selfMin+academyMin,selfMin,academyMin,solved:Object.values(days).reduce((n,d)=>n+d.bookSolved,0),subjects,maxSubject:subjects[0]?.minutes||0};
 }
 function saveTimer() {
   try {
@@ -364,7 +386,7 @@ function bindTabs() {
 }
 function render() {
   tabs(true);
-  document.querySelectorAll('.tabbar button').forEach((b) => b.classList.toggle('active', b.dataset.screen === screen));
+  document.querySelectorAll('.tabbar button').forEach((b) => { const active=b.dataset.screen===screen; b.classList.toggle('active',active); if(active)b.setAttribute('aria-current','page');else b.removeAttribute('aria-current'); });
   if (screen === 'today') renderToday();
   if (screen === 'study') renderStudy();
   if (screen === 'books') renderBooks();
@@ -489,12 +511,9 @@ addEventListener('pageshow',e=>{if(e.persisted&&$('#rewardHubSummary'))void load
 function renderToday() {
   setHead('오늘의 궤도', '목표를 보고, 체크하고, 공부로 이어갑니다.');
   const goals = data.goals.filter((g) => g.goal_date === today());
-  const todaySessions = data.sessions.filter((s) => localDateKey(s.started_at || s.created_at) === today());
-  const todayAcademy = data.academy.filter((a) => localDateKey(a.due_date || a.created_at) === today() && a.is_done);
-  const selfMin = todaySessions.filter((s) => s.mode === 'self').reduce((a, s) => a + Number(s.minutes || 0), 0);
-  const academyMin = todayAcademy.reduce((a, s) => a + Number(s.minutes || 0), 0);
+  const {selfMin,academyMin}=orbitRecordTotals(orbitRecordDays(today(),today()));
   html(
-    `${userStrip()}<div class="desktop-two"><section class="panel"><div class="section-title"><div><h2>오늘의 목표</h2><div class="muted">${goals.filter((g) => g.is_done).length}/${goals.length} 완료</div></div><button id="addGoal" class="secondary">+ 추가</button></div><div class="stack">${goals.length ? goals.map(goalCard).join('') : '<div class="muted">아직 오늘 목표가 없습니다.</div>'}</div></section><section class="panel"><p class="today-line"><b>오늘 ${fmtShort(selfMin + academyMin)}</b><span class="muted"> · 개인공부 ${fmtShort(selfMin)} · 학원숙제 ${fmtShort(academyMin)}</span></p><button id="goStudy" class="primary wide" style="margin-top:14px">학습 궤도 진입</button></section></div>${timer ? '' : rewardHubCard() + sideApps()}`,
+    `${userStrip()}<div class="desktop-two"><section class="panel"><div class="section-title"><div><h2>오늘의 목표</h2><div class="muted">${goals.filter((g) => g.is_done).length}/${goals.length} 완료</div></div><button id="addGoal" class="secondary">+ 추가</button></div><div class="stack">${goals.length ? goals.map(goalCard).join('') : '<div class="muted">아직 오늘 목표가 없습니다.</div>'}</div></section><section class="panel"><p class="today-line"><b>오늘 ${(optionalErrors.academy_tasks||optionalErrors.book_progress_logs?'조회 불가':fmtShort(selfMin + academyMin))}</b><span class="muted"> · 개인공부 ${(optionalErrors.book_progress_logs?'일부 조회 불가':fmtShort(selfMin))} · 학원숙제 ${optionalErrors.academy_tasks?'조회 불가':fmtShort(academyMin)}</span></p><button id="goStudy" class="primary wide" style="margin-top:14px">학습 궤도 진입</button></section></div>${timer ? '' : rewardHubCard() + sideApps()}`,
   );
   bindLogout();
   void loadRewardHubSummary();
@@ -804,12 +823,12 @@ async function archiveBook(id) {
   renderBooks();
 }
 function renderReport() {
-  setHead('리포트', '일간·주간·월간 학습 흐름을 봅니다.');
+  setHead('리포트','ORBIT 기록만 표시합니다. 통합 리포트는 상단 리포트에서 확인하세요.');
   const range = reportRange(reportMode),
     rows = reportRows(range.start, range.end),
     summary = reportSummary(range.start, range.end);
   html(
-    `${userStrip()}<section class="panel light"><div class="report-switch"><button class="secondary ${reportMode === 'day' ? 'active' : ''}" data-report="day">오늘</button><button class="secondary ${reportMode === 'week' ? 'active' : ''}" data-report="week">최근 7일</button><button class="secondary ${reportMode === 'month' ? 'active' : ''}" data-report="month">이번 달</button></div><div class="statgrid"><div class="stat"><b>${fmtShort(summary.minutes)}</b><small>총 학습</small></div><div class="stat"><b>${summary.selfMin}</b><small>개인공부 분</small></div><div class="stat"><b>${summary.academyMin}</b><small>학원숙제 분</small></div><div class="stat"><b>${summary.solved}</b><small>문제 풀이</small></div></div><div class="subject-bars">${summary.subjects.map((s) => `<div class="subject-bar"><span>${esc(s.subject)}</span><div class="subject-track"><span style="width:${summary.maxSubject ? Math.round((s.minutes / summary.maxSubject) * 100) : 0}%"></span></div><b>${s.minutes}m</b></div>`).join('')}</div></section><section class="panel light"><div class="section-title"><h2>${range.label} 기록</h2><span class="pill">${rows.length}일</span></div>${rows.length ? rows.map((r) => `<div class="daily-row"><b>${r.date.slice(5)}</b><div><div>${fmtShort(r.minutes)} · ${r.solved}문제</div><div class="muted small">목표 ${r.goalDone}/${r.goalTotal} · 학원숙제 ${r.academyDone}개</div></div><strong>${r.minutes}m</strong></div>`).join('') : '<div class="empty muted">기록이 없습니다.</div>'}</section>`,
+    `${userStrip()}<section class="panel light"><div class="report-switch"><button class="secondary ${reportMode === 'day' ? 'active' : ''}" data-report="day">오늘</button><button class="secondary ${reportMode === 'week' ? 'active' : ''}" data-report="week">최근 7일</button><button class="secondary ${reportMode === 'month' ? 'active' : ''}" data-report="month">이번 달</button></div><div class="statgrid"><div class="stat"><b>${(optionalErrors.academy_tasks||optionalErrors.book_progress_logs?'조회 불가':fmtShort(summary.minutes))}</b><small>총 학습</small></div><div class="stat"><b>${optionalErrors.book_progress_logs?'일부 조회 불가':summary.selfMin}</b><small>개인공부 분</small></div><div class="stat"><b>${optionalErrors.academy_tasks?'조회 불가':summary.academyMin}</b><small>학원숙제 분</small></div><div class="stat"><b>${optionalErrors.book_progress_logs?'조회 불가':summary.solved}</b><small>문제 풀이</small></div></div><div class="subject-bars">${summary.subjects.map((s) => `<div class="subject-bar"><span>${esc(s.subject)}</span><div class="subject-track"><span style="width:${summary.maxSubject ? Math.round((s.minutes / summary.maxSubject) * 100) : 0}%"></span></div><b>${s.minutes}m</b></div>`).join('')}</div></section><section class="panel light"><div class="section-title"><h2>${range.label} 기록</h2><span class="pill">${rows.length}일</span></div>${rows.length ? rows.map((r) => `<div class="daily-row"><b>${r.date.slice(5)}</b><div><div>${fmtShort(r.minutes)} · ${r.solved}문제</div><div class="muted small">목표 ${r.goalDone}/${r.goalTotal} · 학원숙제 ${r.academyDone}개</div></div><strong>${r.minutes}m</strong></div>`).join('') : '<div class="empty muted">기록이 없습니다.</div>'}</section>`,
   );
   bindLogout();
   document.querySelectorAll('[data-report]').forEach(
@@ -821,79 +840,17 @@ function renderReport() {
   );
 }
 function reportRange(mode) {
-  const now = new Date();
-  if (mode === 'day') {
-    const k = today();
-    return { start: k, end: k, label: '오늘' };
-  }
-  if (mode === 'week') {
-    const s = new Date(now);
-    s.setDate(now.getDate() - 6);
-    return { start: localDateKey(s), end: today(), label: '최근 7일' };
-  }
-  const start = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
-  return { start, end: today(), label: `${now.getMonth() + 1}월` };
+ const end=today();
+ if(mode==='day')return {start:end,end,label:'오늘'};
+ if(mode==='week'){const d=new Date(end+'T12:00:00Z');d.setUTCDate(d.getUTCDate()-6);return {start:d.toISOString().slice(0,10),end,label:'최근 7일'}}
+ return {start:end.slice(0,7)+'-01',end,label:Number(end.slice(5,7))+'월'};
 }
 function inRange(k, s, e) {
   return k >= s && k <= e;
 }
-function reportSummary(start, end) {
-  let selfMin = 0,
-    academyMin = 0,
-    solved = 0;
-  const sm = {};
-  data.sessions
-    .filter((x) => inRange(localDateKey(x.started_at || x.created_at), start, end) && x.mode === 'self')
-    .forEach((x) => {
-      selfMin += Number(x.minutes || 0);
-      sm[x.subject] = (sm[x.subject] || 0) + Number(x.minutes || 0);
-    });
-  data.academy
-    .filter((x) => x.is_done && inRange(localDateKey(x.completed_at || x.due_date || x.created_at), start, end))
-    .forEach((x) => {
-      academyMin += Number(x.minutes || 0);
-      sm[x.subject] = (sm[x.subject] || 0) + Number(x.minutes || 0);
-    });
-  data.bookLogs.filter((x) => inRange(x.log_date, start, end)).forEach((x) => (solved += Number(x.solved_count || 0)));
-  const subjects = Object.entries(sm)
-    .map(([subject, minutes]) => ({ subject, minutes }))
-    .sort((a, b) => b.minutes - a.minutes);
-  return {
-    minutes: selfMin + academyMin,
-    selfMin,
-    academyMin,
-    solved,
-    subjects,
-    maxSubject: subjects[0]?.minutes || 0,
-  };
-}
-function reportRows(start, end) {
-  const map = {};
-  for (let d = new Date(start + 'T12:00:00'); localDateKey(d) <= end; d.setDate(d.getDate() + 1)) {
-    const k = localDateKey(d);
-    map[k] = { date: k, minutes: 0, solved: 0, goalTotal: 0, goalDone: 0, academyDone: 0 };
-  }
-  data.sessions.forEach((x) => {
-    const k = localDateKey(x.started_at || x.created_at);
-    if (map[k] && x.mode === 'self') map[k].minutes += Number(x.minutes || 0);
-  });
-  data.academy.forEach((x) => {
-    const k = localDateKey(x.completed_at || x.due_date || x.created_at);
-    if (map[k] && x.is_done) {
-      map[k].minutes += Number(x.minutes || 0);
-      map[k].academyDone++;
-    }
-  });
-  data.bookLogs.forEach((x) => {
-    if (map[x.log_date]) map[x.log_date].solved += Number(x.solved_count || 0);
-  });
-  data.goals.forEach((x) => {
-    if (map[x.goal_date]) {
-      map[x.goal_date].goalTotal++;
-      if (x.is_done) map[x.goal_date].goalDone++;
-    }
-  });
-  return Object.values(map).sort((a, b) => b.date.localeCompare(a.date));
+function reportSummary(start,end){return orbitRecordTotals(orbitRecordDays(start,end))}
+function reportRows(start,end){
+ return Object.values(orbitRecordDays(start,end)).map(d=>({date:d.date,minutes:d.manualMinutes,solved:d.bookSolved,goalTotal:d.goals.length,goalDone:d.goals.filter(g=>g.done).length,academyDone:d.academyDone}));
 }
 function renderArchive() {
   setHead('기록관', '완주한 문제집과 누적 기록입니다.');

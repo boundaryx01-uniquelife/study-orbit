@@ -313,3 +313,34 @@ body.orbit-product:has(.hub-overview){background-color:#e9f5f9;background-image:
 @media(max-width:767px){
  .orbit-hub .hub-overview .hub-today-strip>div:first-child{padding-right:77px}
 }
+
+/* Usability audit: readable controls and a visible two-tone keyboard focus
+   indicator without changing the chosen Stellar Blue palette. */
+.orbit-product :is(button,a,summary,input,select,textarea):focus-visible{
+ outline:3px solid #225b9f;outline-offset:3px;
+}
+.orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a):focus-visible{
+ outline:3px solid #fff;outline-offset:3px;box-shadow:0 0 0 6px #0c254c;
+}
+.orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a){text-shadow:0 1px 2px #0c254c}
+.orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a).active{text-shadow:none}
+.orbit-hub .hub-overview .hub-overview-head p,.orbit-core #appShell>header.study-heading .subtitle{color:#294c65}
+.orbit-hub .hub-overview .hub-overview-head .hub-app-strip a{min-height:44px}
+.orbit-hub #calendarDayDetails{scroll-margin-top:85px;scroll-margin-bottom:80px}
+.orbit-hub :is(#calendarWeek,#calendarMonth,#calendarPrev,#calendarNext,#calendarToday,#calendarScheduleTop,#calendarRefresh,#calendarRetry){min-height:44px}
+@media(max-width:767px){
+ .orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a):focus-visible{
+  outline:3px solid #225b9f;outline-offset:1px;box-shadow:none;
+ }
+ .orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a){text-shadow:none;font-size:12px}
+ .orbit-core .tabbar button span{font-size:11px}
+ .orbit-hub .hub-layout-refined .hub-overview-time th,.orbit-hub .hub-layout-refined .hub-overview-time tbody tr:last-child th{font-size:11px}
+ .orbit-hub .hub-overview .hub-period,.orbit-hub .hub-overview .hub-time-days,.orbit-hub .hub-overview .hub-dashboard-card .hint{font-size:12px}
+ .orbit-hub .hub-overview .hub-today-strip .hub-pickup-time{font-size:12px}
+ .orbit-hub .hub-overview .hub-overview-head p{font-size:12px}
+ .orbit-hub #calendarDayDetails{scroll-margin-top:72px}
+}
+@media(prefers-reduced-motion:reduce){.orbit-product *{scroll-behavior:auto!important}}
+@media(min-width:768px){.orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a):not(.active){background:#0c254c25}}
+
+.orbit-hub .hub-voca-summary{background:var(--orbit-blue-soft);color:var(--orbit-ink);border:1px solid var(--orbit-border);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:12px}.orbit-hub .hub-voca-summary p{margin:4px 0 0;font-size:12px;color:var(--orbit-muted)}

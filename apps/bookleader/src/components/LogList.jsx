@@ -62,6 +62,7 @@ function BookCard({ title, sessions, onEdit, onDelete, deletingId }) {
       {/* 카드 헤더 — 클릭으로 펼치기 */}
       <button
         onClick={() => setOpen(v => !v)}
+        aria-expanded={open}
         style={{
           width: '100%', display: 'flex', alignItems: 'center', gap: 12,
           padding: '14px 16px', background: 'none', border: 'none',
@@ -115,7 +116,7 @@ function BookCard({ title, sessions, onEdit, onDelete, deletingId }) {
 }
 
 // ── 읽는 중 도서 카드 (제목별로 묶인 세션들 + 진행률) ────
-function ReadingBookCard({ title, sessions, onEdit, onDelete, deletingId }) {
+function ReadingBookCard({ title, sessions, onEdit, onDelete, deletingId, onContinue, continuingDisabled }) {
   const [open, setOpen] = useState(false);
 
   const totalPagesRead = sessions.reduce((s, l) => s + getPagesRead(l), 0);
@@ -136,6 +137,7 @@ function ReadingBookCard({ title, sessions, onEdit, onDelete, deletingId }) {
     }}>
       <button
         onClick={() => setOpen(v => !v)}
+        aria-expanded={open}
         style={{
           width: '100%', display: 'flex', alignItems: 'center', gap: 12,
           padding: '14px 16px', background: 'none', border: 'none',
@@ -181,6 +183,13 @@ function ReadingBookCard({ title, sessions, onEdit, onDelete, deletingId }) {
         </div>
       </button>
 
+      {onContinue && <div style={{ padding: '0 16px 10px' }}>
+        <button type="button" className="btn btn-secondary" disabled={continuingDisabled}
+          onClick={() => onContinue(title)} aria-label={title + ' 이어 읽기'}>
+          📖 이어 읽기
+        </button>
+      </div>}
+
       {open && (
         <div style={{ padding: '0 16px 12px' }}>
           <div style={{ fontSize: 11, color: 'var(--text-muted)', fontWeight: 600, marginBottom: 4 }}>
@@ -198,7 +207,7 @@ function ReadingBookCard({ title, sessions, onEdit, onDelete, deletingId }) {
   );
 }
 
-function ReadingSection({ books, onEdit, onDelete, deletingId }) {
+function ReadingSection({ books, onEdit, onDelete, deletingId, onContinue, continuingDisabled }) {
   const [expanded, setExpanded] = useState(false);
   const visible = expanded ? books : books.slice(0, DEFAULT_SHOW);
   const hidden  = books.length - DEFAULT_SHOW;
@@ -216,6 +225,7 @@ function ReadingSection({ books, onEdit, onDelete, deletingId }) {
       {visible.map(({ title, sessions }) => (
         <ReadingBookCard
           key={title} title={title} sessions={sessions}
+          onContinue={onContinue} continuingDisabled={continuingDisabled}
           onEdit={onEdit} onDelete={onDelete} deletingId={deletingId}
         />
       ))}
@@ -233,7 +243,7 @@ function ReadingSection({ books, onEdit, onDelete, deletingId }) {
 }
 
 // ── 메인 ──────────────────────────────────────────────────
-export default function LogList({ logs, onEdit, onDelete, deletingId }) {
+export default function LogList({ logs, onEdit, onDelete, deletingId, onContinue, continuingDisabled }) {
   const [showAll, setShowAll] = useState(false);
   const BOOK_DEFAULT = 5;
 
@@ -281,7 +291,7 @@ export default function LogList({ logs, onEdit, onDelete, deletingId }) {
   return (
     <div>
       {reading.length > 0 && (
-        <ReadingSection books={reading} onEdit={onEdit} onDelete={onDelete} deletingId={deletingId} />
+        <ReadingSection books={reading} onEdit={onEdit} onDelete={onDelete} deletingId={deletingId} onContinue={onContinue} continuingDisabled={continuingDisabled} />
       )}
 
       {books.length > 0 && (

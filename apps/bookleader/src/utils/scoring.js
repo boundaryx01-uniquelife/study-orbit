@@ -1,4 +1,4 @@
-import { todayKST, addDaysKey } from './kst';
+import { todayKST, addDaysKey } from './kst.js';
 
 export const CATEGORY_MULTIPLIERS = {
   '문학':   1.6,
@@ -72,6 +72,30 @@ export function calculateStreak(logs) {
   let streak = 0;
   while (dates.has(cur)) { streak++; cur = addDaysKey(cur, -1); }
   return streak;
+}
+
+// 이어 읽기는 기존 제목 그룹을 사용하고, 판본·페이지가 모호하면 수치를 추측하지 않는다.
+export function continuationDefaults(logs, title) {
+  const sessions = logs.filter(l => l.title === title);
+  if (!sessions.length || sessions.some(l => l.completed)) return null;
+  const positiveInt = v => Number.isSafeInteger(Number(v)) && Number(v) > 0 ? Number(v) : null;
+  const latest = [...sessions].sort((a,b) => {
+    const day = String(b.readDate || '').localeCompare(String(a.readDate || ''));
+    if (day) return day;
+    if (a.readTime && b.readTime && a.readTime !== b.readTime) return String(b.readTime).localeCompare(String(a.readTime));
+    return (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0);
+  })[0];
+  const totals = new Set(sessions.map(l => positiveInt(l.totalPages)).filter(Boolean));
+  const categories = new Set(sessions.map(l => l.category).filter(Boolean));
+  const total = positiveInt(latest.totalPages);
+  const end = positiveInt(latest.endPage);
+  const consistent = totals.size <= 1 && categories.size <= 1;
+  return {
+    title,
+    category: CATEGORIES.includes(latest.category) ? latest.category : '문학',
+    totalPages: consistent && total ? total : '',
+    startPage: consistent && total && end && end < total ? end + 1 : '',
+  };
 }
 
 export function aggregateLogs(logs) {

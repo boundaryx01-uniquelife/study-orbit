@@ -338,3 +338,6 @@ body:has(.hub-overview){background:radial-gradient(ellipse at 82% 10%,#25465b66,
  .hub-layout-refined .hub-month-overview{grid-area:month}
  .hub-layout-refined .hub-recent{grid-area:recent}
 }
+
+/* Direct learning action, one clear primary route from the home strip. */
+.orbit-hub .hub-overview .hub-today-strip .hub-start-action{display:inline-flex;align-items:center;min-height:44px;margin-top:8px;padding:8px 14px;border-radius:11px;background:#e0f4ff;color:#102c4e;font-weight:800;text-decoration:none;white-space:normal}.orbit-hub .hub-overview .hub-today-strip .hub-action-caption{margin-top:6px}.orbit-hub .hub-overview .hub-today-strip .hub-start-action:focus-visible{outline:3px solid #8eece0;outline-offset:2px}

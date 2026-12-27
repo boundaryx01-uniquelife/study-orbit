@@ -39,6 +39,7 @@ try{
   if(method==='OPTIONS')return reply(200,{});
   if(path==='/auth/v1/user')return reply(200,{id:owner});
   if(name==='master_teaching_status')return reply(200,{open:null,history:hist,coupons:[{id:'old',status:'issued'}]});
+  if(name==='orbit_reward_status')return reply(200,{recipient_id:'learner',transactions:[]});
   if(name==='master_sync')return reply(200,{state:{attempts:[]}});
   if(name==='master_teaching_result'){
    const h=hist.find(x=>x.id===req.postDataJSON().p_id);

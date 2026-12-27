@@ -1,7 +1,8 @@
 // Read-only calendar projection: schedules are plans, not actual time; actual
 // source records keep their own provenance. No learner time is inferred from
 // rewards, parent tests, Voca games, reading logs or a stored session timestamp.
-import {latestEvents,aggregate,expandMonth,kstDay,datePlus} from './core.js';
+import {latestEvents,aggregate,kstDay,datePlus} from './core.js';
+import {effectiveOccurrences} from './schedule-amendments.js';
 import {orbitSession,readingLog} from '../ledger/core.js';
 
 const array=v=>Array.isArray(v)?v:[];
@@ -19,7 +20,8 @@ const subject=e=>text(e.subject,'미분류');
 const idOf=v=>v!=null&&String(v)?String(v):null;
 const inRange=(d,start,end)=>validDate(d)&&start<=d&&d<=end;
 const dateFromKey=k=>typeof k==='string'?k.match(/:(\d{4}-\d{2}-\d{2})$/)?.[1]:null;
-const sourceRank={master:0,orbit:1,bookleader:2,voca:3,teaching:4};
+export const recordedSources=['orbit','academy','booklog'];
+const sourceRank={master:0,orbit:1,academy:2,booklog:3,bookleader:4,voca:5,teaching:6};
 
 // Use newest duplicate physical rows only. Each tied revision/date represents
 // the same physical record, not another study session or battle.
@@ -42,7 +44,7 @@ function calendarPlans(schedule,days,start,end){
  const rules=array(schedule.rules),exceptions=array(schedule.exceptions),frozen=obj(schedule.frozenByMonth)?schedule.frozenByMonth:{};
  const months=new Set(Object.keys(days).map(d=>d.slice(0,7)));
  for(const ex of exceptions){
-  if(ex?.status!=='moved'||!inRange(ex.date,start,end))continue;
+  if((ex?.status!=='moved'&&!ex?.amendment)||!inRange(ex.date,start,end))continue;
   const original=dateFromKey(ex.key);if(validDate(original))months.add(original.slice(0,7));
  }
  for(const [month,snapshot] of Object.entries(frozen)){
@@ -51,7 +53,7 @@ function calendarPlans(schedule,days,start,end){
  const seen=new Set();
  for(const month of [...months].sort()){
   const isFrozen=Object.prototype.hasOwnProperty.call(frozen,month);
-  const occurrences=isFrozen?array(frozen[month]?.occurrences):expandMonth(month,rules,exceptions);
+  const occurrences=effectiveOccurrences(month,rules,exceptions,frozen);
   for(const o of occurrences){
    if(!obj(o)||!inRange(o.date,start,end)||typeof o.key!=='string'||seen.has(o.key))continue;
    const original=dateFromKey(o.key);
@@ -105,11 +107,11 @@ function mergeSegments(pieces){
 }
 const addCount=(a,b)=>b==null?a:(a??0)+b;
 
-export function buildCalendar({start,end,events=[],sessions=[],reading=[],battles=[],teaching=[],rewards=[],rewardCoupons=[],schedule=null,curriculum=[]}={}){
+export function buildCalendar({start,end,events=[],sessions=[],academy=[],bookLogs=[],books=[],goals=[],reading=[],battles=[],teaching=[],rewards=[],rewardCoupons=[],schedule=null,curriculum=[]}={}){
  if(!validDate(start)||!validDate(end)||start>end)throw Error('invalid calendar date range');
  const days={},pieces={},groups=new Map(),sessionMeta=new Map(),readingMeta=new Map();
  for(let d=start;d<=end;d=datePlus(d,1)){
-  days[d]={date:d,planned:[],actual:[],measuredMinutes:0,manualMinutes:0,manualKnown:0,manualUnknown:0,masterDurationUnknown:0,masterItems:0,masterExamItems:0,masterExamEvents:0,readingBooks:0,readingPages:0,readingLogs:0,readingBooksUnknown:0,readingPagesUnknown:0,vocaBattles:0,teachingAttempts:0,rewardEarns:[],earnedMinutes:0,pendingMinutes:0,rewardCoupons:[]};
+  days[d]={date:d,planned:[],goals:[],actual:[],bookSolved:0,bookWrong:0,bookLogs:0,academyDone:0,measuredMinutes:0,manualMinutes:0,manualKnown:0,manualUnknown:0,masterDurationUnknown:0,masterItems:0,masterExamItems:0,masterExamEvents:0,readingBooks:0,readingPages:0,readingLogs:0,readingBooksUnknown:0,readingPagesUnknown:0,vocaBattles:0,teachingAttempts:0,rewardEarns:[],earnedMinutes:0,pendingMinutes:0,rewardCoupons:[]};
   pieces[d]=[];
  }
  calendarPlans(schedule,days,start,end);
@@ -158,7 +160,7 @@ export function buildCalendar({start,end,events=[],sessions=[],reading=[],battle
    // Normalized ORBIT events from current ledger are manual/unknown. Never
    // derive minutes from a start-end gap, even if a stale raw row says timed.
    const m=e.durationKind==='manual'?nonnegative(e.minutes):null;
-   day.actual.push({id:'orbit:'+e.id,source:'orbit',subject:subject(e),kind:'session',title:text(e.title,subject(e)+' 학습'),durationKind:m==null?'unknown':'manual',minutes:m,note:'기록된 학습 시간 · 실제 시간과 별도',...stored});
+   day.actual.push({id:'orbit:'+e.id,source:'orbit',subject:subject(e),mode:e.mode,kind:'session',title:text(e.title,subject(e)+' 학습'),durationKind:m==null?'unknown':'manual',minutes:m,note:'기록된 학습 시간 · 실제 시간과 별도',...stored});
    if(m!=null){day.manualMinutes+=m;day.manualKnown++}else day.manualUnknown++;
   }else if(e.source==='bookleader'&&e.kind==='outcome'){
    const pages=count(e.pages),books=count(e.books);
@@ -166,6 +168,32 @@ export function buildCalendar({start,end,events=[],sessions=[],reading=[],battle
    day.readingLogs++;if(pages==null)day.readingPagesUnknown++;else day.readingPages+=pages;
    if(books==null)day.readingBooksUnknown++;else day.readingBooks+=books;
   }
+ }
+ // Academy completion is a distinct actual record. A date-only due date is
+ // only a legacy fallback when a completed task has no completion timestamp.
+ // An unfinished task or goal must never become study time.
+ for(const task of latestRows(academy)){
+  if(task.is_done!==true)continue;
+  const completed=localDate(instant(task.completed_at)),date=completed||(validDate(task.due_date)?task.due_date:null)||localDate(instant(task.created_at));
+  if(!inRange(date,start,end))continue;
+  const day=days[date],m=nonnegative(task.minutes);
+  day.actual.push({id:'academy:'+task.id,source:'academy',kind:'task',mode:'academy',subject:text(task.subject,'미분류'),title:text(task.title,'학원 숙제'),durationKind:m==null?'unknown':'manual',minutes:m,note:completed?'숙제 완료 기록 · 완료일 기준':'과거 숙제 완료 기록 · 완료일 미기록(기한/등록일 기준)'});
+  day.academyDone++;if(m==null)day.manualUnknown++;else{day.manualMinutes+=m;day.manualKnown++}
+ }
+ const bookMap=new Map(latestRows(books).map(b=>[String(b.id),b]));
+ for(const log of latestRows(bookLogs)){
+  if(!inRange(log.log_date,start,end))continue;
+  const day=days[log.log_date],book=bookMap.get(String(log.book_id)),linked=!!log.study_session_id,raw=nonnegative(log.minutes),m=linked||!raw?null:raw;
+  // Timer-linked log contributes results only; the linked study session owns
+  // its time. Even if the linked session failed to fetch, never guess twice.
+  const solved=count(log.solved_count),wrong=count(log.wrong_count);
+  day.actual.push({id:'booklog:'+log.id,source:'booklog',kind:'book-progress',mode:'self',subject:text(book?.subject,'미분류'),title:text(book?.title,'문제집 풀이'),durationKind:m==null?'unknown':'manual',minutes:m,items:solved,wrong,linkedSession:linked,note:linked?'문제집 풀이 · 연결된 타이머 시간이 별도 기록됨':m==null?'문제집 풀이 · 시간 미기록':'문제집 풀이 · 직접 기록한 시간'});
+  day.bookLogs++;day.bookSolved+=solved??0;day.bookWrong+=wrong??0;
+  if(!linked){if(m!=null){day.manualMinutes+=m;day.manualKnown++}else day.manualUnknown++}
+ }
+ for(const goal of latestRows(goals)){
+  if(!inRange(goal.goal_date,start,end))continue;
+  days[goal.goal_date].goals.push({id:String(goal.id),title:text(goal.title,'학습 목표'),subject:text(goal.subject,'미분류'),done:goal.is_done===true});
  }
  for(const [k,g] of groups)days[k.slice(0,10)].actual.push(g);
  // Merge overlapping activity windows (including separate sessions/events).

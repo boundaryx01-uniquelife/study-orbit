@@ -201,3 +201,9 @@ th:first-child,td:first-child{text-align:left}
 .log-item .plus{color:#0B6B62}
 .log-item .minus{color:var(--err)}
 .chip.off{background:#eee;text-decoration:none;font-size:12px}
+
+/* Primary learner metrics, with text labels and distinct record/test actions. */
+.learner-stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;text-align:center}
+.learner-stats>div{min-width:0;border:1px solid #e8c4b7;padding:12px 6px;border-radius:12px;background:#fff5ec}
+.learner-stats strong{display:block;overflow-wrap:anywhere;font-size:16px}.learner-stats small{display:block;font-size:12px;color:#6e514e}
+.deck-heading{margin:12px 0}.deck-actions>a,.deck-actions>button{min-height:44px;padding:9px 12px;text-align:center;align-content:center;border-radius:10px}

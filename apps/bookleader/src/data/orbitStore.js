@@ -119,9 +119,18 @@ export async function getReadingLogs() {
   return (await all('bookleader_logs', 'created_at.desc')).map(toLog);
 }
 
-export async function addReadingLog(_code, logData) {
-  const [row] = await request('/rest/v1/bookleader_logs', { method: 'POST', headers: { Prefer: 'return=representation' }, body: { data: cleanLog(logData) } });
-  return row.id;
+export async function addReadingLog(_code, logData, requestId) {
+  // 같은 폼의 재시도에서는 동일한 ID를 사용해 이미 처리된 POST를 중복 적립하지 않는다.
+  const [row] = await request('/rest/v1/bookleader_logs?on_conflict=user_id,id', {
+    method: 'POST',
+    headers: { Prefer: 'resolution=ignore-duplicates,return=representation' },
+    body: { id: requestId, data: cleanLog(logData) },
+  });
+  if (row) return row.id;
+  // 응답 유실 뒤 동일 요청인 경우: 새로 만들었던 바로 그 기록에 입력값을 반영한다.
+  // 기존 기록 수정과 동일하게 RLS가 허용한 ID만 조회·수정한다.
+  await updateReadingLog(_code, requestId, logData);
+  return requestId;
 }
 
 export async function updateReadingLog(_code, logId, logData) {

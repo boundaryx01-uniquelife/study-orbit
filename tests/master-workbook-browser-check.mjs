@@ -31,7 +31,7 @@ const srv=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://loca
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+srv.address().port;
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/tmp/chromium',headless:true,args:['--no-sandbox','--disable-gpu','--single-process']});
 const headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'authorization,apikey,content-type,prefer','content-type':'application/json'};
-let errors=[],outside=[],calls=[],failSync=false;
+let errors=[],outside=[],calls=[],failSync=false,dropSubmitAck=false;
 try{
  const context=await browser.newContext({viewport:{width:360,height:800},locale:'ko-KR',timezoneId:'Asia/Seoul',serviceWorkers:'block'});
  await context.route(fake+'/**',async route=>{
@@ -47,6 +47,7 @@ try{
     if(failSync&&name==='master_sync')return send(503,{message:'synthetic outage'});
     const body=req.postDataJSON()||{},types=argTypes[name],args=(argKeys[name]||[]).map((k,i)=>types[i]==='jsonb'?JSON.stringify(body[k]):body[k]);
     const result=await as(owner,async()=> (await q(`select public.${name}(${types.map((t,i)=>'$'+(i+1)+'::'+t).join(',')}) as v`,args))[0].v);
+    if(dropSubmitAck&&name==='master_sync'&&body.p_state?.exams?.length){dropSubmitAck=false;return send(503,{message:'synthetic committed response lost'})}
     return send(200,result)
    }
    if(path==='/rest/v1/profiles')return send(200,[{id:owner,display_name:'Browser fixture',grade:'고1',target_school_type:'학습 기록'}]);
@@ -55,7 +56,7 @@ try{
   }catch(e){return send(400,{message:e.message})}
  });
  const page=await context.newPage();
- page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const u=new URL(r.url());if(['http:','https:'].includes(u.protocol)&&u.origin!==base&&u.origin!==fake)outside.push(r.url())});
+ page.on('dialog',dialog=>dialog.accept());page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const u=new URL(r.url());if(['http:','https:'].includes(u.protocol)&&u.origin!==base&&u.origin!==fake)outside.push(r.url())});
  console.log('root navigation');await page.goto(base+'/');await page.evaluate(({A})=>localStorage.setItem('study-orbit-session-v068',JSON.stringify({access_token:'browser-token-A',refresh_token:'browser-refresh-A',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:A}})),{A});await page.reload();await page.locator('a[href="/master/"]').click();
  await page.locator('#learnBtn').waitFor();await page.locator('#learnBtn').click();await page.locator('#wb-concepts').waitFor();
  const codes=Object.keys(worksheets);const intro=codes.slice(0,4);assert.equal(codes.length,31);
@@ -106,11 +107,29 @@ try{
  assert.equal((await as(A,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,4);console.log('same-scope teacher test 10/10, coupon once, learner unchanged');
  // Verify expanded exam selection, persisted exposure, and remaining availability.
  await page.goto(base+'/master/');await page.locator('#examBtn').click();const examTotal=master.items.filter(q=>q.pool==='exam'&&intro.includes(q.standard_code)).length;assert((await page.locator('#app').innerText()).includes('미노출 '+examTotal+'개'));if(examTotal>=30){assert.deepEqual(await page.locator('#examSize option').evaluateAll(els=>els.map(x=>x.textContent)),['10문항','20문항','30문항'])}assert((await page.locator('#mockBtn').innerText()).includes('10문항'));
- await page.locator('#mockBtn').click();
+ await page.locator('#mockBtn').click();await page.locator('#next').waitFor();
+ const draftKey='orbit-master-exam-v1:'+encodeURIComponent(A);
+ const readDraft=()=>page.evaluate(key=>JSON.parse(localStorage.getItem(key)),draftKey);
+ const openDraft=await readDraft();assert.equal(openDraft.phase,'active');assert.equal(openDraft.qs.length,10);
+ assert.equal((await as(A,()=>q('select public.master_sync() v')))[0].v.state.exposedExam.length,10);
+ if(await page.locator('[data-answer]').count())await page.locator('[data-answer]').first().click();else await page.locator('#ans').fill('1');
+ const answeredDraft=await readDraft();await page.locator('#next').click();await page.reload();await page.locator('#next').waitFor();
+ const resumed=await readDraft();assert.equal(resumed.index,1);assert.equal(resumed.id,openDraft.id);assert.deepEqual(resumed.qs,openDraft.qs);assert.deepEqual(resumed.answers,answeredDraft.answers);
+ await page.locator('#prev').click();assert.deepEqual((await readDraft()).answers,answeredDraft.answers);
+ await page.locator('#quit').click();await page.locator('#resumeExam').waitFor();await page.locator('#resumeExam').click();await page.locator('#next').waitFor();
+ assert.equal((await readDraft()).id,openDraft.id);
+ console.log('exam exposure before display, same-device reload + answer/order, previous and explicit pause/resume');
  for(let i=0;i<10;i++){
-  await page.locator('#next').waitFor();if(await page.locator('[data-answer]').count())await page.locator('[data-answer]').first().click();else await page.locator('#ans').fill('1');await page.locator('#next').click()
+  await page.locator('#next').waitFor();
+  if(i===9){dropSubmitAck=true;await page.locator('#next').click();break}
+  if(await page.locator('[data-answer]').count())await page.locator('[data-answer]').first().click();else await page.locator('#ans').fill('1');await page.locator('#next').click()
  }
- await page.getByText('모의고사 결과',{exact:true}).waitFor();
+ await page.locator('#resumeExam').waitFor();assert.equal((await readDraft()).phase,'submitting');
+ const committed=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;
+ assert.equal(committed.exams.length,1);assert.equal(committed.attempts.filter(a=>a.mode==='exam'&&a.answer==='').length,1);
+ await page.reload();await page.locator('#resumeExam').click();await page.getByText('모의고사 결과',{exact:true}).waitFor();
+ assert.equal(await readDraft(),null);assert.equal((await as(A,()=>q('select public.master_sync() v')))[0].v.state.exams.length,1);
+ console.log('blank answer confirmed, lost submit ACK, reload and exact once result retry');
  await page.locator('#home').click();await page.locator('#examBtn').click();assert.equal(await page.locator('#mockBtn').isDisabled(),examTotal===10);assert((await page.locator('#app').innerText()).includes('미노출 '+(examTotal-10)+'개'));
  let student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;for(let r=0;r<50&&student.exams.length<1;r++){await new Promise(r=>setTimeout(r,100));student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state}assert.equal(student.exams.length,1);assert.equal(student.exams[0].itemIds.length,10);assert.equal(student.exposedExam.length,10);
  console.log('exam works: '+examTotal+' unseen -> '+(examTotal-10)+', results and remaining visible');

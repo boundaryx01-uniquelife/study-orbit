@@ -1,0 +1,26 @@
+/* Academy editor: native date/time widgets must stay inside the mobile card. */
+#app .card:has(#ruleForm), #app .card:has(#moveForm) { min-width:0; }
+#app label:has(>#month) { display:block; min-width:0; font-weight:700; }
+#month, #ruleForm input:not([type=checkbox]), #ruleForm select, #moveForm input:not([type=checkbox]), #moveForm select {
+  box-sizing:border-box; display:block; width:100%; max-width:100%; min-width:0; min-height:44px;
+  font:inherit; color:inherit; color-scheme:dark; background:#0e1b31;
+  border:1px solid #435c79; border-radius:11px; padding:10px 12px; margin:6px 0 0;
+}
+#month { margin-bottom:14px; }
+#ruleForm, #moveForm { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; min-width:0; margin-top:12px; }
+#ruleForm > *, #moveForm > *, #ruleForm label, #moveForm label { min-width:0; max-width:100%; }
+#ruleForm > label, #moveForm > label, #ruleForm .row > label, #moveForm .row > label { display:block; font-size:14px; line-height:1.45; font-weight:650; }
+#ruleForm .row, #moveForm .row { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); align-items:start; gap:10px; }
+#ruleForm fieldset { min-width:0; margin:0; padding:10px; border:1px solid #435c79; border-radius:11px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+#ruleForm fieldset legend { padding:0 5px; font-size:14px; font-weight:650; }
+#ruleForm fieldset label { display:flex !important; justify-content:center; align-items:center; gap:4px !important; margin:0 !important; min-height:40px; padding:4px 2px; border:1px solid #435c79; border-radius:9px; font-size:13px; white-space:nowrap; cursor:pointer; }
+#ruleForm fieldset label:has(input:checked) { background:#25534f; border-color:var(--mint); color:#d7fff3; }
+#ruleForm fieldset input[type=checkbox] { margin:0; flex:none; width:17px; height:17px; }
+#ruleForm button, #moveForm button, .schedule button { max-width:100%; min-height:44px; white-space:normal; overflow-wrap:anywhere; }
+.schedule .titlebar > div, #moveSlot, .schedule .row > * { min-width:0; }
+.schedule .titlebar p { overflow-wrap:anywhere; }
+.schedule .row { flex-wrap:wrap; }
+@media (max-width:340px) {
+  #ruleForm .row, #moveForm .row { grid-template-columns:minmax(0,1fr); }
+  #ruleForm fieldset { grid-template-columns:repeat(3,minmax(0,1fr)); }
+}

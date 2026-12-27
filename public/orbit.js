@@ -445,6 +445,9 @@ function auth(mode = 'signin') {
   };
   apply();
 }
+function calendarHubCard() {
+  return `<section class="panel light" style="margin-top:12px"><div class="section-title"><div><h2>학습 달력</h2><p class="muted">월간·주간 · 학원 예정과 실제 학습 기록</p></div></div><a class="primary wide" href="/hub-preview/#calendar">학습 달력 열기</a><a class="secondary wide" style="margin-top:8px" href="/hub-preview/#schedule">학원 일정 입력</a></section>`;
+}
 function rewardHubCard() {
   return `<section class="panel light" style="margin-top:12px"><div class="section-title"><div><h2>🎁 통합 보상함</h2><p class="muted">VOCA 승리 · MASTER 만점 자율시간 · 북리더 쿠폰</p></div></div><p class="today-line" id="rewardHubSummary" role="status" aria-live="polite">보상 잔액 확인 중…</p><a class="primary wide" href="/hub-preview/#reward">보상 확인하고 사용하기</a></section>`;
 }
@@ -483,7 +486,7 @@ function renderToday() {
   const selfMin = todaySessions.filter((s) => s.mode === 'self').reduce((a, s) => a + Number(s.minutes || 0), 0);
   const academyMin = todayAcademy.reduce((a, s) => a + Number(s.minutes || 0), 0);
   html(
-    `${userStrip()}<div class="desktop-two"><section class="panel"><div class="section-title"><div><h2>오늘의 목표</h2><div class="muted">${goals.filter((g) => g.is_done).length}/${goals.length} 완료</div></div><button id="addGoal" class="secondary">+ 추가</button></div><div class="stack">${goals.length ? goals.map(goalCard).join('') : '<div class="muted">아직 오늘 목표가 없습니다.</div>'}</div></section><section class="panel"><p class="today-line"><b>오늘 ${fmtShort(selfMin + academyMin)}</b><span class="muted"> · 개인공부 ${fmtShort(selfMin)} · 학원숙제 ${fmtShort(academyMin)}</span></p><button id="goStudy" class="primary wide" style="margin-top:14px">학습 궤도 진입</button></section></div>${timer ? '' : rewardHubCard() + sideApps()}`,
+    `${userStrip()}<div class="desktop-two"><section class="panel"><div class="section-title"><div><h2>오늘의 목표</h2><div class="muted">${goals.filter((g) => g.is_done).length}/${goals.length} 완료</div></div><button id="addGoal" class="secondary">+ 추가</button></div><div class="stack">${goals.length ? goals.map(goalCard).join('') : '<div class="muted">아직 오늘 목표가 없습니다.</div>'}</div></section><section class="panel"><p class="today-line"><b>오늘 ${fmtShort(selfMin + academyMin)}</b><span class="muted"> · 개인공부 ${fmtShort(selfMin)} · 학원숙제 ${fmtShort(academyMin)}</span></p><button id="goStudy" class="primary wide" style="margin-top:14px">학습 궤도 진입</button></section></div>${timer ? '' : calendarHubCard() + rewardHubCard() + sideApps()}`,
   );
   bindLogout();
   void loadRewardHubSummary();
@@ -800,7 +803,7 @@ function renderReport() {
   html(
     `${userStrip()}<section class="panel light"><div class="report-switch"><button class="secondary ${reportMode === 'day' ? 'active' : ''}" data-report="day">오늘</button><button class="secondary ${reportMode === 'week' ? 'active' : ''}" data-report="week">최근 7일</button><button class="secondary ${reportMode === 'month' ? 'active' : ''}" data-report="month">이번 달</button></div><div class="statgrid"><div class="stat"><b>${fmtShort(summary.minutes)}</b><small>총 학습</small></div><div class="stat"><b>${summary.selfMin}</b><small>개인공부 분</small></div><div class="stat"><b>${summary.academyMin}</b><small>학원숙제 분</small></div><div class="stat"><b>${summary.solved}</b><small>문제 풀이</small></div></div><div class="subject-bars">${summary.subjects.map((s) => `<div class="subject-bar"><span>${esc(s.subject)}</span><div class="subject-track"><span style="width:${summary.maxSubject ? Math.round((s.minutes / summary.maxSubject) * 100) : 0}%"></span></div><b>${s.minutes}m</b></div>`).join('')}</div></section><section class="panel light"><div class="section-title"><h2>${range.label} 기록</h2><span class="pill">${rows.length}일</span></div>${rows.length ? rows.map((r) => `<div class="daily-row"><b>${r.date.slice(5)}</b><div><div>${fmtShort(r.minutes)} · ${r.solved}문제</div><div class="muted small">목표 ${r.goalDone}/${r.goalTotal} · 학원숙제 ${r.academyDone}개</div></div><strong>${r.minutes}m</strong></div>`).join('') : '<div class="empty muted">기록이 없습니다.</div>'}</section>`,
   );
-  $('#screen').insertAdjacentHTML('beforeend',`<section class="panel light"><h2>인앱 통합 학습 기록</h2><p class="muted">MASTER 자동 기록 · 주간 비교 · 월별 학원 일정 · 보상함${cfg?.isolatedTrial?' (운영과 분리)':''}</p><a class="primary wide" href="/hub-preview/">${cfg?.isolatedTrial?'통합 리포트 시제품':'통합 학습 리포트'} 열기</a></section>` + rewardHubCard());
+  $('#screen').insertAdjacentHTML('beforeend',`<section class="panel light"><h2>인앱 통합 학습 기록</h2><p class="muted">MASTER 자동 기록 · 주간 비교 · 월별 학원 일정 · 보상함${cfg?.isolatedTrial?' (운영과 분리)':''}</p><a class="primary wide" href="/hub-preview/">${cfg?.isolatedTrial?'통합 리포트 시제품':'통합 학습 리포트'} 열기</a></section>` + calendarHubCard() + rewardHubCard());
   bindLogout();
   void loadRewardHubSummary();
   document.querySelectorAll('[data-report]').forEach(

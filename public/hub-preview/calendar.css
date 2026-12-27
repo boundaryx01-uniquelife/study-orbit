@@ -213,3 +213,67 @@
  .hub-recent-name{font-size:12px}.hub-recent-source{font-size:10px}
 }
 @media(min-width:1100px){.hub-recent-row{padding:8px 9px;grid-template-columns:36px 58px minmax(0,1fr) minmax(0,auto) 10px}.hub-recent-row b{max-width:148px}}
+
+/* ORBIT home: daylight cards on the brand's night-sky frame.
+   Scope this palette to Home; the calendar, report and all in-apps retain their identity. */
+body:has(.hub-overview){background:radial-gradient(ellipse at 82% 10%,#25465b66,transparent 52%),linear-gradient(160deg,#101d34,#17243d 58%,#10192b);color-scheme:dark}
+.hub-overview{
+ --home-ink:#19304e;--home-muted:#4a617e;--home-border:#c5d4e5;
+ --home-paper:#f4f8fd;--home-paper-warm:#fffaf1;--home-white:#fff;
+ --home-teal:#176c79;--home-blue:#29579f;--home-track:#dce6f0;--home-gold:#785017
+}
+.hub-overview .hub-overview-head{border:1px solid #36536d;border-radius:18px;padding:16px 18px;background:radial-gradient(circle at 94% 10%,#38687988,transparent 57%),linear-gradient(120deg,#172b47,#203951)}
+.hub-overview .hub-overview-head .eyebrow{color:#a7e7f3}
+.hub-overview .hub-overview-head h1{color:#f6fbff}
+.hub-overview .hub-overview-head p{color:#c5d8ec}
+.hub-overview .hub-dashboard-card{color:var(--home-ink);background:var(--home-paper);border-color:var(--home-border);box-shadow:0 8px 24px #07102040}
+.hub-overview .hub-today-strip{background:linear-gradient(115deg,#e5f6f7,#f1f8ff);border-color:#b8d9df}
+.hub-overview .hub-today-strip h2{color:#155f6a}
+.hub-overview .hub-today-strip p,.hub-overview .hub-plan-brief{color:var(--home-ink)}
+.hub-overview .hub-today-plan>span{background:#cbebed;color:#265866}
+.hub-overview .hub-plan-brief time{color:#315d96}
+.hub-overview .hub-plan-brief small{color:#7a4d14}
+.hub-overview .hub-plan-brief.hub-cancel{opacity:1;color:#65738a}
+.hub-overview .hub-plan-brief.hub-cancel time{color:#65738a}
+.hub-overview .hub-period,.hub-overview .hub-muted,.hub-overview .hub-empty,.hub-overview .hub-study-days,.hub-overview .hub-dashboard-card .hint{color:var(--home-muted)}
+.hub-overview .hub-study-days b,.hub-overview .hub-dashboard-card h2,.hub-overview .hub-dashboard-card h3{color:var(--home-ink)}
+.hub-overview .hub-time-grid>div{background:#e3f3f4;border:1px solid #c4e3e7}
+.hub-overview .hub-time-grid>div+div{background:#e7effc;border-color:#ccdcf6}
+.hub-overview .hub-time-grid small{color:#345b69}
+.hub-overview .hub-time-grid>div+div small{color:#3b5c8c}
+.hub-overview .hub-time-grid strong{color:var(--home-teal)}
+.hub-overview .hub-time-grid>div+div strong{color:var(--home-blue)}
+.hub-overview .hub-chart-legend,.hub-overview .hub-graph-day{color:var(--home-muted)}
+.hub-overview .hub-chart-legend i,.hub-overview .hub-track i{background:#198494}
+.hub-overview .hub-chart-legend span:nth-child(2) i,.hub-overview .hub-track.estimate i{background:#396ec7}
+.hub-overview .hub-track{background:#dce8ed}
+.hub-overview .hub-track.estimate{background:#dfe8f8}
+.hub-overview .hub-track.hub-no-record,.hub-overview .hub-track.hub-failed,.hub-overview .hub-track.hub-future{background:none}
+.hub-overview .hub-track.hub-no-record i,.hub-overview .hub-track.hub-failed i{background:none;color:#59718b}
+.hub-overview .hub-graph-bars{border-color:#bccadd}
+.hub-overview .hub-graph-day small{color:#506581}
+.hub-overview .hub-graph-day.hub-future{opacity:1;color:#586c82}
+.hub-overview .hub-graph-day.hub-future small{color:#586c82}
+.hub-overview .hub-graph-day:hover,.hub-overview .hub-graph-day:focus-visible{background:#dce9f8;outline-color:#29579f}
+.hub-overview .hub-divider{border-color:#d7e1ed}
+.hub-overview .hub-subject-list>div{background:#fff;border:1px solid #dbe5f0}
+.hub-overview .hub-subject-list span{color:var(--home-muted)}
+.hub-overview .hub-month-overview{background:var(--home-paper-warm);border-color:#e9dac3}
+.hub-overview .hub-metric-table{background:#fff;border:1px solid #e7dfd1;border-collapse:separate;border-spacing:0}
+.hub-overview .hub-metric-table th,.hub-overview .hub-metric-table td{border-color:#e7e2d9;color:var(--home-ink)}
+.hub-overview .hub-metric-table thead th{background:#f2e7d6;color:#634d31;font-weight:700}
+.hub-overview .hub-metric-table tbody th{color:#465972}
+.hub-overview .hub-reward-summary{background:#fff0d4;border-color:#e6c88e}
+.hub-overview .hub-reward-summary h3,.hub-overview .hub-reward-summary b{color:#704712}
+.hub-overview .hub-reward-summary span,.hub-overview .hub-reward-summary .hint{color:#655137}
+.hub-overview .hub-recent-row{background:#fff;border-color:#d5e1ee;color:var(--home-ink)}
+.hub-overview .hub-recent-row:hover{background:#e8f1fc}
+.hub-overview .hub-recent-row:focus-visible{outline-color:#29579f}
+.hub-overview .hub-recent-row time,.hub-overview .hub-recent-row>span:last-child{color:var(--home-muted)}
+.hub-overview .hub-recent-source{color:#176c79}
+.hub-overview .hub-recent-row b{color:#315da1}
+.hub-overview .hub-disclaimer{color:#d4dfed}
+.hub-overview .hub-app-strip a{background:#e6eef9;border-color:#c7d6e8;color:#203b5e;box-shadow:0 4px 12px #070e2155}
+.hub-overview .hub-app-strip a:hover{background:#fff}
+.hub-overview .hub-app-strip a:focus-visible{outline-color:#79cbe8}
+@media(min-width:768px){.hub-overview .hub-overview-head{padding:20px 23px}}

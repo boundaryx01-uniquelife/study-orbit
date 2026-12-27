@@ -1,0 +1,140 @@
+/* ORBIT product shell: one palette for the main app and integrated hub.
+ * Standalone learning apps deliberately do not import this stylesheet. */
+.orbit-product{
+ --orbit-night:#101b30;--orbit-night-raised:#1b3049;
+ --orbit-paper:#f4f8fd;--orbit-white:#ffffff;--orbit-ivory:#fffaf1;
+ --orbit-ink:#19304e;--orbit-muted:#4a617e;--orbit-border:#c5d4e5;--orbit-line:#d9e3ef;
+ --orbit-aqua:#64cdeb;--orbit-teal:#176c79;--orbit-cobalt:#29579f;
+ --orbit-teal-soft:#e3f3f4;--orbit-blue-soft:#e7effc;
+ --orbit-gold:#704712;--orbit-gold-soft:#fff0d4;
+ --orbit-success:#216445;--orbit-success-soft:#e4f4e9;
+ --orbit-danger:#962e45;--orbit-danger-soft:#fce9ed;
+ --orbit-radius:18px;
+ color-scheme:dark;color:#eef5ff;
+ background:radial-gradient(ellipse at 82% 10%,#25465b66,transparent 52%),linear-gradient(160deg,#101d34,#17243d 58%,#10192b);
+}
+.orbit-product button,.orbit-product a{transition:background-color .15s,border-color .15s}
+.orbit-product button:focus-visible,.orbit-product a:focus-visible,.orbit-product summary:focus-visible{outline:2px solid #64cdeb;outline-offset:3px}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog){--text:var(--orbit-ink);--muted:var(--orbit-muted);--line:var(--orbit-border);--mint:var(--orbit-teal);--blue:var(--orbit-cobalt);--amber:var(--orbit-gold);--red:var(--orbit-danger);color:var(--orbit-ink);color-scheme:light;background:var(--orbit-paper);border:1px solid var(--orbit-border);border-radius:var(--orbit-radius);box-shadow:0 6px 20px #07102030}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) :is(button,a,summary):focus-visible{outline-color:var(--orbit-cobalt)}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) :is(.muted,.hint,.tiny,.fine,.small){color:var(--orbit-muted)}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) a:not(.primary):not(.secondary):not(.ghost){color:var(--orbit-cobalt)}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) :is(input:not([type=checkbox]):not([type=radio]),select,textarea){background:var(--orbit-white);border:1px solid #b9cce0;color:var(--orbit-ink);color-scheme:light}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) :is(input,textarea)::placeholder{color:#667b92}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) select option{background:white;color:var(--orbit-ink)}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) :is(.primary,.secondary,.ghost){text-decoration:none}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) .primary{background:var(--orbit-aqua);border:1px solid #48b9dc;color:#10364e;box-shadow:none;border-radius:12px}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) .secondary{background:var(--orbit-blue-soft);border:1px solid #cbdcf3;color:var(--orbit-cobalt);box-shadow:none;border-radius:12px}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) .ghost{background:transparent;border:1px solid #c2d1e3;color:var(--orbit-cobalt);border-radius:10px}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) .danger{background:var(--orbit-danger-soft);border:1px solid #e5b0ba;color:var(--orbit-danger);border-radius:12px}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) :is(.stat,.goal-card,.task-card,.book-card,.history-card,.memory-card,.memory-book-row){background:var(--orbit-white);border-color:var(--orbit-line);color:var(--orbit-ink)}
+.orbit-product :is(.panel,.card,.hero:not(header),dialog) :is(.pill,.tag,.badge){background:var(--orbit-blue-soft);color:var(--orbit-cobalt)}
+.orbit-product .notice{color:#f8dda8}
+.orbit-product :is(.card,.panel,.hero:not(header),dialog) .notice{color:var(--orbit-gold)}
+/* Original ORBIT: keep the planet illustration and navigation; remove dark-on-dark cards. */
+body.orbit-core::before{top:0;opacity:.30;background:linear-gradient(180deg,#101b3070,#101b30),url(/img/orbit-bg.webp) center top/cover no-repeat}
+.orbit-core #appShell{background:#101b3070;border-color:#3c536c;backdrop-filter:none}
+.orbit-core #appShell>header.hero{background:linear-gradient(115deg,#172b4788,#24445b88);border-color:#3c536c}
+.orbit-core #appShell>header.hero h1{color:#f4f8fd}
+.orbit-core #appShell>header.hero .eyebrow{color:#a7e7f3}
+.orbit-core #appShell>header.hero .subtitle{color:#c5d8ec}
+.orbit-core .panel.light{background:var(--orbit-paper);color:var(--orbit-ink)}
+.orbit-core .panel .section-title h2,.orbit-core .panel .section-title h3{color:var(--orbit-ink)}
+.orbit-core :is(.panel,dialog) .label,.orbit-core :is(.panel,dialog) label{color:var(--orbit-muted)}
+.orbit-core :is(.panel,dialog) :is(.log-row,.archive-stats>div,.stat){background:#e8f1f9;border-color:var(--orbit-line)}
+.orbit-core :is(.panel,dialog) :is(.timer-status,.shelf-meta span,.archive-stats span,.log-details summary,.log-details summary span){color:var(--orbit-muted)}
+.orbit-core :is(.panel,dialog) :is(.log-details,.daily-row){border-color:var(--orbit-line)}
+.orbit-core .panel :is(.progress,.subject-track){background:#dce6f0}
+.orbit-core .panel .progress span{background:linear-gradient(90deg,#198494,#396ec7)}
+.orbit-core .panel .subject-track span{background:linear-gradient(90deg,#198494,#396ec7)}
+.orbit-core .panel .goal-check:before{border-color:#9eb6cc}
+.orbit-core .panel .goal-card.done,.orbit-core .panel .task-card.done{opacity:1;background:#e4f4e9;color:#216445}
+.orbit-core .panel .goal-card.done .goal-check:before{background:#93d8ae;border:0}
+.orbit-core .panel .report-switch .active{background:var(--orbit-aqua);color:#10364e;border-color:#48b9dc}
+.orbit-core .panel :is(.memory-type,.memory-status.reviewed){background:#e7effc;color:#29579f}
+.orbit-core .panel .memory-status.solved{background:var(--orbit-success-soft);color:var(--orbit-success)}
+.orbit-core .panel .memory-status{background:#e8eff6;color:#435b77}
+.orbit-core .panel .memory-type{background:var(--orbit-gold-soft);color:var(--orbit-gold)}
+.orbit-core :is(.panel,dialog) .form-msg.error{background:var(--orbit-danger-soft);color:var(--orbit-danger);border-color:#e5b0ba}
+.orbit-core :is(.panel,dialog) .form-msg.info{background:var(--orbit-blue-soft);color:var(--orbit-cobalt);border-color:#c9daf0}
+.orbit-core .panel a:is(.primary,.secondary).wide{display:flex;align-items:center;justify-content:center;width:100%;min-height:44px;white-space:normal;text-decoration:none}
+.orbit-core .panel #rewardHubSummary{display:block;margin:9px 0 12px;color:var(--orbit-ink);line-height:1.5}
+.orbit-core .side-apps a{background:#e6eef9;color:#203b5e;border:1px solid #c5d4e5;border-radius:12px;box-shadow:none}
+.orbit-core .side-apps a:hover{background:#fff;color:#29579f}
+.orbit-core .tabbar{background:#122139f5;border-color:#3b526b;border-radius:16px}
+.orbit-core .tabbar button{color:#bcd1e8}
+.orbit-core .tabbar .active{color:#e4fbff;background:#244b5c;border-radius:14px;box-shadow:inset 0 0 0 1px #4d8290}
+.orbit-core #toast{background:#19334d;color:#f4f8fd}
+@media(min-width:900px){.orbit-core .tabbar{border-radius:0}.orbit-core #appShell{border-radius:24px}}
+/* Integrated hub: same surfaces for calendar, reports, inputs, rewards. */
+.orbit-hub .shell>header{color:#eaf3fc;border-color:#3b526b}
+.orbit-hub .shell>header .back,.orbit-hub .shell>header .brand em{color:#a7e7f3}
+.orbit-hub .shell>header .brand span{color:#bfd2e7}
+.orbit-hub #nav{background:#122139f5;border-color:#3b526b}
+.orbit-hub #nav button{color:#bcd1e8}
+.orbit-hub #nav button.active{background:#244b5c;color:#e4fbff}
+.orbit-hub #app>.eyebrow{color:#a7e7f3}
+.orbit-hub #app>h1{color:#f4f8fd}
+.orbit-hub .hero:not(header){background:linear-gradient(115deg,#e5f6f7,#f1f8ff);border-color:#b8d9df}
+.orbit-hub :is(.card,.hero:not(header)) :where(button:not(.primary):not(.ghost):not(.hub-graph-day):not(.hub-recent-row)){background:#edf3fa;border:1px solid #c5d4e5;color:#28486e}
+.orbit-hub :is(.card,.hero:not(header)) :where(button[aria-pressed=true]),.orbit-hub .seg button.active{background:#d5edf0;color:#176c79;border-color:#91c8cf}
+.orbit-hub :is(.card,.hero:not(header)) button:disabled{opacity:.5}
+.orbit-hub :is(.card,.hero:not(header)) :is(.kicker,.date,.cal-record-clock){color:var(--orbit-cobalt)}
+.orbit-hub :is(.card,.hero:not(header)) :is(.stat,.reward-pending,.schedule,.schedule-guide,.cal-plan-row,.cal-study-row,.cal-other-row,.cal-summary-assessment,.cal-summary-reward,.cal-detail-totals>div,.cal-month-activity){background:#fff;border-color:var(--orbit-line);color:var(--orbit-ink)}
+.orbit-hub :is(.card,.hero:not(header)) .stat b{color:var(--orbit-teal)}
+.orbit-hub :is(.card,.hero:not(header)) .entry{border-color:var(--orbit-line)}
+.orbit-hub :is(.card,.hero:not(header)) .bar{background:#dce6f0}
+.orbit-hub :is(.card,.hero:not(header)) .reward-pending{background:var(--orbit-gold-soft);color:var(--orbit-gold);border-color:#e6c88e}
+.orbit-hub .reward-pending b,.orbit-hub .reward-balance,.orbit-hub .frozen{color:var(--orbit-teal)}
+.orbit-hub .reward-canceled{color:#5c6d84}
+.orbit-hub .card .pill{background:var(--orbit-blue-soft);color:var(--orbit-cobalt)}
+.orbit-hub .card .tag.warn{background:var(--orbit-gold-soft);color:var(--orbit-gold)}
+.orbit-hub .card .tag.ok{background:var(--orbit-success-soft);color:var(--orbit-success)}
+.orbit-hub .card .schedule small,.orbit-hub .card .schedule-guide ol{color:var(--orbit-muted)}
+.orbit-hub :is(.card,.hero:not(header)) #rewardFeedback:not(:empty){background:var(--orbit-blue-soft);border-color:var(--orbit-border);color:var(--orbit-cobalt)}
+.orbit-hub #rewardFeedback:not(:empty){background:#e3f3f4;color:#176c79;border-color:#b7d7dc}
+.orbit-hub #rewardFeedback.error:not(:empty){background:var(--orbit-danger-soft);color:var(--orbit-danger);border-color:#e5b0ba}
+.orbit-hub #month,.orbit-hub #ruleForm input:not([type=checkbox]),.orbit-hub #moveForm input:not([type=checkbox]),.orbit-hub #ruleForm select,.orbit-hub #moveForm select,.orbit-hub .pickup-settings select,.orbit-hub .reward-number{background:#fff;color:var(--orbit-ink);color-scheme:light;border-color:#b9cce0}
+.orbit-hub .card #ruleForm fieldset,.orbit-hub .card #ruleForm fieldset label,.orbit-hub .schedule-weekdays{border-color:#b9cce0;color:var(--orbit-muted)}
+.orbit-hub .card #ruleForm fieldset label:has(input:checked){background:#d5edf0;border-color:#91c8cf;color:#176c79}
+.orbit-hub .card input[type=checkbox]{accent-color:#198494}
+.orbit-hub .card .pickup-occurrence,.orbit-hub .card .pickup-preview,.orbit-hub .card .pickup-enabled{color:var(--orbit-gold)}
+.orbit-hub .cal-board{background:var(--orbit-paper);color:var(--orbit-ink)}
+.orbit-hub .cal-board .cal-weekdays{color:var(--orbit-muted)}
+.orbit-hub .cal-board .cal-weekdays span:nth-last-child(-n+2){color:#a13349}
+.orbit-hub .cal-board .cal-cell,.orbit-hub .cal-board .cal-week-day{background:#fff;color:var(--orbit-ink);border:1px solid #d5e1ee}
+.orbit-hub .cal-board .cal-selected{background:#e3f3f4;border-color:#318b96;box-shadow:inset 0 0 0 1px #318b96}
+.orbit-hub .cal-board .cal-today .cal-date-num{color:var(--orbit-teal)}
+.orbit-hub .cal-board .cal-week-label{background:#fff0d4;color:var(--orbit-gold)}
+.orbit-hub .cal-board .cal-week-records .cal-week-label{background:#e3f3f4;color:var(--orbit-teal)}
+.orbit-hub .cal-board .cal-week-times>span{background:#e3f3f4;color:var(--orbit-teal)}
+.orbit-hub .cal-board .cal-week-times .cal-week-estimate{background:#e7effc;color:var(--orbit-cobalt)}
+.orbit-hub .cal-board .cal-week-day .cal-date-head{border-color:var(--orbit-line)}
+.orbit-hub .cal-board .cal-subject-more,.orbit-hub .cal-board .cal-week-empty{color:var(--orbit-muted)}
+.orbit-hub .cal-details .cal-plan-row{border-left-color:#d49744}
+.orbit-hub .cal-details .cal-canceled{border-left-color:#8795a6;color:#566a83}
+.orbit-hub .cal-details .cal-study-row{border-left-color:#31919b}
+.orbit-hub .cal-details .cal-other-row{border-left-color:#396ec7}
+.orbit-hub .cal-details .cal-tag{background:#e7effc;color:var(--orbit-cobalt)}
+.orbit-hub .cal-details .cal-tag.cal-record{background:#e3f3f4;color:var(--orbit-teal)}
+.orbit-hub .cal-details .cal-total-primary strong{color:var(--orbit-teal)}
+.orbit-hub .cal-details .cal-total-secondary strong{color:var(--orbit-cobalt)}
+.orbit-hub .cal-details .cal-day-section,.orbit-hub .cal-details .cal-record-details{border-color:var(--orbit-line)}
+.orbit-hub .cal-errors{background:var(--orbit-gold-soft);color:var(--orbit-gold);border-color:#e6c88e}
+.orbit-hub .cal-errors button{background:#fff;color:var(--orbit-gold);border-color:#e6c88e}
+/* Keep the homepage's semantic color distinctions. */
+.orbit-hub .hub-overview .hub-dashboard-card{color:var(--home-ink);background:var(--home-paper);border-color:var(--home-border)}
+.orbit-hub .hub-overview .hub-today-strip{background:linear-gradient(115deg,#e5f6f7,#f1f8ff);border-color:#b8d9df}
+.orbit-hub .hub-overview .hub-month-overview{background:var(--home-paper-warm);border-color:#e9dac3}
+.orbit-hub .hub-overview .hub-app-strip a{background:#e6eef9;color:#203b5e;border-color:#c7d6e8}
+@media(prefers-reduced-motion:reduce){.orbit-product *{transition:none}}
+.orbit-hub .hub-overview .hub-dashboard-card{color-scheme:light}
+.orbit-core .primary{background:var(--orbit-aqua);border:1px solid #48b9dc;color:#10364e;box-shadow:none;border-radius:12px;text-decoration:none}
+.orbit-core .secondary{background:var(--orbit-blue-soft);border:1px solid #cbdcf3;color:var(--orbit-cobalt);box-shadow:none;border-radius:12px}
+/* Gold keeps its established meaning throughout the reward surfaces. */
+.orbit-hub #app .reward-hero{background:linear-gradient(115deg,#fffaf1,#fff0d4);border-color:#e6c88e}
+.orbit-hub #app .reward-hero .stat b{color:var(--orbit-gold)}
+.orbit-hub #app .card .reward-pending{background:var(--orbit-gold-soft);color:var(--orbit-gold);border-color:#e6c88e}
+.orbit-hub #app .card .cal-month-activity{background:transparent;color:var(--orbit-teal)}
+.orbit-hub .card .pickup-weekdays,.orbit-hub .card .pickup-weekdays label{border-color:#b9cce0}
+.orbit-hub .card .pickup-weekdays label:has(input:checked){background:#d5edf0;border-color:#91c8cf;color:#176c79}

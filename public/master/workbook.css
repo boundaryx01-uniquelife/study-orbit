@@ -34,4 +34,4 @@
 .wb-sources{font-size:11px;color:#4c6080;overflow-wrap:anywhere;line-height:1.55}.wb-sources a{text-decoration:underline}
 @media print{.wb-print .wb-sources{font-size:9pt;break-inside:avoid-page}}
 
-@media print{html,body,.master-light,.master-light .shell{background:#fff!important;color:#111!important;color-scheme:light!important}.wb-check-print-start{break-before:page}@page{background:#fff}}
+@media print{html,body,.master-light,.master-light .shell{background:#fff!important;color:#111!important;color-scheme:light!important}.wb-check-print-start{break-before:auto;break-after:avoid-page}@page{background:#fff}}

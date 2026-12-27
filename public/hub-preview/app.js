@@ -15,7 +15,7 @@ const weekdays=['일','월','화','수','목','금','토'];
 const minutes=s=>Math.round(s/60);
 const notice=(s)=>`<p role="alert" class="notice">${esc(s)}</p>`;
 let ctx;
-try{ctx=await accountContext();accountGuard()}catch(e){nav.hidden=true;unavailable(root,e);throw e}
+try{ctx=await accountContext();accountGuard()}catch(e){nav.hidden=true;unavailable(root,e);root.querySelector('a').href='/?view=today';throw e}
 if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 시안';await import('../trial/hub-app.js')}else{
  document.querySelector('.preview').textContent='운영 학습 기록';
  let view=['home','report','schedule','reward','calendar'].includes(location.hash.slice(1))?location.hash.slice(1):'home',month=kstDay(Date.now()).slice(0,7),showPast=false,seq=0,schedule=null;
@@ -30,7 +30,8 @@ if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 �
   if(saved&&uuid.test(saved.p_request_id)&&uuid.test(saved.p_character_id)&&Number.isInteger(saved.p_minutes)&&saved.p_minutes>=1&&saved.p_minutes<=600&&typeof saved.p_memo==='string'&&saved.p_memo.length<=80&&/^\d{4}-\d{2}-\d{2}$/.test(saved.p_used_on))rewardUse=saved;
  }catch{}
  function setRewardUse(body){rewardUse=body;try{if(body)sessionStorage.setItem(rewardUseKey,JSON.stringify(body));else sessionStorage.removeItem(rewardUseKey)}catch{}}
- nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{view=b.dataset.view;history.replaceState(null,'','#'+view);render();scrollTo(0,0)});
+ nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{if(b.dataset.view==='study'){location.href='/?view=today';return}view=b.dataset.view;history.replaceState(null,'','#'+view);render();scrollTo(0,0)});
+ document.querySelector('.galaxy-brand')?.addEventListener('click',e=>{e.preventDefault();nav.querySelector('[data-view=home]').click()});
  // RLS is primary. Explicit owner filtration additionally protects accidental
  // broad read permissions and makes each page's requested scope visible.
  async function rows(table,query='select=*',order='created_at.desc,id.asc'){
@@ -145,10 +146,12 @@ if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 �
   const today=kstDay(Date.now()),range=dashboardRange(today),args={...calendarData,start:range.start,end:range.end};
   let byDay;
   try{byDay=buildCalendar(args)}catch(e){if(!args.schedule)throw e;calendarErrors.schedule=e?.message||'일정 형식 오류';calendarData.schedule=null;byDay=buildCalendar({...args,schedule:null})}
+  const currentRules=calendarData.schedule?.rules||[];
+  for(const day of Object.values(byDay))day.planned=day.planned.map(o=>({...o,pickupAlerts:pickupRemindersForOccurrence(o,currentRules)}));
   root.innerHTML=dashboardMarkup(dashboardSummary(byDay,today,calendarErrors),calendarErrors);
   root.querySelectorAll('[data-hub-date]').forEach(b=>b.onclick=()=>{
    calendarFocus=b.dataset.hubDate;calendarMode='week';view='calendar';history.replaceState(null,'','#calendar');
-   nav.querySelectorAll('button').forEach(tab=>tab.classList.toggle('active',tab.dataset.view===view));
+   nav.querySelectorAll('button').forEach(tab=>tab.classList.toggle('active',tab.dataset.view===(view==='schedule'?'calendar':view)));
    showCalendar(true);
   });
  }
@@ -279,7 +282,7 @@ if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 �
   root.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{if(fixed)return;const o=occ.find(x=>x.key===b.dataset.move);const slot=root.querySelector('#moveSlot');slot.innerHTML=`<form id="moveForm"><h3>보강 · ${esc(o.title)}</h3><label>날짜<input required name="date" type="date" value="${esc(o.date)}"></label><div class="schedule-field-pair"><label>시작<input required name="start" type="time" value="${esc(o.start)}"></label><label>종료<input required name="end" type="time" value="${esc(o.end)}"></label></div><button class="primary">보강 저장</button><p id="moveError" role="alert"></p></form>`;slot.scrollIntoView({behavior:'smooth'});slot.querySelector('form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);if(f.get('start')>=f.get('end')){slot.querySelector('#moveError').textContent='종료 시간은 시작 시간보다 늦어야 합니다.';return}mutateSchedule(s=>{s.exceptions=s.exceptions.filter(x=>x.key!==o.key);s.exceptions.push({key:o.key,status:'moved',date:f.get('date'),start:f.get('start'),end:f.get('end')})})}})
  }
  async function render(){
-  const current=++seq;nav.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));root.innerHTML='<section class="card"><p>계정 기록을 불러오는 중…</p></section>';
+  const current=++seq;nav.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.view===(view==='schedule'?'calendar':view)));root.innerHTML='<section class="card"><p>계정 기록을 불러오는 중…</p></section>';
   try{if(view==='report')await report(current);if(view==='reward')await rewards(current);if(view==='schedule')await loadSchedule(current);if(view==='calendar'||view==='home')await loadCalendar(current)}catch(e){if(current===seq)root.innerHTML=notice(e.message)+'<button id="retry">다시 확인</button>';root.querySelector('#retry')?.addEventListener('click',render)}
  }
  render();

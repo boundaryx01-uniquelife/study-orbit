@@ -122,16 +122,17 @@ try{
  const capture=async(name,width,section)=>{
   await page.setViewportSize({width,height:900});await page.evaluate(()=>window.scrollTo(0,0));await page.waitForTimeout(120);assert(await noOverflow(page),name+' overflow at '+width);
   if(process.env.ORBIT_THEME_QA_DIR)await page.screenshot({path:process.env.ORBIT_THEME_QA_DIR+'/'+name+'-'+width+'.png',fullPage:true});
+  const bodyScheme=await page.locator('body').evaluate(el=>getComputedStyle(el).colorScheme);assert.equal(bodyScheme,'light',name+' canvas must be light');
   const observed=await page.locator(section).first().evaluate(el=>{const c=getComputedStyle(el);return {background:c.backgroundColor,foreground:c.color,scheme:c.colorScheme}});
   console.log(name,width,observed);assert(observed.scheme.includes('light'),name+' foreground must have light surfaces');
  };
- await page.goto(base+'/');await page.locator('a[href="/hub-preview/#calendar"]').first().waitFor({timeout:15000});
+ await page.goto(base+'/');await page.locator('.hub-dashboard').waitFor({timeout:15000});assert.match(page.url(),/hub-preview/);await page.locator('#nav [data-view=study]').click();await page.locator('#addGoal').waitFor({timeout:15000});
  for(const view of (process.env.SKIP_CORE?[]:['today','study','books','report','archive'])){
   await page.locator('[data-screen="'+view+'"]').click();await page.locator('#screen .panel').first().waitFor();
   for(const width of [390,1440])await capture('core-'+view,width,'#screen .panel');
  }
  for(const [view,selector] of [['home','.hub-dashboard'],['calendar','.cal-board'],['report','.hero'],['schedule','#ruleForm'],['reward','.reward-hero']]){
-  if(view==='home')await page.goto(base+'/hub-preview/#home');else await page.locator('#nav [data-view='+view+']').click();await page.locator(selector).first().waitFor();
+  if(view==='home')await page.goto(base+'/hub-preview/#home');else if(view==='schedule'){await page.locator('#nav [data-view=calendar]').click();await page.locator('#calendarScheduleTop').click();}else await page.locator('#nav [data-view='+view+']').click();await page.locator(selector).first().waitFor();
   if(view==='calendar')await page.locator('[data-calendar-day="'+today+'"]').click();
   for(const width of [360,768,1440])await capture('hub-'+view,width,view==='home'?'.hub-dashboard-card':view==='report'||view==='reward'?'.hero':'.card');if(view==='calendar'){await page.locator('#calendarMonth').click();for(const width of [360,1440])await capture('hub-month',width,'.cal-board')}
  }

@@ -3,6 +3,8 @@ import {orbitSession,readingLog} from '../ledger/core.js';
 import {accountContext,accountGuard,rpc,request,unavailable} from '../shared/session.js';
 import masterData from '../master/data.js';
 import {progressSummary} from '../master/core.js';
+import {buildCalendar} from './calendar-core.js';
+import {calendarMarkup,calendarPeriod,shiftCalendarDate} from './calendar-view.js';
 const root=document.querySelector('#app'),nav=document.querySelector('#nav');
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const title=(k,h,t)=>`<div class="eyebrow">${k}</div><h1>${h}</h1><p class="hint">${t}</p>`;
@@ -13,8 +15,8 @@ let ctx;
 try{ctx=await accountContext();accountGuard()}catch(e){nav.hidden=true;unavailable(root,e);throw e}
 if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 시안';await import('../trial/hub-app.js')}else{
  document.querySelector('.preview').textContent='운영 학습 기록';
- let view=['report','schedule','reward'].includes(location.hash.slice(1))?location.hash.slice(1):'report',month=kstDay(Date.now()).slice(0,7),showPast=false,seq=0,schedule=null;
- let working=false;
+ let view=['report','schedule','reward','calendar'].includes(location.hash.slice(1))?location.hash.slice(1):'report',month=kstDay(Date.now()).slice(0,7),showPast=false,seq=0,schedule=null;
+ let working=false,calendarMode='month',calendarFocus=kstDay(Date.now()),calendarData=null,calendarErrors={};
  // A use request is retained across refresh and replayed unchanged until the
  // server acknowledges it. An uncertain response must never generate a new ID.
  const rewardUseKey='orbit-reward-use-v1:'+ctx.owner;
@@ -49,11 +51,11 @@ if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 �
   root.innerHTML=title('WEEKLY REVIEW','한 주의 학습 궤도','실제 계정 기록만 표시합니다. 다른 앱 활동·보상은 공부 시간에 포함하지 않습니다.')+
   (problems.length?notice(problems.join(' / ')+' · 연결되지 않은 항목은 합산하지 않습니다.'):'')+
   `<section class="hero"><div class="row"><span class="kicker">${from} ~ ${to}</span><span class="badge">동요일 비교</span></div><div class="grid"><div class="stat"><b>${m?minutes(c.measured)+'분':'연결 안 됨'}</b><span>MASTER 활동 추정</span></div><div class="stat"><b>${m?(compare.delta>=0?'+':'')+minutes(compare.delta)+'분':'—'}</b><span>전주 대비 증감</span></div></div><div class="seg"><button id="cur" class="${showPast?'':'active'}">이번 주</button><button id="prev" class="${showPast?'active':''}">전주</button></div><p class="hint">ORBIT 기록 ${value(1)?minutes(c.manualSeconds)+'분':'연결 안 됨'} (수동·현재 타이머 기록; 시간 구간 검증 전 합산 제외)</p><div class="spark">${Object.entries(c.days).map(([k,v])=>`<div><i style="height:${Math.max(2,Math.round(v/max*70))}px"></i>${k.slice(8)}일</div>`).join('')}</div></section>
-  <div class="layout"><section class="card"><h2>과목별 학습 비중</h2>${sorted.map(([k,v])=>`<div class="subline"><span>${esc(k)}</span><strong>${Math.round(v/c.measured*100)}% · ${minutes(v)}분</strong></div><div class="bar"><span style="width:${v/c.measured*100}%"></span></div>`).join('')||'<p class="hint">활동 추정 기록이 없습니다.</p>'}<h3>별도 기록</h3>${Object.entries(c.manual).map(([k,v])=>`<div class="entry row"><span>${esc(k)}</span><b>${minutes(v)}분</b></div>`).join('')||'<p class="hint">수동 기록이 없습니다.</p>'}<p class="hint">과목 비중만으로 편향을 판정하지 않습니다.</p></section>
+  <section class="card"><h2>월간·주간 학습 달력</h2><p class="hint">학원 예정 일정과 실제 기록을 날짜별로 확인하세요.</p><a href="#calendar" data-open-calendar>학습 달력 열기 ↗</a></section><div class="layout"><section class="card"><h2>과목별 학습 비중</h2>${sorted.map(([k,v])=>`<div class="subline"><span>${esc(k)}</span><strong>${Math.round(v/c.measured*100)}% · ${minutes(v)}분</strong></div><div class="bar"><span style="width:${v/c.measured*100}%"></span></div>`).join('')||'<p class="hint">활동 추정 기록이 없습니다.</p>'}<h3>별도 기록</h3>${Object.entries(c.manual).map(([k,v])=>`<div class="entry row"><span>${esc(k)}</span><b>${minutes(v)}분</b></div>`).join('')||'<p class="hint">수동 기록이 없습니다.</p>'}<p class="hint">과목 비중만으로 편향을 판정하지 않습니다.</p></section>
   <section class="card"><h2>인앱 학습 성과</h2><div class="entry row"><span>MASTER 응답 문항</span><span class="tag">${m?(c.modules.master?.items||0)+'개':'—'}</span></div><div class="entry row"><span>북리더 완독</span><span class="tag">${value(2)?(c.modules.bookleader?.books||0)+'권':'—'}</span></div><div class="entry row"><span>북리더 읽은 쪽</span><span class="tag">${value(2)?(c.modules.bookleader?.pages||0)+'쪽':'—'}</span></div><div class="entry row"><span>VOCA 대결 (계정 전체)</span><span class="tag">${battles?battles.length+'회':'—'}</span></div><p class="hint">VOCA 참여자별 학습 시간은 표시하지 않습니다. 북리더 과거 기록 시각은 독서 시간이 아닙니다.</p></section></div>
   <section class="card"><h2>MASTER 1단원</h2><p>${progress?'개념 확인 '+progress.learned+'/'+progress.total+' · 시간차 독립 검증 '+progress.verified+'/'+progress.total:'연결 안 됨'}</p><p class="hint">응답과 실제 이해도를 구분합니다. 시간은 최근 조작과 활성 화면을 기준으로 추정하며 독립 검증은 개인 학습 지표입니다.</p><a href="../master/">MASTER 학습 열기 ↗</a></section>
   <section class="card"><h2>내가 선생님 · 설명 활동</h2><div class="grid"><div class="stat"><b>${teaching?teaching.length+'회':'—'}</b><span>아빠 응시 완료</span></div><div class="stat"><b>${teaching?teaching.reduce((n,h)=>n+int(h.minutesGranted),0)+'분':'—'}</b><span>가르치기 보상 적립</span></div></div>${teaching?.some(h=>h.couponGranted)?'<p class="hint">과거 만점 쿠폰 '+teaching.filter(h=>h.couponGranted).length+'장 (기존 쿠폰함 별도 유지)</p>':''}<p class="hint">아빠 성적·시간은 학습자의 성취도에 합산하지 않습니다. 신규 만점 보상은 통합 자율시간 지갑에 적립됩니다.</p><div class="row wrap"><a href="../master/teach.html">설명 활동 ↗</a><a href="#reward" data-open-reward>보상함 ↗</a></div></section>`;
-  root.querySelector('#cur').onclick=()=>{showPast=false;render()};root.querySelector('#prev').onclick=()=>{showPast=true;render()};root.querySelector('[data-open-reward]')?.addEventListener('click',e=>{e.preventDefault();view='reward';history.replaceState(null,'','#reward');render();scrollTo(0,0)})
+  root.querySelector('#cur').onclick=()=>{showPast=false;render()};root.querySelector('#prev').onclick=()=>{showPast=true;render()};root.querySelector('[data-open-calendar]')?.addEventListener('click',e=>{e.preventDefault();view='calendar';history.replaceState(null,'','#calendar');render();scrollTo(0,0)});root.querySelector('[data-open-reward]')?.addEventListener('click',e=>{e.preventDefault();view='reward';history.replaceState(null,'','#reward');render();scrollTo(0,0)})
  }
  const statusLabel={issued:'사용 가능',requested:'승인 대기',approved:'사용 승인',used:'사용 완료'};
  function setRewardFeedback(message,error=false){rewardFeedback=message;rewardFeedbackError=error;const r=root.querySelector('#rewardFeedback');if(r){r.textContent=message;r.classList.toggle('error',error)}}
@@ -115,28 +117,73 @@ if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 �
   root.querySelectorAll('[data-reward-cancel]').forEach(b=>{b.onclick=()=>{const t=tx.find(x=>x.id===b.dataset.rewardCancel&&x.kind==='use'&&!x.canceled_at);if(!t||!confirm(`${charName(t.character_id)}의 ${int(t.minutes)}분 사용 기록을 취소할까요? 시간이 돌아오고 취소된 내역은 남습니다.`))return;rewardAction(()=>rpc('cancel_voca_ticket_use',{p_use_id:t.id}),'사용을 취소하고 시간을 복구했습니다.')}});
   root.querySelector('#rewardRefresh')?.addEventListener('click',()=>render());
  }
+ // Calendar has only read-only source requests. Missing/malformed responses
+ // remain individually unavailable instead of being counted as zero.
+ async function loadCalendar(seqId){
+  const specs=[
+   ['master',rpc('master_sync',{p_state:{},p_events:[]}),v=>Array.isArray(v?.events),v=>v.events],
+   ['orbit',rows('study_sessions','select=id,subject,mode,started_at,ended_at,minutes,created_at'),Array.isArray,v=>v],
+   ['bookleader',rows('bookleader_logs','select=id,data,created_at,updated_at'),Array.isArray,v=>v],
+   ['voca',rows('voca_battles','select=id,total,played_on,created_at'),Array.isArray,v=>v],
+   ['teaching',rpc('master_teaching_status'),v=>Array.isArray(v?.history),v=>v.history],
+   ['schedule',rpc('orbit_schedule_get'),v=>Array.isArray(v?.rules)&&Array.isArray(v?.exceptions)&&v.frozenByMonth&&typeof v.frozenByMonth==='object'&&!Array.isArray(v.frozenByMonth),v=>v],
+  ];
+  const response=await Promise.allSettled(specs.map(spec=>spec[1]));
+  if(seqId!==seq)return;
+  calendarErrors={};const data={};
+  specs.forEach(([key,,valid,pick],i)=>{const r=response[i];if(r.status==='fulfilled'&&valid(r.value)){data[key]=pick(r.value)}else{calendarErrors[key]=r.status==='rejected'?r.reason?.message||String(r.reason):'응답 형식 오류';data[key]=key==='schedule'?null:[]}});
+  calendarData={events:data.master,sessions:data.orbit,reading:data.bookleader,battles:data.voca,teaching:data.teaching,schedule:data.schedule,curriculum:masterData.curriculum};
+  showCalendar();
+ }
+ function openScheduleFor(target){
+  if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(target))return;
+  month=target;view='schedule';history.replaceState(null,'','#schedule');render();scrollTo(0,0)
+ }
+ function showCalendar(scrollDetail=false){
+  if(!calendarData||view!=='calendar')return;
+  const range=calendarPeriod(calendarMode,calendarFocus),args={...calendarData,...range};
+  let byDay;
+  try{byDay=buildCalendar(args)}
+  catch(e){if(!args.schedule)throw e;calendarErrors.schedule=e?.message||'일정 형식 오류';calendarData.schedule=null;byDay=buildCalendar({...args,schedule:null})}
+  root.innerHTML=calendarMarkup({byDay,focus:calendarFocus,mode:calendarMode,errors:calendarErrors});
+  const change=fn=>{fn();showCalendar()};
+  root.querySelector('#calendarMonth').onclick=()=>change(()=>calendarMode='month');
+  root.querySelector('#calendarWeek').onclick=()=>change(()=>calendarMode='week');
+  root.querySelector('#calendarPrev').onclick=()=>change(()=>calendarFocus=shiftCalendarDate(calendarMode,calendarFocus,-1));
+  root.querySelector('#calendarNext').onclick=()=>change(()=>calendarFocus=shiftCalendarDate(calendarMode,calendarFocus,1));
+  root.querySelector('#calendarToday').onclick=()=>change(()=>calendarFocus=kstDay(Date.now()));
+  root.querySelectorAll('[data-calendar-day]').forEach(b=>b.onclick=()=>{calendarFocus=b.dataset.calendarDay;showCalendar(true)});
+  root.querySelector('#calendarSchedule').onclick=()=>openScheduleFor(calendarFocus.slice(0,7));
+  root.querySelector('#calendarScheduleTop')?.addEventListener('click',()=>openScheduleFor(calendarFocus.slice(0,7)));
+  root.querySelectorAll('[data-calendar-origin]').forEach(b=>b.onclick=()=>openScheduleFor(b.dataset.calendarOrigin));
+  root.querySelector('#calendarRefresh').onclick=()=>render();
+  root.querySelector('#calendarRetry')?.addEventListener('click',render);
+  if(scrollDetail)root.querySelector('#calendarDayDetails')?.scrollIntoView({behavior:'smooth',block:'start'});
+ }
  async function loadSchedule(seqId){schedule=await rpc('orbit_schedule_get');if(seqId===seq)showSchedule()}
  function errorSchedule(s){const el=document.querySelector('#scheduleError');if(el)el.textContent=s}
  async function mutateSchedule(fn){if(working)return;working=true;const current=seq;let data=structuredClone(schedule);try{fn(data);const next=await rpc('orbit_schedule_save',{p_data:data,p_revision:schedule.revision});schedule=next;if(current===seq)showSchedule()}catch(e){if(current===seq)errorSchedule(e.message+' · 변경 사항은 저장되지 않았습니다. 새로고침 후 다시 시도해 주세요.')}finally{working=false}}
  function showSchedule(){
   if(!schedule)return;
   const {rules=[],exceptions=[],frozenByMonth={}}=schedule,frozen=frozenByMonth[month],occ=frozen?frozen.occurrences:expandMonth(month,rules,exceptions),active=occ.filter(x=>x.status!=='cancelled'),fixed=!!frozen;
+  const today=kstDay(Date.now()),effectiveStart=today.slice(0,7)===month?today:month+'-01';
   root.innerHTML=title('MONTHLY PLAN','월별 고정 학원 시간표','주간 수업주기는 자유롭게 설정합니다. 시급한 변동을 반영한 뒤 월별 확정할 수 있습니다.')+
-   `<section class="card"><label>계획 월 <input type="month" id="month" value="${month}"></label><h2>기본 반복 일정</h2>${rules.map(r=>`<div class="entry row"><div><strong>${esc(r.title)}</strong><p class="hint">${esc(r.subject)} · ${r.weekdays.map(x=>weekdays[x]).join('·')} ${esc(r.start)}–${esc(r.end)}</p></div><button data-delete="${esc(r.id)}" ${fixed?'disabled':''}>삭제</button></div>`).join('')||'<p class="hint">등록한 반복 일정이 없습니다. 필요한 경우에만 추가해 주세요.</p>'}
-   <form id="ruleForm"><h3>반복 일정 추가</h3><label>과목<input required name="subject" maxlength="30" placeholder="예: 통합과학"></label><label>수업명<input required name="title" maxlength="80" placeholder="예: 과학 학원"></label><fieldset><legend>반복 요일</legend>${weekdays.map((d,i)=>`<label style="display:inline-flex;align-items:center;gap:4px;margin:5px"><input type="checkbox" name="weekday" value="${i}">${d}</label>`).join('')}</fieldset><div class="row"><label>시작<input required type="time" name="start"></label><label>종료<input required type="time" name="end"></label></div><button class="primary" ${fixed?'disabled':''}>추가</button></form>
+   `<section class="card"><label for="month">계획 월</label><input type="month" id="month" value="${month}"><div class="schedule-guide"><h3>학원 일정 입력 방법</h3><ol><li>과목 · 수업명 · 요일 · 시간을 입력하고 반복 일정 추가</li><li>계획 월을 바꾸어 날짜별 휴강·보강을 조정</li><li>일정이 확정되면 아래 월 확정 버튼을 누르세요. 확정한 월은 바뀌지 않습니다.</li></ol><button type="button" id="scheduleCalendar" class="ghost">학습 달력에서 보기 ↗</button></div><h2>기본 반복 일정</h2>${rules.map(r=>`<div class="entry row"><div><strong>${esc(r.title)}</strong><p class="hint">${esc(r.subject)} · ${r.weekdays.map(x=>weekdays[x]).join('·')} ${esc(r.start)}–${esc(r.end)}${r.validFrom||r.validTo?' · '+esc(r.validFrom||'시작일 미지정')+' ~ '+esc(r.validTo||'종료일 미지정'):''}</p></div><button data-delete="${esc(r.id)}" ${fixed?'disabled':''}>삭제</button></div>`).join('')||'<p class="hint">등록한 반복 일정이 없습니다. 필요한 경우에만 추가해 주세요.</p>'}
+   <form id="ruleForm"><h3>반복 일정 추가</h3><label>과목<input type="text" required name="subject" maxlength="30" placeholder="예: 통합과학"></label><label>수업명<input type="text" required name="title" maxlength="80" placeholder="예: 과학 학원"></label><fieldset class="schedule-weekdays"><legend>반복 요일</legend>${weekdays.map((d,i)=>`<label><input type="checkbox" name="weekday" value="${i}">${d}</label>`).join('')}</fieldset><div class="schedule-field-pair"><label>수업 시작<input required type="time" name="start"></label><label>수업 종료<input required type="time" name="end"></label></div><div class="schedule-field-pair"><label>적용 시작일<input type="date" name="validFrom" value="${effectiveStart}" required></label><label>적용 종료일 (선택)<input type="date" name="validTo"></label></div><p class="hint">적용 시작일부터 반복됩니다. 종료일을 지정하지 않으면 이후에도 반복됩니다.</p><button class="primary" ${fixed?'disabled':''}>추가</button></form>
    <p class="notice">공휴일·학교 일정은 자동으로 휴강 처리하지 않습니다. 아래에서 직접 조정하세요. 예정 시간은 실제 학습 시간과 별개입니다.</p><div class="grid"><div class="stat"><b>${active.length}</b><span>예정·보강 수업</span></div><div class="stat"><b>${occ.length-active.length}</b><span>휴강</span></div></div>${fixed?'<span class="frozen">월 확정됨 · 기존 스냅샷은 유지</span>':'<button id="freeze" class="primary">이 달 일정 확정</button>'}<p class="error" role="alert" id="scheduleError"></p><button id="reloadSchedule">서버에서 새로고침</button></section>
-   <section class="card"><h2>날짜별 일정</h2><div class="list">${occ.map(o=>`<div class="schedule"><div class="titlebar"><div><span class="date">${esc(o.date)} (${weekdays[new Date(o.date+'T12:00:00Z').getUTCDay()]})</span><p><strong>${esc(o.title)}</strong> · ${esc(o.start)}–${esc(o.end)}</p></div><span class="pill">${o.status==='cancelled'?'휴강':o.status==='moved'?'보강':'예정'}</span></div><div class="row wrap"><button data-toggle="${esc(o.key)}" ${fixed?'disabled':''}>${o.status==='planned'?'휴강 처리':'복구'}</button><button data-move="${esc(o.key)}" ${fixed?'disabled':''}>보강 날짜·시간</button></div></div>`).join('')||'<p class="hint">이 달의 일정이 없습니다.</p>'}</div><p id="moveSlot"></p></section>`;
+   <section class="card"><h2>날짜별 일정</h2><p class="hint">이 달의 원래 날짜 기준 · 다른 달로 옮긴 보강 포함. 실제 날짜별 계획은 학습 달력에서 확인하세요.</p><div class="list">${occ.map(o=>`<div class="schedule"><div class="titlebar"><div><span class="date">${esc(o.date)} (${weekdays[new Date(o.date+'T12:00:00Z').getUTCDay()]})</span><p><strong>${esc(o.title)}</strong> · ${esc(o.start)}–${esc(o.end)}</p></div><span class="pill">${o.status==='cancelled'?'휴강':o.status==='moved'?'보강':'예정'}</span></div><div class="row wrap"><button data-toggle="${esc(o.key)}" ${fixed?'disabled':''}>${o.status==='planned'?'휴강 처리':'복구'}</button><button data-move="${esc(o.key)}" ${fixed?'disabled':''}>보강 날짜·시간</button></div></div>`).join('')||'<p class="hint">이 달의 일정이 없습니다.</p>'}</div><p id="moveSlot"></p></section>`;
+  root.querySelector('#scheduleCalendar').onclick=()=>{const now=kstDay(Date.now());calendarFocus=calendarFocus.slice(0,7)===month?calendarFocus:month===now.slice(0,7)?now:month+'-01';calendarMode='month';view='calendar';history.replaceState(null,'','#calendar');render();scrollTo(0,0)};
   root.querySelector('#month').onchange=e=>{if(e.target.value){month=e.target.value;showSchedule()}};
   root.querySelector('#reloadSchedule').onclick=()=>render();
-  root.querySelector('#ruleForm').onsubmit=e=>{e.preventDefault();if(fixed)return;const f=new FormData(e.target),rule={id:crypto.randomUUID(),subject:String(f.get('subject')).trim(),title:String(f.get('title')).trim(),weekdays:f.getAll('weekday').map(Number),start:f.get('start'),end:f.get('end')};if(!rule.subject||!rule.title||!rule.weekdays.length||rule.start>=rule.end){errorSchedule('과목·수업명·요일·시작/종료 시간을 확인해 주세요.');return}mutateSchedule(s=>s.rules.push(rule))};
+  root.querySelector('#ruleForm').onsubmit=e=>{e.preventDefault();if(fixed)return;const f=new FormData(e.target),rule={id:crypto.randomUUID(),subject:String(f.get('subject')).trim(),title:String(f.get('title')).trim(),weekdays:f.getAll('weekday').map(Number),start:f.get('start'),end:f.get('end'),validFrom:f.get('validFrom'),...(f.get('validTo')?{validTo:f.get('validTo')}: {})};if(!rule.subject||!rule.title||!rule.weekdays.length||rule.start>=rule.end||!rule.validFrom||rule.validTo&&rule.validTo<rule.validFrom){errorSchedule('과목·수업명·요일·수업 시간과 적용 기간을 확인해 주세요.');return}mutateSchedule(s=>s.rules.push(rule))};
   root.querySelectorAll('[data-delete]').forEach(b=>b.onclick=()=>{if(fixed||!confirm('반복 일정을 삭제할까요? 확정한 월 기록은 유지됩니다.'))return;mutateSchedule(s=>{s.rules=s.rules.filter(r=>r.id!==b.dataset.delete);s.exceptions=s.exceptions.filter(x=>!x.key.startsWith(b.dataset.delete+':'))})});
   root.querySelector('#freeze')?.addEventListener('click',()=>{if(confirm(month+' 일정을 확정하면 이 달 스냅샷은 변경할 수 없습니다. 확정할까요?'))mutateSchedule(s=>{s.frozenByMonth[month]=freezeMonth(month,s.rules,s.exceptions,new Date().toISOString())})});
   root.querySelectorAll('[data-toggle]').forEach(b=>b.onclick=()=>{if(fixed)return;mutateSchedule(s=>{const found=s.exceptions.find(x=>x.key===b.dataset.toggle);s.exceptions=s.exceptions.filter(x=>x.key!==b.dataset.toggle);if(!found)s.exceptions.push({key:b.dataset.toggle,status:'cancelled'})})});
-  root.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{if(fixed)return;const o=occ.find(x=>x.key===b.dataset.move);const slot=root.querySelector('#moveSlot');slot.innerHTML=`<form id="moveForm"><h3>보강 · ${esc(o.title)}</h3><label>날짜<input required name="date" type="date" value="${esc(o.date)}"></label><div class="row"><label>시작<input required name="start" type="time" value="${esc(o.start)}"></label><label>종료<input required name="end" type="time" value="${esc(o.end)}"></label></div><button class="primary">보강 저장</button><p id="moveError" role="alert"></p></form>`;slot.scrollIntoView({behavior:'smooth'});slot.querySelector('form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);if(f.get('start')>=f.get('end')){slot.querySelector('#moveError').textContent='종료 시간은 시작 시간보다 늦어야 합니다.';return}mutateSchedule(s=>{s.exceptions=s.exceptions.filter(x=>x.key!==o.key);s.exceptions.push({key:o.key,status:'moved',date:f.get('date'),start:f.get('start'),end:f.get('end')})})}})
+  root.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>{if(fixed)return;const o=occ.find(x=>x.key===b.dataset.move);const slot=root.querySelector('#moveSlot');slot.innerHTML=`<form id="moveForm"><h3>보강 · ${esc(o.title)}</h3><label>날짜<input required name="date" type="date" value="${esc(o.date)}"></label><div class="schedule-field-pair"><label>시작<input required name="start" type="time" value="${esc(o.start)}"></label><label>종료<input required name="end" type="time" value="${esc(o.end)}"></label></div><button class="primary">보강 저장</button><p id="moveError" role="alert"></p></form>`;slot.scrollIntoView({behavior:'smooth'});slot.querySelector('form').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);if(f.get('start')>=f.get('end')){slot.querySelector('#moveError').textContent='종료 시간은 시작 시간보다 늦어야 합니다.';return}mutateSchedule(s=>{s.exceptions=s.exceptions.filter(x=>x.key!==o.key);s.exceptions.push({key:o.key,status:'moved',date:f.get('date'),start:f.get('start'),end:f.get('end')})})}})
  }
  async function render(){
   const current=++seq;nav.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));root.innerHTML='<section class="card"><p>계정 기록을 불러오는 중…</p></section>';
-  try{if(view==='report')await report(current);if(view==='reward')await rewards(current);if(view==='schedule')await loadSchedule(current)}catch(e){if(current===seq)root.innerHTML=notice(e.message)+'<button id="retry">다시 확인</button>';root.querySelector('#retry')?.addEventListener('click',render)}
+  try{if(view==='report')await report(current);if(view==='reward')await rewards(current);if(view==='schedule')await loadSchedule(current);if(view==='calendar')await loadCalendar(current)}catch(e){if(current===seq)root.innerHTML=notice(e.message)+'<button id="retry">다시 확인</button>';root.querySelector('#retry')?.addEventListener('click',render)}
  }
  render();
 }

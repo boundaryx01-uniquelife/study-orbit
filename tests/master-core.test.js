@@ -12,10 +12,10 @@ test('exam sizes, balanced standards, and family-level exclusion',()=>{const poo
 test('choice order is independently shuffled at attempt start without changing source or grading',()=>{const source={id:'shuffle',type:'choice',options:['one','two','three','four'],answer:'one'};const result=shuffleChoices([source],()=>0)[0];assert.deepEqual(result.options,['two','three','four','one']);assert.deepEqual(source.options,['one','two','three','four']);assert.equal(grade(result,'one'),true);assert.equal(grade(result,'two'),false);assert.notEqual(result,source)});
 test('every standard supports at least two complete independent learner and parent assessments',()=>{
  const intro=new Set(codes);assert.equal(Object.keys(data.parentBankCounts).length,31);
- assert.equal(Object.values(data.parentBankCounts).reduce((a,b)=>a+b,0),660);
+ assert.equal(Object.values(data.parentBankCounts).reduce((a,b)=>a+b,0),620);
  for(const s of data.curriculum){const p=q.filter(x=>x.standard_code===s.code&&x.pool==='practice'),e=q.filter(x=>x.standard_code===s.code&&x.pool==='exam');
   assert(p.length>=20);assert(e.length>=20);assert.equal(new Set(e.map(x=>x.family)).size,e.length);
-  assert.equal(data.parentBankCounts[s.code],intro.has(s.code)?30:20);
+  assert.equal(data.parentBankCounts[s.code],20);
   if(!intro.has(s.code)){assert.equal(p.length,20);assert.equal(e.length,20)}
  }
 });

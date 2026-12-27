@@ -105,11 +105,11 @@ function mergeSegments(pieces){
 }
 const addCount=(a,b)=>b==null?a:(a??0)+b;
 
-export function buildCalendar({start,end,events=[],sessions=[],reading=[],battles=[],teaching=[],schedule=null,curriculum=[]}={}){
+export function buildCalendar({start,end,events=[],sessions=[],reading=[],battles=[],teaching=[],rewards=[],rewardCoupons=[],schedule=null,curriculum=[]}={}){
  if(!validDate(start)||!validDate(end)||start>end)throw Error('invalid calendar date range');
  const days={},pieces={},groups=new Map(),sessionMeta=new Map(),readingMeta=new Map();
  for(let d=start;d<=end;d=datePlus(d,1)){
-  days[d]={date:d,planned:[],actual:[],measuredMinutes:0,manualMinutes:0,manualUnknown:0,masterDurationUnknown:0,masterItems:0,readingBooks:0,readingPages:0,readingLogs:0,readingBooksUnknown:0,readingPagesUnknown:0,vocaBattles:0,teachingAttempts:0};
+  days[d]={date:d,planned:[],actual:[],measuredMinutes:0,manualMinutes:0,manualKnown:0,manualUnknown:0,masterDurationUnknown:0,masterItems:0,masterExamItems:0,masterExamEvents:0,readingBooks:0,readingPages:0,readingLogs:0,readingBooksUnknown:0,readingPagesUnknown:0,vocaBattles:0,teachingAttempts:0,rewardEarns:[],earnedMinutes:0,pendingMinutes:0,rewardCoupons:[]};
   pieces[d]=[];
  }
  calendarPlans(schedule,days,start,end);
@@ -150,6 +150,7 @@ export function buildCalendar({start,end,events=[],sessions=[],reading=[],battle
    for(const field of ['items','correct','wrong','written'])g[field]=addCount(g[field],count(e[field]));
    groups.set(k,g);
    day.masterItems+=count(e.items)??0;
+   if(e.assessmentMode==='exam'){day.masterExamEvents++;day.masterExamItems+=count(e.items)??0;}
   }else if(e.source==='master'&&e.kind==='activity'){
    day.masterDurationUnknown++;day.actual.push({id:'master-unmeasured:'+e.id,source:'master',subject:subject(e),title:'MASTER 활동 기록',kind:'activity',durationKind:'unknown',minutes:null,note:'유효한 활동 시간 구간 없음'});
   }else if(e.source==='orbit'&&e.kind==='activity'){
@@ -158,7 +159,7 @@ export function buildCalendar({start,end,events=[],sessions=[],reading=[],battle
    // derive minutes from a start-end gap, even if a stale raw row says timed.
    const m=e.durationKind==='manual'?nonnegative(e.minutes):null;
    day.actual.push({id:'orbit:'+e.id,source:'orbit',subject:subject(e),kind:'session',title:text(e.title,subject(e)+' 학습'),durationKind:m==null?'unknown':'manual',minutes:m,note:'기록된 학습 시간 · 실제 시간과 별도',...stored});
-   if(m!=null)day.manualMinutes+=m;else day.manualUnknown++;
+   if(m!=null){day.manualMinutes+=m;day.manualKnown++}else day.manualUnknown++;
   }else if(e.source==='bookleader'&&e.kind==='outcome'){
    const pages=count(e.pages),books=count(e.books);
    day.actual.push({id:'bookleader:'+e.id,source:'bookleader',subject:'독서',kind:'reading',title:'북리더 독서',durationKind:'unknown',minutes:null,pages,books,note:'독서량 기록 · 소요시간 없음',...readingMeta.get(String(e.id))});
@@ -195,6 +196,23 @@ export function buildCalendar({start,end,events=[],sessions=[],reading=[],battle
   const score=count(h.score),total=count(h.total)??10;
   days[h.date].actual.push({id:'teaching:'+h.id,source:'teaching',subject:'설명 활동',title:'내가 선생님 · 아빠 평가',kind:'teaching',durationKind:'unknown',minutes:null,score,total,note:'아빠 응시 결과 · 학습자 성취도/시간 제외'});
   days[h.date].teachingAttempts++;
+ }
+ // Earned rewards are overlays, never study activity. A pending MASTER
+ // credit uses its original earning date and the same ID as the assigned
+ // credit; one physical earn row naturally remains one record.
+ for(const t of latestRows(rewards)){
+  if(t.kind!=='earn'||!['MASTER','VOCA'].includes(t.source)||t.canceled_at||!inRange(t.date,start,end))continue;
+  const m=count(t.minutes);if(!m)continue;
+  const pending=t.source==='MASTER'&&(t.pending===true||t.character_id===null);
+  const d=days[t.date];
+  d.rewardEarns.push({id:String(t.id),source:t.source,minutes:m,pending});
+  d.earnedMinutes+=m;if(pending)d.pendingMinutes+=m;
+ }
+ // Coupons are separate and are shown on their original KST issuance day,
+ // including past/used coupons. No minutes are inferred from a coupon.
+ for(const c of latestRows(rewardCoupons)){
+  const d=localDate(instant(c.issued_at));if(!inRange(d,start,end))continue;
+  days[d].rewardCoupons.push({id:String(c.id),source:c.issuer==='master_teaching'?'MASTER 기존 쿠폰':'북리더',label:text(c.label,'쿠폰')});
  }
  for(const day of Object.values(days)){
   day.actual.sort((a,b)=>String(a.from||'99:99').localeCompare(String(b.from||'99:99'))||(sourceRank[a.source]??99)-(sourceRank[b.source]??99)||a.title.localeCompare(b.title)||a.id.localeCompare(b.id));

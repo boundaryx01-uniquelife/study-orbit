@@ -142,3 +142,74 @@
 #nav button{white-space:normal;font-size:11px}#nav button[data-view=home] span{font-size:25px;line-height:1}
 @media(max-width:380px){.hub-quick{padding:8px 5px;gap:5px}.hub-quick-icon{width:26px;height:26px}.hub-arrow{display:none}.hub-dashboard-card{padding:12px}.hub-welcome{padding:18px 14px}.hub-logo{width:60px;height:60px}}
 @media(min-width:768px){.shell:has(.hub-dashboard){max-width:1120px}.shell{display:flex;flex-direction:column}.shell>header{order:0}.shell>nav#nav{position:sticky;top:0;bottom:auto;left:auto;transform:none;width:100%;order:1;padding:6px 0;justify-content:flex-start;border-bottom:1px solid var(--line);border-top:0;gap:8px}.shell>nav#nav button{flex:0 1 160px;display:flex;align-items:center;justify-content:center;gap:8px;font-size:13px;white-space:nowrap}.shell>nav#nav button span{display:inline;margin:0}.shell>main{order:2}.hub-dashboard-grid{grid-template-columns:1fr 1fr}.hub-welcome{padding:30px 26px}.hub-welcome h1{font-size:36px}.hub-logo{width:100px;height:100px}.hub-dashboard-card{padding:20px}.hub-quick-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.hub-quick{padding:13px 10px}.hub-quick strong{font-size:14px}}
+
+/* Statistical overview, not a second navigation menu. */
+.hub-overview{gap:12px}
+.hub-overview-head{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:4px 3px 2px}
+.hub-overview-head h1{margin:3px 0;font-size:28px;letter-spacing:-1px}
+.hub-overview-head p{margin:3px 0;color:var(--muted);font-size:12px}
+.hub-overview-head .hub-logo{width:56px;height:56px;border-radius:13px}
+.hub-today-strip{display:grid;gap:8px;padding:13px 14px}
+.hub-today-strip h2{font-size:14px;margin:0 0 3px;color:var(--mint)}
+.hub-today-strip p{font-size:12px;margin:0;overflow-wrap:anywhere;line-height:1.5}
+.hub-schedule-brief{display:grid;gap:5px}
+.hub-today-plan{display:grid;grid-template-columns:32px minmax(0,1fr);gap:7px;align-items:start;font-size:12px;line-height:1.5}
+.hub-today-plan>span{color:var(--muted);background:#253851;border-radius:4px;padding:1px 4px;text-align:center}
+.hub-today-plan>div{display:flex;gap:4px 10px;flex-wrap:wrap;min-width:0}
+.hub-plan-brief{color:var(--text);min-width:0;overflow-wrap:anywhere}.hub-plan-brief b{font-weight:700}.hub-plan-brief time{font-size:11px;color:var(--blue);white-space:nowrap}
+.hub-plan-brief small{color:var(--amber)}.hub-plan-brief.hub-cancel{opacity:.7}.hub-plan-brief.hub-cancel time{text-decoration:line-through}
+.hub-muted{color:var(--muted)}
+.hub-overview-grid{display:grid;gap:12px;min-width:0}
+.hub-period{color:var(--muted);font-size:11px;text-align:right;min-width:0}
+.hub-overview .hub-time-grid>div{padding:10px}
+.hub-overview .hub-time-grid strong{font-size:23px}.hub-overview .hub-time-grid strong:has(*){overflow-wrap:normal}
+.hub-study-days{font-size:12px;color:var(--muted);margin:8px 0}.hub-study-days b{color:var(--text);font-size:15px}
+.hub-chart-legend{display:flex;flex-wrap:wrap;gap:6px 10px;color:var(--muted);font-size:10px;margin:8px 0 3px}.hub-chart-legend span{display:flex;align-items:center;gap:4px}.hub-chart-legend i{display:inline-block;width:8px;height:8px;border-radius:2px;background:var(--mint)}.hub-chart-legend span:nth-child(2) i{background:#82baff}
+.hub-7day{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.hub-graph-day{display:grid;gap:4px;justify-items:center;padding:4px 0 2px;min-width:0;min-height:80px;background:transparent;border:0;border-radius:7px;font-size:12px;color:var(--muted);font-weight:600}
+.hub-graph-day:hover,.hub-graph-day:focus-visible{background:#203650}
+.hub-graph-bars{display:flex;align-items:flex-end;justify-content:center;gap:3px;width:100%;height:69px;border-bottom:1px solid #43546d}
+.hub-track{position:relative;display:flex;align-items:end;justify-content:center;width:9px;height:100%;border-radius:3px 3px 0 0;background:#24364b}
+.hub-track i{font-style:normal;background:var(--mint);width:100%;border-radius:3px 3px 0 0}.hub-track.estimate i{background:#82baff}
+.hub-track.hub-no-record,.hub-track.hub-failed,.hub-track.hub-future{background:none}
+.hub-track.hub-no-record i,.hub-track.hub-failed i{background:none;color:var(--muted);font-size:11px;height:auto}
+.hub-graph-day small{display:block;font-size:10px;color:#90a5ba}.hub-graph-day.hub-future{opacity:.45}
+.hub-divider{border-top:1px solid #2c435e;padding-top:10px;margin-top:10px}.hub-divider h3,.hub-reward-summary h3{font-size:14px;margin:0 0 6px}
+.hub-subject-list{display:grid;gap:4px}.hub-subject-list>div{display:flex;gap:8px;justify-content:space-between;align-items:baseline;background:#0e1b31;border-radius:7px;padding:7px 9px;min-width:0}
+.hub-subject-list strong{font-size:13px;min-width:0;overflow-wrap:anywhere}.hub-subject-list span{text-align:right;font-size:11px;color:var(--muted);max-width:55%;overflow-wrap:anywhere}
+.hub-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.hub-metrics>div{display:grid;gap:4px;padding:8px 9px;border-radius:8px;background:#0e1b31;min-width:0}
+.hub-metrics span{color:var(--muted);font-size:11px;line-height:1.3;overflow-wrap:anywhere}.hub-metrics b{font-size:15px;font-variant-numeric:tabular-nums;color:var(--text);overflow-wrap:anywhere}
+.hub-month-overview .hub-time-grid{margin-bottom:7px}
+.hub-reward-summary{margin-top:13px;padding:10px;border:1px solid #505040;border-radius:10px;background:#2c2a2a66}
+.hub-reward-summary h3{color:var(--amber)}.hub-reward-summary>div{display:grid;grid-template-columns:1fr 1fr;gap:7px}.hub-reward-summary span{color:var(--muted);font-size:11px}.hub-reward-summary b{display:block;color:var(--amber);font-size:16px;margin-top:4px}.hub-reward-summary .hint{font-size:11px}
+.hub-recent-row{display:grid;grid-template-columns:38px minmax(54px,auto) minmax(0,1fr) minmax(0,auto) 8px;align-items:center;gap:6px;width:100%;min-height:45px;background:#0e1b31;border-radius:8px;margin-top:5px;padding:7px 7px;text-align:left;font-size:12px}.hub-recent-row time{color:var(--muted);font-size:11px}.hub-recent-source{font-size:10px;color:var(--mint);overflow-wrap:anywhere}.hub-recent-name{overflow-wrap:anywhere;font-size:12px}.hub-recent-row b{font-size:11px;color:var(--blue);text-align:right;overflow-wrap:anywhere;max-width:108px}.hub-recent-row>span:last-child{color:var(--muted)}
+.hub-app-strip{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;padding:8px 3px}
+.hub-app-strip a{display:flex;align-items:center;gap:5px;color:var(--text);padding:5px 8px;border-radius:7px;border:1px solid var(--line);min-height:40px;font-size:12px;background:#13213a}
+.hub-app-strip img{width:24px;height:24px;object-fit:contain;border-radius:4px}
+.hub-disclaimer{padding:0 5px;line-height:1.5;margin:0;font-size:11px}
+@media(min-width:768px){.hub-overview-grid{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);align-items:start;gap:14px}.hub-overview-head h1{font-size:32px}.hub-today-strip{grid-template-columns:1fr 1.6fr;align-items:center;padding:12px 18px}.hub-today-strip h2{font-size:15px}.hub-overview .hub-time-grid strong{font-size:26px}.hub-track{width:13px}.hub-graph-bars{height:86px;gap:5px}.hub-metrics>div{padding:11px}.hub-metrics b{font-size:17px}.hub-recent-row{grid-template-columns:58px 90px minmax(0,1fr) minmax(0,1fr) 14px;padding:10px 13px}.hub-recent-row b{max-width:none;font-size:13px}.hub-recent-name{font-size:14px}.hub-recent-source{font-size:12px}.hub-app-strip{justify-content:flex-start}}
+@media(max-width:390px){.hub-overview .hub-dashboard-card{padding:12px}.hub-overview .hub-time-grid strong{font-size:20px}.hub-recent-row{gap:4px;grid-template-columns:31px minmax(42px,auto) minmax(0,1fr) minmax(0,auto) 7px}.hub-recent-row b{max-width:86px}.hub-app-strip{gap:5px}.hub-app-strip a{font-size:11px;padding:5px 6px}}
+/* One aligned table compares period totals without repeating activity cards. */
+.hub-metric-heading{font-size:14px;margin:12px 0 6px}
+.hub-metric-table{width:100%;border-collapse:collapse;table-layout:fixed;line-height:1.4;font-variant-numeric:tabular-nums;background:#0e1b31;border-radius:9px;overflow:hidden}
+.hub-metric-table th,.hub-metric-table td{padding:7px 5px;border-bottom:1px solid #2a4056;overflow-wrap:anywhere}
+.hub-metric-table th{font-size:11px;font-weight:550;text-align:left;color:var(--muted)}
+.hub-metric-table thead th{color:#b5d1e8;background:#21344d}
+.hub-metric-table thead th:first-child{width:46%}
+.hub-metric-table th:not(:first-child),.hub-metric-table td{text-align:right}
+.hub-metric-table td{font-size:12px;font-weight:700;color:var(--text)}
+.hub-metric-table tbody tr:last-child>*{border-bottom:0}
+@media(min-width:768px){.hub-metric-table th,.hub-metric-table td{padding:9px 8px}.hub-metric-table th{font-size:12px}.hub-metric-table td{font-size:13px}.hub-overview-grid{align-items:stretch}}
+/* Keep the overview within one glance on wide devices; recent records fill
+   the column under the week graph rather than forcing another full-width row. */
+@media(min-width:768px){
+ .hub-overview-grid{grid-template-areas:"week month" "recent month";align-items:start;grid-template-rows:max-content minmax(0,1fr)}
+ .hub-week-overview{grid-area:week}
+ .hub-month-overview{grid-area:month}
+ .hub-recent{grid-area:recent}
+ .hub-recent-row{grid-template-columns:36px minmax(45px,auto) minmax(0,1fr) minmax(0,auto) 7px;gap:5px;padding:7px 6px;font-size:11px}
+ .hub-recent-row b{font-size:11px;max-width:104px}
+ .hub-recent-name{font-size:12px}.hub-recent-source{font-size:10px}
+}
+@media(min-width:1100px){.hub-recent-row{padding:8px 9px;grid-template-columns:36px 58px minmax(0,1fr) minmax(0,auto) 10px}.hub-recent-row b{max-width:148px}}

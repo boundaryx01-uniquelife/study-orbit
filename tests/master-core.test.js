@@ -1,6 +1,6 @@
 import test from 'node:test';import assert from 'node:assert/strict';import data from '../public/master/data.js';import {fresh,day,plusDay,grade,shuffleChoices,addAttempt,selectDaily,pickExam,selectExam,conceptStatus,masteryStage,progressSummary} from '../public/master/core.js';
 const q=data.items, codes=data.curriculum.slice(0,4).map(s=>s.code),today='2026-12-26';
-test('data contracts: 31 standards, 237 terms, versioned original items, separate pools',()=>{assert.equal(data.curriculum.length,31);assert.equal(data.curriculum.flatMap(s=>s.words).length,237);assert.equal(new Set(q.map(i=>i.id)).size,q.length);assert.equal(q.length,1010);assert.equal(q.filter(i=>i.pool==='practice').length,515);assert.equal(q.filter(i=>i.pool==='exam').length,495);assert.equal(new Set(q.map(i=>i.standard_code)).size,31);for(const i of q){assert.ok(data.curriculum.some(s=>s.code===i.standard_code));assert.equal(i.review_status,'draft_pending_teacher_review');if(i.type==='choice')assert.equal(i.options.filter(o=>o===i.answer).length,1)}});
+test('data contracts: 31 standards, 237 terms, versioned original items, separate pools',()=>{assert.equal(data.curriculum.length,31);assert.equal(data.curriculum.flatMap(s=>s.words).length,237);assert.equal(new Set(q.map(i=>i.id)).size,q.length);assert.equal(q.length,1280);assert.equal(q.filter(i=>i.pool==='practice').length,650);assert.equal(q.filter(i=>i.pool==='exam').length,630);assert.equal(new Set(q.map(i=>i.standard_code)).size,31);for(const i of q){assert.ok(data.curriculum.some(s=>s.code===i.standard_code));assert.equal(i.review_status,'draft_pending_teacher_review');if(i.type==='choice')assert.equal(i.options.filter(o=>o===i.answer).length,1)}});
 test('KST dates and strict numeric/choice/written grading',()=>{assert.equal(day(new Date('2026-12-25T15:00:00Z')),today);assert.equal(plusDay('2026-12-31',1),'2027-01-01');let n=q.find(x=>x.type==='number'), c=q.find(x=>x.type==='choice'), w=q.find(x=>x.type==='written');assert.equal(grade(n,n.answer),true);assert.equal(grade(n,n.answer+'abc'),false);assert.equal(grade(n,''),false);assert.equal(grade(c,c.answer),true);assert.equal(grade(w,'arbitrary'),null)});
 test('practice and holdout disjoint; exposed holdout cannot be re-used',()=>{let s=fresh(),d=selectDaily(q,s,codes,today),e=pickExam(q,s,codes);assert.equal(d.length,8);assert(e.length>=10);assert.ok(e.every(i=>!d.some(j=>j.id===i.id)));assert.equal(pickExam(q,{...s,exposedExam:e.map(x=>x.id)},codes).length,0);assert.equal(pickExam(q,s,[]).length,0)});
 test('duplicate idempotency, successive due dates, unknown not mastery',()=>{let s=fresh(),i=q.find(x=>x.pool==='practice'&&x.type==='choice');assert.equal(conceptStatus(q,s,i.standard_code).label,'미평가');s=addAttempt(s,{id:'a',item:i,answer:i.answer,correct:true,mode:'practice',at:today});assert.equal(s.attempts[0].due,'2026-12-27');let dup=addAttempt(s,{id:'a',item:i,answer:i.answer,correct:true,mode:'practice',at:today});assert.equal(dup.attempts.length,1);assert.ok(!selectDaily(q,s,codes,today,99).some(x=>x.id===i.id));s=addAttempt(s,{id:'b',item:i,answer:i.answer,correct:true,mode:'practice',at:'2026-12-27'});assert.equal(s.attempts.at(-1).due,'2026-12-30');s=addAttempt(s,{id:'c',item:i,answer:'x',correct:false,mode:'practice',at:'2026-12-30'});assert.equal(conceptStatus(q,s,i.standard_code).label,'복습 필요');assert.equal(s.attempts.at(-1).due,'2026-12-31')});
@@ -10,3 +10,24 @@ test('progress requires independent evidence; same-family repeats and page expos
 test('exam sizes, balanced standards, and family-level exclusion',()=>{const pool=codes.flatMap((code,j)=>Array.from({length:36},(_,i)=>({id:'Q-'+j+'-'+i,version:1,standard_code:code,pool:'exam',family:'f-'+j+'-'+i,difficulty:['기초','적용','전이'][i%3]})));let state=fresh();for(const size of [10,20,30]){let out=selectExam(pool,state,codes,size);assert.equal(out.length,size);let counts=codes.map(c=>out.filter(i=>i.standard_code===c).length);assert(Math.max(...counts)-Math.min(...counts)<=1);assert.deepEqual(new Set(out.map(i=>i.family)).size,size);assert.ok(out.every(i=>!state.exposedExam.includes(i.id)));state.exposedExam.push(...out.map(i=>i.id))}const related={...pool[0],id:'related'};assert(!pickExam([...pool,related],{...fresh(),exposedExam:[pool[0].id]},codes).some(q=>q.family===related.family));assert.deepEqual(selectExam(pool,state,codes,31),[]);assert.equal(selectExam(pool,fresh(),[],10).length,0)});
 
 test('choice order is independently shuffled at attempt start without changing source or grading',()=>{const source={id:'shuffle',type:'choice',options:['one','two','three','four'],answer:'one'};const result=shuffleChoices([source],()=>0)[0];assert.deepEqual(result.options,['two','three','four','one']);assert.deepEqual(source.options,['one','two','three','four']);assert.equal(grade(result,'one'),true);assert.equal(grade(result,'two'),false);assert.notEqual(result,source)});
+test('every standard supports at least two complete independent learner and parent assessments',()=>{
+ const intro=new Set(codes);assert.equal(Object.keys(data.parentBankCounts).length,31);
+ assert.equal(Object.values(data.parentBankCounts).reduce((a,b)=>a+b,0),660);
+ for(const s of data.curriculum){const p=q.filter(x=>x.standard_code===s.code&&x.pool==='practice'),e=q.filter(x=>x.standard_code===s.code&&x.pool==='exam');
+  assert(p.length>=20);assert(e.length>=20);assert.equal(new Set(e.map(x=>x.family)).size,e.length);
+  assert.equal(data.parentBankCounts[s.code],intro.has(s.code)?30:20);
+  if(!intro.has(s.code)){assert.equal(p.length,20);assert.equal(e.length,20)}
+ }
+});
+test('31/31 actual learner pools yield two ten-item forms after a practice exposure, with no shared item or family',()=>{
+ for(const s of data.curriculum){
+  const practice=q.filter(x=>x.standard_code===s.code&&x.pool==='practice');
+  const state=fresh();state.attempts=practice.slice(0,Math.min(4,practice.length)).map((x,i)=>({id:'test-'+i,itemId:x.id,family:x.family,standard:x.standard_code,mode:'practice',version:x.version}));
+  const a=selectExam(q,state,[s.code],10);assert.equal(a.length,10,s.code);
+  state.exposedExam=a.map(x=>x.id);
+  const b=selectExam(q,state,[s.code],10);assert.equal(b.length,10,s.code);
+  assert.equal(new Set([...a,...b].map(x=>x.id)).size,20,s.code);
+  assert.equal(new Set([...a,...b].map(x=>x.family)).size,20,s.code);
+  assert([...a,...b].every(x=>x.standard_code===s.code&&x.pool==='exam'&&!state.attempts.some(p=>p.itemId===x.id||p.family===x.family)),s.code);
+ }
+});

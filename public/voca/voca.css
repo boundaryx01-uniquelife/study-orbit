@@ -207,3 +207,6 @@ th:first-child,td:first-child{text-align:left}
 .learner-stats>div{min-width:0;border:1px solid #e8c4b7;padding:12px 6px;border-radius:12px;background:#fff5ec}
 .learner-stats strong{display:block;overflow-wrap:anywhere;font-size:16px}.learner-stats small{display:block;font-size:12px;color:#6e514e}
 .deck-heading{margin:12px 0}.deck-actions>a,.deck-actions>button{min-height:44px;padding:9px 12px;text-align:center;align-content:center;border-radius:10px}
+
+.deck-add-toggle{display:block;width:100%;margin:0 0 12px}
+#deckAddPanel [aria-pressed=true]{background:#ffe6da;border-color:#ae6154;color:#78382d;font-weight:800}

@@ -1,0 +1,99 @@
+import {accountContext,accountGuard,rpc,request} from '../../shared/session.js';
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const norm=s=>String(s??'').trim().replace(/\s+/g,' ').normalize('NFC');
+const marker='ORBIT 사진 대결 자동 단어장',title='사진으로 만든 시험';
+let context=null, rows=[], photo=null, objectUrl=null, busy=false, draft=null, currentExam=null;
+const pairKey=r=>JSON.stringify([norm(r.en).toLowerCase(),norm(r.ko)]);
+function parse(s){
+ const found=[],unmatched=[];
+ for(const line of String(s).split('\n').map(norm).filter(Boolean)){
+  if(/^DAY\s*\d/i.test(line))continue;
+  const m=line.match(/^(?:\d{1,3}[.)]?\s*)?([A-Za-z][A-Za-z\s'\-]*?)\s*[|:–—-]?\s+([가-힣](?:[가-힣\s,;()·~\-]*[가-힣)])?)$/);
+  if(m)found.push({en:norm(m[1]),ko:norm(m[2])});else unmatched.push(line);
+ }
+ return {found,unmatched};
+}
+function pairs(){return [...new Map(rows.filter(r=>norm(r.en)&&norm(r.ko)).map(r=>[pairKey(r),{en:norm(r.en),ko:norm(r.ko)}])).values()]}
+const kind='en_ko';
+function maxCount(p){return Math.min(40,new Set(p.map(r=>r.en.toLowerCase())).size)}
+function updateSummary(){
+ const p=pairs(),n=maxCount(p);
+ $('wordSummary').textContent='사진에서 확인한 단어 '+p.length+'개 · '+n+'문항 (영어 → 뜻)'+(p.length>40?' (한 시험 최대 40문항)':'')+' · 동일 단어는 중복 출제하지 않습니다.';
+ $('make').disabled=busy||!context||!p.length;
+}
+function setBusy(value){busy=value;$('photo').disabled=busy||!context;$('retry').disabled=busy;$('addWord').disabled=busy;document.querySelectorAll('#rows input,#rows button').forEach(x=>x.disabled=busy);updateSummary()}
+function invalidate(){currentExam=null;$('finished').hidden=true;$('paper').replaceChildren()}
+function render(){
+ $('review').hidden=false;
+ $('rows').innerHTML=rows.map((r,i)=>`<div class="qrow"><span>${i+1}</span><input aria-label="영어 ${i+1}" data-i="${i}" data-field="en" value="${esc(r.en)}"><input aria-label="뜻 ${i+1}" data-i="${i}" data-field="ko" value="${esc(r.ko)}"><button type="button" data-remove="${i}" aria-label="${i+1}번 단어 삭제">×</button></div>`).join('');
+ updateSummary();
+}
+async function recognize(){
+ if(!photo||busy)return;
+ setBusy(true);invalidate();rows=[];$('review').hidden=true;$('status').textContent='사진 읽는 중…';$('retry').hidden=true;
+ let worker;
+ try{
+   worker=await Tesseract.createWorker('eng+kor',1,{workerPath:'/voca/photo/vendor/worker.min.js',corePath:'/voca/photo/vendor/core',langPath:'/voca/photo/vendor/lang',logger:m=>{$('status').textContent='사진 인식 중 '+Math.round((m.progress||0)*100)+'%'}});
+   await worker.setParameters({tessedit_pageseg_mode:Tesseract.PSM.SINGLE_BLOCK});
+   const out=await worker.recognize(photo),p=parse(out.data.text);rows=p.found;
+   $('status').textContent=rows.length?'인식 완료 · 단어와 뜻을 확인하세요.':'자동으로 확인할 단어를 찾지 못했습니다. 사진을 다시 찍거나 빠진 단어를 직접 입력해 주세요.';
+   $('warnings').textContent=p.unmatched.length?'읽지 못한 '+p.unmatched.length+'줄이 있습니다. 사진을 다시 보며 빠진 단어만 추가하세요.':'잘못 읽은 글자만 수정해 주세요.';
+   render();$('review').scrollIntoView({block:'start'});
+ }catch(e){$('status').textContent='사진을 읽지 못했습니다. 다시 시도하거나 단어를 직접 적어 주세요.';rows=[];render()}
+ finally{if(worker)try{await worker.terminate()}catch{}$('retry').hidden=false;setBusy(false)}
+}
+$('photo').onchange=e=>{const f=e.target.files?.[0];if(!f||busy)return;photo=f;draft=null;invalidate();if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);$('preview').src=objectUrl;$('preview').hidden=false;recognize()};
+$('retry').onclick=recognize;
+$('rows').oninput=e=>{const i=e.target.dataset.i,k=e.target.dataset.field;if(i!=null&&rows[Number(i)]&&['en','ko'].includes(k)){rows[Number(i)][k]=e.target.value;invalidate();updateSummary()}};
+$('rows').onclick=e=>{const button=e.target.closest('[data-remove]');if(button&&!busy){rows.splice(Number(button.dataset.remove),1);invalidate();render()}};
+$('addWord').onclick=()=>{rows.push({en:'',ko:''});invalidate();render();$('rows').lastElementChild?.querySelector('input')?.focus()};
+
+const ownedDecks=async()=>await request('/rest/v1/voca_decks?select=id,title,total_units,archived,publisher,created_at&user_id=eq.'+encodeURIComponent(context.owner));
+async function photoDeck(){
+ let all=await ownedDecks(),same=all.filter(d=>d.publisher===marker).sort((a,b)=>String(a.created_at||'').localeCompare(String(b.created_at||'')));
+ const active=same.find(d=>!d.archived);if(active)return active;
+ if(same.length)throw Error('사진 시험 단어장이 보관되어 있습니다. 단어장 메뉴에서 다시 사용해 주세요.');
+ await request('/rest/v1/voca_decks',{title,total_units:500,publisher:marker},{headers:{Prefer:'return=representation'}});
+ all=await ownedDecks();const d=all.find(x=>x.publisher===marker&&!x.archived);if(!d)throw Error('사진 시험 단어장 연결 실패');return d;
+}
+async function makeSet(){
+ const p=pairs(),n=maxCount(p);
+ if(!rows.length||rows.some(r=>!norm(r.en)||!norm(r.ko))||n<1)throw Error('빈 단어 또는 뜻이 없는지 확인하세요.');
+ const deck=await photoDeck(),bank=await rpc('voca_photo_bank',{p_deck:deck.id});
+ if(!Array.isArray(bank?.entries))throw Error('사진 단어장 조회 실패');
+ const signature=JSON.stringify(p.map(pairKey).sort()),used=new Set(bank.entries.map(w=>Number(w.day)));
+ if(!draft||draft.signature!==signature||draft.deck!==deck.id){
+   const valid=Array.from({length:Math.min(500,deck.total_units)},(_,i)=>i+1).filter(d=>!used.has(d));
+   if(!valid.length)throw Error('사진 시험 단어장이 모두 찼습니다. 저장된 단어는 유지됩니다.');
+   // Random empty slot reduces collisions across devices.
+   draft={deck:deck.id,day:valid[crypto.getRandomValues(new Uint32Array(1))[0]%valid.length],signature,id:crypto.randomUUID()};
+ }
+ const d=draft.day;
+ const saved=await rpc('voca_photo_add',{p_deck:deck.id,p_day:d,p_rows:p});
+ const owned=saved?.entries?.filter(w=>w.deck===deck.id&&Number(w.day)===d)||[];
+ const want=new Set(p.map(pairKey)),got=new Set(owned.map(pairKey));
+ if(want.size!==got.size||[...want].some(k=>!got.has(k))){draft=null;throw Error('동시에 다른 사진이 저장되어 시험을 분리했습니다. 다시 만들기를 눌러 주세요.')}
+ const exam=await rpc('voca_photo_generate',{p_deck:deck.id,p_from:d,p_to:d,p_direction:kind,p_count:n,p_request_id:draft.id});
+ const ids=new Set(owned.map(w=>w.id));
+ if(!exam||exam.deck!==deck.id||exam.from!==d||exam.to!==d||!Array.isArray(exam.qs)||exam.qs.length!==n||exam.qs.some(q=>!ids.has(q.wordId)||(q.wordIds||[]).some(id=>!ids.has(id)))){draft=null;throw Error('이번 사진과 시험 문제가 일치하지 않아 출력하지 않았습니다. 다시 만들어 주세요.')}
+ return exam;
+}
+function ready(exam){
+ currentExam=exam;
+ const n=exam.qs.length,pages=Math.ceil(n/20);
+ const make=(label,answer)=>Array.from({length:pages},(_,p)=>`<article class="paperPage"><header><h1>VOCA BATTLE</h1><h3>${label} · ${p+1}/${pages}<br>세트 ${esc(exam.id.slice(0,8))}</h3></header><p>${answer?'정답지':'이름: ________________　　점수: ______ / '+n}</p><table><thead><tr><th>No.</th><th>문제</th><th>${answer?'정답':'답안'}</th></tr></thead><tbody>${exam.qs.slice(p*20,p*20+20).map((q,i)=>`<tr><td>${p*20+i+1}</td><td>${esc(q.prompt)}</td><td>${answer?esc(q.answer):'&nbsp;'}</td></tr>`).join('')}</tbody></table></article>`).join('');
+ $('paper').innerHTML=make('참가자 A',false)+make('참가자 B',false)+make('정답지',true);
+ $('examStatus').textContent=n+'문항 · 동일 시험지 2부 + 정답지 1부';
+ $('record').href='/voca/?deck='+encodeURIComponent(exam.deck)+'&exam='+encodeURIComponent(exam.id)+'#battle';
+ $('finished').hidden=false;$('finished').scrollIntoView({block:'start'});
+}
+$('make').onclick=async()=>{
+ if(!context||busy)return;
+ setBusy(true);invalidate();$('makeStatus').textContent='이 사진의 단어만 저장하고 시험지를 만드는 중…';
+ try{const job=()=>makeSet();const exam=navigator.locks?await navigator.locks.request('orbit-voca-photo-'+context.owner,job):await job();ready(exam);$('makeStatus').textContent='시험지 만들기 완료!'}
+ catch(e){$('makeStatus').textContent=e.message||'시험지 생성에 실패했습니다. 다시 시도해 주세요.'}
+ finally{setBusy(false)}
+};
+$('print').onclick=()=>{if(currentExam)print()};
+try{context=await accountContext();accountGuard();if(context.trial){context=null;throw Error('실제 계정으로 로그인해 주세요.')} $('status').textContent='사진을 찍거나 선택하세요.';setBusy(false)}catch(e){context=null;setBusy(false);$('status').textContent=e.message||'로그인이 필요합니다.'}

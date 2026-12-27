@@ -113,7 +113,7 @@ async function contextFor(owner,instance=browser){
 const waitFor=async(ready,msg)=>{for(let i=0;i<100;i++){if(await ready())return;await new Promise(r=>setTimeout(r,100))}throw Error('timeout: '+msg)};
 const noOverflow=async page=>{await page.evaluate(async()=>await document.fonts.ready);await page.waitForTimeout(100);const info=await page.evaluate(()=>({width:innerWidth,scrollWidth:document.documentElement.scrollWidth,children:[...document.querySelectorAll('*')].map(e=>({tag:e.tagName,id:e.id,class:String(e.className),right:Math.round(e.getBoundingClientRect().right)})).filter(x=>x.right>innerWidth+1).slice(0,12)}));if(info.scrollWidth>info.width){console.error('360px overflow',JSON.stringify(info));return false}return true};
 const detailText=page=>page.locator('#calendarDayDetails').innerText();
-const selectDay=async(page,date)=>{await page.locator('button[data-calendar-day="'+date+'"]').click();await page.locator('#calendarDayDetails').waitFor()};
+const selectDay=async(page,date)=>{await page.locator('button[data-calendar-day="'+date+'"]').click();await page.locator('#calendarDayDetails').waitFor();const d=page.locator('#calendarRecordDetails');if(await d.count()&&!(await d.evaluate(el=>el.open)))await d.locator('summary').click()};
 const expectText=(text,pattern)=>assert.match(text,pattern);
 try{
  const {page}=await contextFor(A);

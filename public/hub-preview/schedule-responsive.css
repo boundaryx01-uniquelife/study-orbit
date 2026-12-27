@@ -24,3 +24,31 @@
   #ruleForm .row, #moveForm .row { grid-template-columns:minmax(0,1fr); }
   #ruleForm fieldset { grid-template-columns:repeat(3,minmax(0,1fr)); }
 }
+
+/* Pickup preferences are independent of frozen date/time snapshots. */
+.pickup-rule{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.pickup-rule-title>div{min-width:0;flex:1}
+.pickup-rule-title>[data-delete]{flex:none}
+.pickup-settings{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:end;gap:8px;margin:8px 0;min-width:0}
+.pickup-settings label{display:block;min-width:0}
+.pickup-settings select{display:block;width:100%;min-width:0;max-width:100%;margin:5px 0 0}
+.pickup-settings button{min-height:44px;max-width:100%;white-space:nowrap}
+.pickup-preview,.pickup-occurrence{overflow-wrap:anywhere;line-height:1.5}
+.pickup-notice .ghost{white-space:normal;max-width:100%;min-height:44px}
+.pickup-notice p{margin:6px 0}
+.pickup-enabled,.schedule .pickup-occurrence,.pickup-preview{color:var(--amber)}
+.cal-preview .pickup-occurrence{display:block;white-space:normal;font-size:10px}
+#pickupAccountEmail{overflow-wrap:anywhere}
+@media(max-width:340px){.pickup-settings{grid-template-columns:minmax(0,1fr)}}
+
+/* Independent start/end reminders and explicit weekday scope. */
+.dual-pickup{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pickup-weekdays{border:1px solid #435c79;border-radius:10px;padding:7px;margin:8px 0;display:flex;gap:5px;flex-wrap:wrap;min-width:0}
+.pickup-weekdays legend{font-size:12px;font-weight:650;padding:0 4px}
+.pickup-weekdays label{display:flex;gap:4px;align-items:center;padding:4px 7px;border-radius:8px;border:1px solid #435c79;min-height:40px;white-space:nowrap}
+.pickup-weekdays label:has(input:checked){background:#25534f;border-color:var(--mint);color:#d7fff3}
+.pickup-weekdays input{flex:none;width:17px;height:17px;margin:0}
+.pickup-weekdays label:has(input:disabled){opacity:.5}
+.pickup-save,#pickupPreset,#pickupNewPreset{width:100%;max-width:100%;white-space:normal;overflow-wrap:anywhere}
+#pickupPreset{margin:8px 0 4px}
+@media(max-width:340px){.dual-pickup{grid-template-columns:minmax(0,1fr)}}

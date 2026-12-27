@@ -60,10 +60,10 @@ test('source failures are unknown in calendar markup; successful source text is 
  const byDay=buildCalendar({start,end,reading});
  const html=calendarMarkup({byDay,focus,mode,errors:{orbit:'<b>fail</b>',master:'failure',schedule:'blocked'},today:focus});
  assert.match(html,/id="calendarSourceErrors"/);assert.match(html,/ORBIT: &lt;b&gt;fail&lt;\/b&gt;/);
- assert.match(html,/학원 일정 연결 실패/);assert.match(html,/ORBIT 기록 <strong>조회 실패<\/strong>/);
- assert.match(html,/MASTER 활성 추정 <strong>조회 실패<\/strong>/);assert.match(html,/읽은 쪽 12쪽/);
+ assert.match(html,/학원 일정 (?:연결|조회) 실패/);assert.match(html,/ORBIT 기록(?:<\/span>)?\s*<strong>조회 실패<\/strong>/);
+ assert.match(html,/MASTER (?:활성|활동) 추정(?:<\/span>)?\s*<strong>조회 실패<\/strong>/);assert.match(html,/읽은 쪽 12쪽/);
  assert.match(html,/&lt;script&gt;malicious&lt;\/script&gt;/);assert(!html.includes('<script>malicious</script>'));
- assert(!html.includes('ORBIT 기록 <strong>0분'));assert(!html.includes('MASTER 활성 추정 <strong>0분'));
+ assert(!/ORBIT 기록(?:<\/span>)?\s*<strong>0분/.test(html));assert(!/MASTER (?:활성|활동) 추정(?:<\/span>)?\s*<strong>0분/.test(html));
 });
 test('unknown minutes are not displayed as recorded zero',()=>{
  const focus='2027-03-03',mode='week';
@@ -73,8 +73,35 @@ test('unknown minutes are not displayed as recorded zero',()=>{
  const byDay=buildCalendar({start,end,sessions,events});
  assert.equal(byDay[focus].manualUnknown,1);assert.equal(byDay[focus].masterDurationUnknown,1);
  const html=calendarMarkup({byDay,focus,mode,today:focus});
- assert.match(html,/ORBIT 기록 <strong>시간 미기록<\/strong>/);
- assert.match(html,/MASTER 활성 추정 <strong>시간 미기록<\/strong>/);
+ assert.match(html,/ORBIT 기록(?:<\/span>)?\s*<strong>(?:시간 미기록|—)<\/strong>/);
+ assert.match(html,/MASTER (?:활성|활동) 추정(?:<\/span>)?\s*<strong>(?:시간 미기록|—)<\/strong>/);
  assert.match(html,/기록 시각 09:00–09:30/);
- assert(!html.includes('ORBIT 기록 <strong>0분'));assert(!html.includes('MASTER 활성 추정 <strong>0분'));
+ assert(!/ORBIT 기록(?:<\/span>)?\s*<strong>0분/.test(html));assert(!/MASTER (?:활성|활동) 추정(?:<\/span>)?\s*<strong>0분/.test(html));
+});
+
+test('compact markers use actual exam and earned rewards, not ordinary practice or spending, and do not merge time',()=>{
+ const focus='2027-03-03',mode='week',practice='2027-03-02',spend='2027-03-04';
+ const {start,end}=calendarPeriod(mode,focus);
+ const events=[
+  evt('p','outcome',practice,{assessmentMode:'practice',items:1,correct:1,wrong:0,written:0}),
+  evt('e','outcome',focus,{assessmentMode:'exam',items:1,correct:1,wrong:0,written:0}),
+  evt('a','activity',focus,{durationKind:'timed',segments:[seg(focus+'T09:00:00+09:00',focus+'T09:20:00+09:00')]}),
+ ];
+ const sessions=[{id:'s',subject:'수학',started_at:focus+'T09:00:00+09:00',ended_at:focus+'T10:00:00+09:00',minutes:35}];
+ const rewards=[
+  {id:'p1',kind:'earn',source:'MASTER',date:focus,minutes:10,pending:true,character_id:null},
+  {id:'p1',kind:'earn',source:'MASTER',date:focus,minutes:10,pending:true,character_id:null},
+  {id:'v',kind:'earn',source:'VOCA',date:focus,minutes:10,character_id:'private-character-id'},
+  {id:'spent',kind:'use',source:'사용',date:spend,minutes:20},
+ ];
+ const rewardCoupons=[{id:'c',issuer:'legacy',label:'간식',status:'used',issued_at:'2027-03-02T15:00:00Z',used_at:'2027-03-04T15:00:00Z'}];
+ const byDay=buildCalendar({start,end,events,sessions,rewards,rewardCoupons});
+ const d=byDay[focus];assert.equal(d.masterExamItems,1);assert.equal(d.earnedMinutes,20);assert.equal(d.pendingMinutes,10);assert.equal(d.rewardCoupons.length,1);assert.equal(byDay[spend].rewardEarns.length,0);assert.equal(byDay[spend].rewardCoupons.length,0);
+ assert.equal(d.manualMinutes,35);assert.equal(d.measuredMinutes,20);
+ const html=calendarMarkup({byDay,focus,mode,today:focus});
+ const cell=date=>html.split('<button').find(p=>p.includes('data-calendar-day="'+date+'"'))?.split('</button>')[0]||'';
+ assert.match(cell(focus),/cal-mark-assessment/);assert.match(cell(focus),/cal-mark-reward/);
+ assert.match(cell(focus),/35분/);assert.match(cell(focus),/≈20분/);assert(!cell(focus).includes('55분'));
+ assert(!cell(practice).includes('cal-mark-assessment'));assert(!cell(spend).includes('cal-mark-reward'));
+ assert.match(html,/적립 대기|대기/);assert(!html.includes('private-character-id'));
 });

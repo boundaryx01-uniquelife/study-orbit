@@ -115,3 +115,38 @@ test('month and range validation; adjacent distinct subjects do not claim overla
  assert.deepEqual(x['2027-03-01'].actual.map(z=>z.subject),['통합과학','물리']);
  assert.deepEqual(x['2027-03-01'].planned,[]);
 });
+
+test('assessment and earned reward signals remain separate from learning minutes',()=>{
+ const date='2027-01-01',end='2027-01-02';
+ const days=buildCalendar({start:date,end,events:[
+  master('a',date,[['2027-01-01T00:00:00+09:00','2027-01-01T00:05:00+09:00']]),
+  outcome('practice',date,std,{assessmentMode:'practice'}),
+  outcome('exam',date,std,{assessmentMode:'exam',items:10,correct:8,wrong:2}),
+  outcome('exam2',date,std,{assessmentMode:'exam',items:1,revision:1}),
+  outcome('exam2',date,std,{assessmentMode:'exam',items:1,revision:2,deleted:true}),
+  {id:'wrong-reward-event',source:'master',kind:'reward',date,durationKind:'manual',minutes:100}
+ ],sessions:[{id:'s1',subject:'수학',minutes:0,date},{id:'s2',subject:'영어',minutes:null,date}],
+ battles:[{id:'b',played_on:date}],teaching:[{id:'t',date,status:'complete',score:10,timeGranted:true,minutesGranted:10},{id:'open',date,status:'open'}],
+ rewards:[
+  {id:'m',kind:'earn',source:'MASTER',date,minutes:10,character_id:null,pending:true},
+  {id:'m',kind:'earn',source:'MASTER',date,minutes:10,character_id:null,pending:true},
+  {id:'v',kind:'earn',source:'VOCA',date,minutes:10,character_id:'a',pending:false},
+  {id:'use',kind:'use',source:'사용',date:end,minutes:7,canceled_at:null},
+  {id:'cancel-use',kind:'use',source:'사용',date:end,minutes:9,canceled_at:'2027-01-02T12:00:00Z'},
+  {id:'cancel-earn',kind:'earn',source:'VOCA',date:end,minutes:99,canceled_at:'2027-01-02T12:00:00Z'}
+ ],
+ rewardCoupons:[
+  {id:'old-parent',issuer:'master_teaching',label:'예전쿠폰',issued_at:'2026-12-31T15:00:00Z',status:'used'},
+  {id:'book',issuer:'bookleader',label:'독서쿠폰',issued_at:'2026-12-31T15:30:00Z',status:'approved'},
+  {id:'invalid',issuer:'bookleader',issued_at:'not-a-date'}
+ ]});
+ const d=days[date];
+ assert.equal(d.measuredMinutes,5);assert.equal(d.manualKnown,1);assert.equal(d.manualMinutes,0);assert.equal(d.manualUnknown,1);
+ assert.equal(d.masterItems,11);assert.equal(d.masterExamEvents,1);assert.equal(d.masterExamItems,10);
+ assert.equal(d.vocaBattles,1);assert.equal(d.teachingAttempts,1);
+ assert.equal(d.rewardEarns.length,2);assert.equal(d.earnedMinutes,20);assert.equal(d.pendingMinutes,10);
+ assert.equal(d.rewardCoupons.length,2);assert.deepEqual(d.rewardCoupons.map(c=>c.source),['MASTER 기존 쿠폰','북리더']);
+ assert(!d.actual.some(x=>x.kind==='reward'||x.id==='m'||x.id==='v'||x.id==='old-parent'));
+ const noEarn=days[end];assert.equal(noEarn.rewardEarns.length,0);assert.equal(noEarn.rewardCoupons.length,0);
+ assert.equal(noEarn.masterExamEvents,0);assert.equal(noEarn.manualKnown,0);
+});

@@ -19,10 +19,14 @@ else{try{state=(await bridge.sync()).state;}catch(e){nav.hidden=true;unavailable
 
 let tracker=null,trackingError=false;let tab='today',quiz=null,result=null,course='통합과학1',search='',filter='all',examSize=10,reviewAll=false;
 const requestedLesson=new URLSearchParams(location.search).get('lesson');
+const currentLessonKey='orbit-master-current-lesson-'+(ctx.trial?'trial':encodeURIComponent(ctx.owner));
+let savedLesson=null;try{savedLesson=localStorage.getItem(currentLessonKey)}catch{}
 let currentLesson=active.find(s=>s.code===requestedLesson&&hasWorksheet(s.code))?.code
+ || active.find(s=>s.code===savedLesson&&hasWorksheet(s.code))?.code
  || [...state.attempts].reverse().find(a=>a.mode==='practice'&&hasWorksheet(a.standard)&&codes.includes(a.standard))?.standard
  || codes.find(hasWorksheet);
 if(requestedLesson===currentLesson)tab='learn';
+ if(currentLesson)course=byCode(currentLesson)?.course||course;
 const context=document.querySelector('#courseContext');
 function setContext(list, fallbackCourse='통합과학1'){
  const unique=[...new Set(list)].map(byCode).filter(Boolean);
@@ -43,13 +47,16 @@ function updateContext(){
 function openWorksheet(code,explain=false){
  if(!hasWorksheet(code)||!codes.includes(code))return;
  if(quiz)return;
- result=null;currentLesson=code;tab='learn';render();
+ result=null;currentLesson=code;course=byCode(code)?.course||course;try{localStorage.setItem(currentLessonKey,code)}catch{}tab='learn';render();
  if(explain)document.querySelector('#explain')?.scrollIntoView({block:'start'});else window.scrollTo(0,0)
 }
 function renderLesson(){
  const standard=byCode(currentLesson),available=selectDaily(items,state,[currentLesson],day(),4);
  if(!standard||!hasWorksheet(standard.code)){map();return}
- app.innerHTML=workbookView(standard,conceptStatus(items,state,standard.code),available.length)+warn();
+ const ordered=active.filter(s=>hasWorksheet(s.code)),pos=ordered.findIndex(s=>s.code===standard.code),previous=ordered[pos-1],next=ordered[pos+1];
+ app.innerHTML=workbookView(standard,conceptStatus(items,state,standard.code),available.length)+`<section class="card wb-screen"><div class="row wrap"><strong>개념학습지 ${pos+1}/${ordered.length}</strong><span class="tag">${esc(standard.course)} · ${esc(standard.unit)}</span></div><div class="row wrap"><button id="prevWorksheet" ${previous?'':'disabled'}>‹ 이전 소단원</button><button id="nextWorksheet" class="primary" ${next?'':'disabled'}>다음 소단원 ${next?esc(next.topic):'완료'} ›</button></div><p class="hint">학습한 범위에 따라 다음 소단원을 직접 선택하세요. 다음 학습지로 이동한 것만으로 숙달되거나 학습 완료로 기록하지 않습니다.</p></section>`+warn();
+ document.querySelector('#prevWorksheet').onclick=()=>previous&&openWorksheet(previous.code);
+ document.querySelector('#nextWorksheet').onclick=()=>next&&openWorksheet(next.code);
  document.querySelector('#backMap').onclick=()=>switchTab('map');
  document.querySelector('#workbookPractice').onclick=()=>start(available,'practice',standard.code);
  const print=mode=>{document.body.dataset.workbookPrint=mode;window.print()};
@@ -102,10 +109,10 @@ function render(){
  if(quiz){renderQuiz();return}if(result){renderResults();return}
  if(tab==='today')today();if(tab==='map')map();if(tab==='learn')renderLesson();if(tab==='exam')exam();if(tab==='review')review();
 }
-function today(){const sc=scope(),daily=selectDaily(items,state,sc),done=state.attempts.filter(a=>a.at===day()&&a.mode==='practice');
+function today(){const sc=scope(),daily=selectDaily(items,state,currentLesson?[currentLesson]:sc),done=state.attempts.filter(a=>a.at===day()&&a.mode==='practice');
  const unique=new Set(done.map(a=>a.itemId)).size;const progress=progressSummary(items,state,sc);const current=byCode(currentLesson)||active[0];
  app.innerHTML=title('TODAY · '+day(),'오늘의 학습 궤도','개념학습지로 원리를 이해하고 확인 문제를 푼 뒤 아빠에게 설명하세요.')+
- `<section class="hero"><div class="row"><span class="kicker">${esc(current?.course||'통합과학')} · ${esc(current?.unit||'')}</span><span class="badge">개념학습</span></div><img class="hero-art" src="./assets/measurement.webp" alt="측정 기구 일러스트"><h1>개념학습 먼저<br><em style="font-style:normal;color:var(--mint)">${esc(byCode(currentLesson)?.topic||'첫 단원')}</em></h1><p>학습지 → 확인 문제 → 내가 선생님 → 같은 범위의 아빠 웹평가 순서입니다.</p><div class="grid"><div class="stat"><b>${unique}</b><span>오늘 응답 문항</span></div><div class="stat"><b>${daily.length?Math.max(3,daily.length)+'~'+Math.max(5,daily.length*2)+'분':'완료'}</b><span>예상 소요 (가이드)</span></div></div>${btn('현재 소단원 개념학습지 시작','learnBtn','primary')}<div class="spacer"></div>${btn(daily.length?'바로 복습 '+daily.length+'문항':'다음 복습 보기','dailyBtn','ghost')}<p><a href="../hub-preview/">통합 학습 기록 열기 ↗</a></p><div class="teach-entry"><div><strong>내가 선생님</strong><p class="hint">아빠에게 설명하고 10문항 도전하기</p></div><a href="./teach.html">시작 ↗</a></div>${warn()}</section>
+ `<section class="hero"><div class="row"><span class="kicker">${esc(current?.course||'통합과학')} · ${esc(current?.unit||'')}</span><span class="badge">개념학습</span></div><img class="hero-art" src="./assets/${current?.unit==='과학의 기초'?'measurement.webp':'logo.webp'}" alt="MASTER 학습 일러스트"><h1>개념학습 먼저<br><em style="font-style:normal;color:var(--mint)">${esc(byCode(currentLesson)?.topic||'첫 단원')}</em></h1><p>학습지 → 확인 문제 → 내가 선생님 → 같은 범위의 아빠 웹평가 순서입니다.</p><div class="grid"><div class="stat"><b>${unique}</b><span>오늘 응답 문항</span></div><div class="stat"><b>${daily.length?Math.max(3,daily.length)+'~'+Math.max(5,daily.length*2)+'분':'완료'}</b><span>예상 소요 (가이드)</span></div></div>${btn('현재 소단원 개념학습지 시작','learnBtn','primary')}<div class="spacer"></div>${btn(daily.length?'바로 복습 '+daily.length+'문항':'다음 복습 보기','dailyBtn','ghost')}<p><a href="../hub-preview/">통합 학습 기록 열기 ↗</a></p><div class="teach-entry"><div><strong>내가 선생님</strong><p class="hint">아빠에게 설명하고 10문항 도전하기</p></div><a href="./teach.html">시작 ↗</a></div>${warn()}</section>
  <div class="layout"><section class="card"><h2>내 학습 지도</h2><div class="grid"><div class="stat"><b>${progress.learned}/${progress.total}</b><span>개념 확인 기준</span></div><div class="stat"><b>${progress.verified}/${progress.total}</b><span>시간차 독립 검증</span></div></div><p class="hint">현재 단원 ${sc.length}개 성취기준 기준. 미평가 → 개념 → 기본 → 응용 → 시간차 독립 검증. 반복 정답이나 개념 화면 열람만으로 단계 상승하지 않습니다.</p>${active.filter(s=>sc.includes(s.code)).map(s=>{let st=conceptStatus(items,state,s.code);return `<div class="entry row"><span>${esc(s.topic)}</span>${badge(st.label)}</div>`}).join('')}${btn('전체 개념지도','mapBtn','ghost')}</section><section class="card"><h2>내신 준비</h2><p class="hint">시험 전에는 실제 시험 범위를 선택하고 미노출 문항으로 점검합니다. 평소에는 범위 설정이 필요 없습니다.</p>${btn('시험 대비로 이동','examBtn','ghost')}${ctx.trial&&records.length?`<details class="details"><summary>기존 학습 기록 연결 (선택)</summary><p class="hint">추후 기존 ORBIT 기록을 참고할 때만 사용할 가상 연결 화면입니다. 연결하지 않아도 전체 학습 기능이 작동하며, 실력 판정이나 추천 범위를 강제로 바꾸지 않습니다.</p>${records.map(r=>`<div class="entry"><div class="row"><div><h3>${r.mode} · ${r.label}</h3><p>${r.detail}</p></div>${badge(state.links[r.id]?'범위 확인':'미분류')}</div><select aria-label="${esc(r.label)} 학습 범위" id="link-${r.id}"><option value="">미분류 유지</option>${active.map(s=>`<option value="${esc(s.code)}" ${state.links[r.id]===s.code?'selected':''}>${esc(s.topic)}</option>`).join('')}</select></div>`).join('')}</details>`:''}</section></div>`;
  document.querySelector('#dailyBtn').onclick=()=>daily.length?start(daily,'practice'):switchTab('review');
  document.querySelector('#mapBtn').onclick=()=>switchTab('map');document.querySelector('#learnBtn').onclick=()=>openWorksheet(currentLesson);document.querySelector('#examBtn').onclick=()=>switchTab('exam');

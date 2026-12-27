@@ -58,7 +58,7 @@ try{
  page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const u=new URL(r.url());if(['http:','https:'].includes(u.protocol)&&u.origin!==base&&u.origin!==fake)outside.push(r.url())});
  console.log('root navigation');await page.goto(base+'/');await page.evaluate(({A})=>localStorage.setItem('study-orbit-session-v068',JSON.stringify({access_token:'browser-token-A',refresh_token:'browser-refresh-A',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:A}})),{A});await page.reload();await page.locator('a[href="/master/"]').click();
  await page.locator('#learnBtn').waitFor();await page.locator('#learnBtn').click();await page.locator('#wb-concepts').waitFor();
- const codes=Object.keys(worksheets);
+ const codes=Object.keys(worksheets);const intro=codes.slice(0,4);assert.equal(codes.length,31);
  const noOverflow=()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);
  for(const c of codes){
   await page.goto(base+'/master/?lesson='+encodeURIComponent(c));await page.locator('#wb-concepts').waitFor();
@@ -77,7 +77,7 @@ try{
   await page.locator('.wb-screen .wb-check details summary').first().click();assert(await page.locator('.wb-screen .wb-check details[open] .answer').first().isVisible());
  }
  assert.equal((await as(A,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,0);
- console.log('all four worksheets: 360px fit, self-check answers, no mastery/event written');
+ console.log('all 31 worksheets: 360px fit, self-check answers, no mastery/event written');
  // verify actual print CSS distinguishes student sheet and separate key.
  const wanted=codes[1];await page.goto(base+'/master/?lesson='+encodeURIComponent(wanted));await page.locator('#printWorkbook').waitFor();
  if(process.env.WORKBOOK_OUTPUT){await page.screenshot({path:process.env.WORKBOOK_OUTPUT+'/mobile-workbook.png',fullPage:true});}
@@ -105,44 +105,44 @@ try{
  await page.getByText('10/10',{exact:true}).waitFor();assert.equal((await as(A,()=>q('select public.master_teaching_status() v')))[0].v.coupons.length,1);
  assert.equal((await as(A,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,4);console.log('same-scope teacher test 10/10, coupon once, learner unchanged');
  // Verify expanded exam selection, persisted exposure, and remaining availability.
- await page.goto(base+'/master/');await page.locator('#examBtn').click();const examTotal=master.items.filter(q=>q.pool==='exam'&&Object.hasOwn(worksheets,q.standard_code)).length;assert((await page.locator('#app').innerText()).includes('미노출 '+examTotal+'개'));if(examTotal>=30){assert.deepEqual(await page.locator('#examSize option').evaluateAll(els=>els.map(x=>x.textContent)),['10문항','20문항','30문항'])}assert((await page.locator('#mockBtn').innerText()).includes('10문항'));
+ await page.goto(base+'/master/');await page.locator('#examBtn').click();const examTotal=master.items.filter(q=>q.pool==='exam'&&intro.includes(q.standard_code)).length;assert((await page.locator('#app').innerText()).includes('미노출 '+examTotal+'개'));if(examTotal>=30){assert.deepEqual(await page.locator('#examSize option').evaluateAll(els=>els.map(x=>x.textContent)),['10문항','20문항','30문항'])}assert((await page.locator('#mockBtn').innerText()).includes('10문항'));
  await page.locator('#mockBtn').click();
  for(let i=0;i<10;i++){
   await page.locator('#next').waitFor();if(await page.locator('[data-answer]').count())await page.locator('[data-answer]').first().click();else await page.locator('#ans').fill('1');await page.locator('#next').click()
  }
  await page.getByText('모의고사 결과',{exact:true}).waitFor();
  await page.locator('#home').click();await page.locator('#examBtn').click();assert.equal(await page.locator('#mockBtn').isDisabled(),examTotal===10);assert((await page.locator('#app').innerText()).includes('미노출 '+(examTotal-10)+'개'));
- let student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;assert.equal(student.exams.length,1);assert.equal(student.exams[0].itemIds.length,10);assert.equal(student.exposedExam.length,10);
+ let student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;for(let r=0;r<50&&student.exams.length<1;r++){await new Promise(r=>setTimeout(r,100));student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state}assert.equal(student.exams.length,1);assert.equal(student.exams[0].itemIds.length,10);assert.equal(student.exposedExam.length,10);
  console.log('exam works: '+examTotal+' unseen -> '+(examTotal-10)+', results and remaining visible');
  if(examTotal>=30){
   await page.locator('#examSize').selectOption('20');assert((await page.locator('#mockBtn').innerText()).includes('20문항'));
   await page.locator('#mockBtn').click();
   for(let i=0;i<20;i++){await page.locator('#next').waitFor();if(await page.locator('[data-answer]').count())await page.locator('[data-answer]').first().click();else await page.locator('#ans').fill('1');await page.locator('#next').click()}
   await page.getByText('모의고사 결과',{exact:true}).waitFor();
-  student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;
+  student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;for(let r=0;r<50&&student.exams.length<2;r++){await new Promise(r=>setTimeout(r,100));student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state}
   assert.equal(student.exams.length,2);assert.equal(student.exams[1].itemIds.length,20);assert.equal(new Set(student.exposedExam).size,30);assert.equal(student.exposedExam.length,30);
   await page.locator('#home').click();await page.locator('#examBtn').click();if(examTotal>=60){await page.locator('#examSize').selectOption('30');assert((await page.locator('#mockBtn').innerText()).includes('30문항'))}
   console.log('second exam 20 questions, no repeated IDs; 30 question selection visible');
  }
- const extra=master.curriculum.find(c=>!Object.hasOwn(worksheets,c.code)&&master.items.some(q=>q.standard_code===c.code&&q.pool==='exam'));
+ const extra=master.curriculum.find(c=>!intro.includes(c.code)&&master.items.some(q=>q.standard_code===c.code&&q.pool==='exam'));
  if(extra){
-  for(const old of codes){const input=page.locator('input[type=checkbox][value="'+old+'"]');if(await input.isChecked())await input.uncheck()}
+  for(const old of intro){const input=page.locator('input[type=checkbox][value="'+old+'"]');if(await input.isChecked())await input.uncheck()}
   const extraInput=page.locator('input[type=checkbox][value="'+extra.code+'"]');
   await extraInput.locator('xpath=ancestor::details').locator('summary').click();
   await extraInput.check();await page.locator('#mockBtn').click();
   for(let i=0;i<10;i++){await page.locator('#next').waitFor();if(await page.locator('[data-answer]').count())await page.locator('[data-answer]').first().click();else await page.locator('#ans').fill('1');await page.locator('#next').click()}
   await page.getByText('모의고사 결과',{exact:true}).waitFor();
-  student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;
-  assert.equal(student.exams.at(-1).itemIds.length,10);
+  student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;for(let r=0;r<50&&student.exams.length<3;r++){await new Promise(r=>setTimeout(r,100));student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state}
+  assert.equal(student.exams.length,3);assert.equal(student.exams.at(-1).itemIds.length,10);
   assert(student.exams.at(-1).itemIds.every(id=>master.items.find(q=>q.id===id).standard_code===extra.code));
   await page.locator('#home').click();console.log('new unit grouped range exam records only selected standard');
  }
 
 
- await page.locator('#nav [data-tab="map"]').click();await page.locator('#course').selectOption('통합과학2');assert.equal(await page.locator('[data-workbook]').count(),0);assert((await page.locator('#app').innerText()).includes('개념학습지 준비 중'));assert(await page.locator('[data-practice]').count()===15);assert((await page.locator('#courseContext').innerText()).includes('통합과학2'));assert(await noOverflow());const course2=master.curriculum.find(c=>c.course==='통합과학2'&&master.items.some(i=>i.standard_code===c.code));await page.locator('[data-practice="'+course2.code+'"]').click();
+ await page.locator('#nav [data-tab="map"]').click();await page.locator('#course').selectOption('통합과학2');assert.equal(await page.locator('[data-workbook]').count(),15);assert(await page.locator('[data-practice]').count()===15);assert((await page.locator('#courseContext').innerText()).includes('통합과학2'));assert(await noOverflow());const course2=master.curriculum.find(c=>c.course==='통합과학2'&&master.items.some(i=>i.standard_code===c.code));await page.locator('[data-workbook="'+course2.code+'"]').click();await page.locator('#workbookPractice').click();
 for(let i=0;i<4;i++){await page.locator('#next').waitFor();if(await page.locator('[data-answer]').count())await page.locator('[data-answer]').first().click();else await page.locator('#ans').fill('1');await page.locator('#next').click();await page.locator('.answer').waitFor();await page.locator('#next').click()}
-await page.getByText('오늘 복습 결과',{exact:true}).waitFor();assert.equal(await page.locator('#explainBtn').count(),0);assert((await page.locator('#courseContext').innerText()).includes('통합과학2'));const c2State=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;assert(c2State.attempts.filter(a=>a.standard===course2.code&&a.mode==='practice').length===4);
-console.log('course2 question bank visible and four practice outcomes persisted without claiming worksheet');
+await page.getByText('오늘 복습 결과',{exact:true}).waitFor();assert.equal(await page.locator('#explainBtn').count(),1);assert((await page.locator('#courseContext').innerText()).includes('통합과학2'));const c2State=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;assert(c2State.attempts.filter(a=>a.standard===course2.code&&a.mode==='practice').length===4);
+await page.locator('#explainBtn').click();await page.locator('#workbookTeach').waitFor();assert((await page.locator('#courseContext').innerText()).includes('통합과학2'));assert((await page.locator('#workbookTeach').getAttribute('href')).includes(encodeURIComponent(course2.code)));await page.locator('#nextWorksheet').click();assert(await page.locator('#wb-concepts').isVisible());console.log('course2 worksheet, four practice outcomes, same scope teaching link, next lesson navigation');
  assert.equal((await as(B,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,0);
  // Earlier multi-scope session must be visibly identified, not silently
  // treated as a match just because the requested one lesson is contained.

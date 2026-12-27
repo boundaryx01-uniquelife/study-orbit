@@ -31,6 +31,7 @@ async function waitFor(url, ms = 15000) {
 // 브라우저: UI_BROWSER_CHANNEL(예: chrome, msedge)이 있으면 그것, 없으면
 // Playwright 크로미움(npx playwright-core install chromium) → 설치된 Chrome → Edge 순서로 찾는다.
 async function launchBrowser() {
+  if(process.env.CHROMIUM)return chromium.launch({executablePath:process.env.CHROMIUM,headless:true,args:['--no-sandbox','--disable-dev-shm-usage']});
   const wanted = process.env.UI_BROWSER_CHANNEL;
   const tries = wanted ? [{ channel: wanted }] : [{}, { channel: 'chrome' }, { channel: 'msedge' }];
   let last;

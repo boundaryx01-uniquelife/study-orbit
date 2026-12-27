@@ -44,7 +44,7 @@ async function tab(page, name) {
 }
 
 test('로그인 전에는 로그인 화면이 나오고, 로그인하면 Today로 간다', async () => {
-  const page = await open('/', { loggedIn: false });
+  const page = await open('/?view=today', { loggedIn: false });
   await page.locator('#authForm').waitFor({ timeout: T });
   assert.equal(await page.locator('#screenTitle').textContent(), 'ORBIT 로그인');
   assert.equal(await page.locator('.tabbar').isVisible(), false, '로그인 전에는 탭을 숨긴다');
@@ -55,16 +55,16 @@ test('로그인 전에는 로그인 화면이 나오고, 로그인하면 Today�
 });
 
 test('Today 화면이 목표·오늘 공부시간과 함께 렌더된다', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await page.locator('#screenTitle', { hasText: '오늘의 궤도' }).waitFor({ timeout: T });
   assert.match(await page.locator('#screen').textContent(), /테스트 학생/);
   assert.match(await page.locator('.goal-card').first().textContent(), /기존 목표/);
-  assert.match(await page.locator('.today-line').textContent(), /오늘 45m/);
+  assert.match(await page.locator('.desktop-two .today-line').textContent(), /오늘 45m/);
   assert.equal(await page.locator('.tabbar').isVisible(), true);
 });
 
 test('목표를 추가하면 화면과 DB에 한 번만 생긴다', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await page.locator('#addGoal').click({ timeout: T });
   await page.selectOption('#gs', '영어');
   await page.fill('#gt', '영단어 50개');
@@ -92,7 +92,7 @@ async function runTimer(page, { book } = {}) {
 }
 
 test('타이머 시작→종료 저장: 두 번 눌러도, 응답이 끊겨 다시 눌러도 기록은 하나', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await page.locator('#screenTitle', { hasText: '오늘의 궤도' }).waitFor({ timeout: T });
   const requestId = await runTimer(page);
   // 문제집을 연결하지 않으면 풀이·페이지 입력 없이 메모만 받는다(20초 기록 원칙).
@@ -117,7 +117,7 @@ test('타이머 시작→종료 저장: 두 번 눌러도, 응답이 끊겨 다�
 });
 
 test('문제집을 연결한 타이머는 종료 때 문제집 누적 기록으로 한 번만 저장된다', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await page.locator('#screenTitle', { hasText: '오늘의 궤도' }).waitFor({ timeout: T });
   const requestId = await runTimer(page, { book: BOOK_ID });
   await page.fill('#pageValue', '5');
@@ -134,7 +134,7 @@ test('문제집을 연결한 타이머는 종료 때 문제집 누적 기록으�
 });
 
 test('타이머 측정 중에 새로고침하면 학습 화면에서 이어진다', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await tab(page, 'study');
   await page.locator('#startTimer').click({ timeout: T });
   await page.locator('#timerStartForm button.primary').click();
@@ -146,7 +146,7 @@ test('타이머 측정 중에 새로고침하면 학습 화면에서 이어진�
 });
 
 test('문제집 화면: 진행률을 보여 주고 학습 기록을 누적한다', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await tab(page, 'books');
   const card = page.locator('.book-card', { hasText: '테스트 수학 문제집' });
   await card.waitFor({ timeout: T });
@@ -169,7 +169,7 @@ test('문제집 화면: 진행률을 보여 주고 학습 기록을 누적한다
 });
 
 test('리포트 화면이 기간별 요약을 보여 준다', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await tab(page, 'report');
   await page.locator('.statgrid').waitFor({ timeout: T });
   assert.equal(await page.locator('#screenTitle').textContent(), '리포트');
@@ -177,11 +177,11 @@ test('리포트 화면이 기간별 요약을 보여 준다', async () => {
   await page.locator('[data-report="month"]').click();
   await page.locator('[data-report="month"].active').waitFor({ timeout: T });
   await page.locator('[data-report="day"]').click();
-  assert.match(await page.locator('.section-title h2').textContent(), /오늘 기록/);
+  assert.match(await page.getByRole('heading',{name:'오늘 기록',exact:true}).textContent(), /오늘 기록/);
 });
 
 test('기록관: 완주 서고와 기억문제를 보여 주고 상세로 들어간다', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await tab(page, 'archive');
   const shelf = page.locator('.shelf-book', { hasText: '끝낸 과학 문제집' });
   await shelf.waitFor({ timeout: T });
@@ -221,7 +221,7 @@ async function waitDb(pred, what) {
 const sessionRow = (page, text) => page.locator('.log-details .log-entry', { hasText: text });
 
 test('문제집 없는 공부기록: 분을 고치면 Today 시간에 반영되고, 삭제하면 빠진다', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await page.locator('.today-line', { hasText: '오늘 45m' }).waitFor({ timeout: T });
   await tab(page, 'study');
   const details = page.locator('.log-details', { hasText: '최근 공부 기록' });
@@ -250,7 +250,7 @@ test('문제집 없는 공부기록: 분을 고치면 Today 시간에 반영되�
 
 test('문제집에 연결된 공부기록: 학습 화면 목록에서 고치면 로그·세션·책 누적이 함께 바뀐다', async () => {
   await h.reset(linkedSeed());
-  const page = await open('/');
+  const page = await open('/?view=today');
   await tab(page, 'study');
   const row = sessionRow(page, '테스트 수학 문제집');
   await row.waitFor({ timeout: T, state: 'attached' });
@@ -279,7 +279,7 @@ test('문제집에 연결된 공부기록: 학습 화면 목록에서 고치면 
 });
 
 test('오늘 목표를 고친다', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await page.locator('[data-goal-edit]').click({ timeout: T });
   assert.equal(await page.locator('#goalForm h3').textContent(), '오늘 목표 수정');
   assert.equal(await page.inputValue('#gt'), '기존 목표');
@@ -303,7 +303,7 @@ test('학원 숙제를 고친다(완료된 숙제도)', async () => {
     { id: '70000000-0000-4000-8000-000000000002', user_id: TEST_USER.id, subject: '영어', title: '끝낸 숙제', due_date: null, minutes: 10, memo: '기존 메모', is_done: true, created_at: created },
   );
   await h.reset(db);
-  const page = await open('/');
+  const page = await open('/?view=today');
   await tab(page, 'study');
   await page.locator('.task-card', { hasText: '진행 숙제' }).locator('[data-task-edit]').click({ timeout: T });
   assert.equal(await page.locator('#taskForm h3').textContent(), '학원 숙제 수정');
@@ -330,7 +330,7 @@ test('학원 숙제를 고친다(완료된 숙제도)', async () => {
 });
 
 test('기억문제를 고친다: 구분·위치·이유·메모가 채워져 열리고 저장 후 상세로 돌아온다', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await tab(page, 'archive');
   await page.locator('.shelf-book', { hasText: '끝낸 과학 문제집' }).click({ timeout: T });
   await page.locator('[data-memory-edit]').click({ timeout: T });
@@ -352,7 +352,7 @@ test('기억문제를 고친다: 구분·위치·이유·메모가 채워져 열
 });
 
 test('문제집 제목·과목을 고친다', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await tab(page, 'books');
   await page.locator('[data-book-counts]').click({ timeout: T });
   assert.equal(await page.inputValue('#ebt'), '테스트 수학 문제집');
@@ -367,7 +367,7 @@ test('문제집 제목·과목을 고친다', async () => {
 });
 
 test('서고에서 꺼내면 진행 중 문제집 목록에 다시 나온다', async () => {
-  const page = await open('/');
+  const page = await open('/?view=today');
   await tab(page, 'archive');
   await page.locator('.shelf-book', { hasText: '끝낸 과학 문제집' }).click({ timeout: T });
   await page.locator('#unarchiveBook').click({ timeout: T });
@@ -379,7 +379,7 @@ test('서고에서 꺼내면 진행 중 문제집 목록에 다시 나온다', a
 
 test('문제집을 삭제하면 그 책의 로그·공부시간·기억문제도 함께 사라진다', async () => {
   await h.reset(linkedSeed());
-  const page = await open('/');
+  const page = await open('/?view=today');
   await tab(page, 'books');
   await page.locator('.book-card', { hasText: '테스트 수학 문제집' }).locator('[data-book-counts]').click({ timeout: T });
   await page.locator('#deleteBook').click();

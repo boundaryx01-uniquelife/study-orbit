@@ -138,3 +138,96 @@ body.orbit-core::before{top:0;opacity:.30;background:linear-gradient(180deg,#101
 .orbit-hub #app .card .cal-month-activity{background:transparent;color:var(--orbit-teal)}
 .orbit-hub .card .pickup-weekdays,.orbit-hub .card .pickup-weekdays label{border-color:#b9cce0}
 .orbit-hub .card .pickup-weekdays label:has(input:checked){background:#d5edf0;border-color:#91c8cf;color:#176c79}
+
+/* Galaxy Blue: shared product chrome, a light canvas, and one primary menu.
+   Data and the standalone learning-app functionality remain unchanged. */
+.orbit-product{
+ --orbit-paper:#fbfcfe;--orbit-white:#f2f6fa;--orbit-ink:#243b53;--orbit-muted:#60758c;
+ --orbit-border:#d8e3ed;--orbit-line:#e2e9f1;--orbit-teal:#236f79;--orbit-cobalt:#315b9d;
+ --orbit-blue-soft:#e6eefb;--orbit-teal-soft:#e1f0f0;--orbit-gold:#86591e;--orbit-gold-soft:#faf0da;
+ --galaxy:radial-gradient(ellipse at 85% -45%,#608bee99 0,transparent 58%),radial-gradient(ellipse at 58% 145%,#4164c4aa 0,transparent 57%),linear-gradient(112deg,#142c61,#244f9a 58%,#3567bb);
+ --text:var(--orbit-ink);--muted:var(--orbit-muted);--line:var(--orbit-border);--mint:var(--orbit-teal);--blue:var(--orbit-cobalt);--amber:var(--orbit-gold);--red:var(--orbit-danger);
+ --bg:#edf2f6;--surface:var(--orbit-paper);--panel:var(--orbit-paper);
+ color:var(--orbit-ink);color-scheme:light;
+ background:linear-gradient(140deg,#e9f1f6,#f2f4f6 55%,#edf1f6);
+ padding:0;min-height:100vh;
+}
+html:has(body.orbit-product){background:#edf2f6;color-scheme:light}
+.orbit-product :is(.card,.panel,.hero:not(header),dialog){background:var(--orbit-paper);box-shadow:0 3px 9px #34485d0a;border-color:var(--orbit-border)}
+.orbit-product :is(.card,.panel,dialog) .primary,.orbit-core .primary{background:#286d89;color:#fff;border-color:#286d89}
+.orbit-product .notice{color:var(--orbit-gold)}
+.orbit-product :is(.hint,.muted,.tiny){color:var(--orbit-muted)}
+.orbit-product .galaxy-header{
+ position:sticky;top:0;z-index:10;isolation:isolate;display:flex;align-items:center;justify-content:space-between;gap:20px;
+ padding:13px 24px;margin:0;background:var(--galaxy);color:#f7faff;border:0;border-radius:0 0 18px 18px;box-shadow:0 4px 15px #244b8c25;
+}
+.orbit-product .galaxy-header:before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;opacity:.65;background:radial-gradient(circle at 35% 23%,#d8edff 0 .8px,transparent 1.5px),radial-gradient(circle at 57% 81%,#d8edff 0 .6px,transparent 1.3px),radial-gradient(circle at 79% 28%,#b8d4ff 0 1px,transparent 1.8px),radial-gradient(circle at 93% 68%,#e5f0ff 0 .8px,transparent 1.5px)}
+.orbit-product .galaxy-brand{display:flex;align-items:center;gap:9px;color:#f7faff;text-decoration:none;white-space:nowrap;flex-shrink:0}
+.orbit-product .galaxy-brand img{width:41px;height:41px;object-fit:contain}
+.orbit-product .galaxy-brand b{font-size:16px;letter-spacing:.05em;display:block;color:#f7faff}
+.orbit-product .galaxy-brand :is(small,.brand span){display:block;color:#dbe8ff;font-size:11px}
+.orbit-product .galaxy-header :is(.preview,.galaxy-label){color:#f5f9ff;background:#ffffff18;border:1px solid #ffffff38;border-radius:7px;padding:5px 8px;font-size:11px;white-space:nowrap}
+.orbit-product .galaxy-header :is(#nav,.orbit-global-nav){position:static;transform:none;display:flex;flex:1;min-width:0;gap:5px;justify-content:center;align-items:center;background:transparent;border:0;padding:0;width:auto;box-shadow:none;backdrop-filter:none}
+.orbit-product .galaxy-header :is(#nav,.orbit-global-nav)[hidden]{display:none!important}
+.orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a){display:flex;align-items:center;justify-content:center;gap:6px;min-height:42px;flex:0 1 auto;padding:7px 15px;font-size:14px;font-weight:650;text-decoration:none;white-space:nowrap;color:#f0f6ff;background:transparent;border:0;border-radius:10px}
+.orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a) span{font-size:19px;line-height:1;margin:0;color:inherit}
+.orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a).active{background:#e5efff;color:#1d3f84}
+.orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a):focus-visible{outline:2px solid #dcecff}
+.orbit-hub .shell,.orbit-hub .shell:has(.hub-dashboard),.orbit-core #appShell{display:block;width:100%;max-width:1350px;margin:0 auto;min-height:100vh;background:transparent;border:0;border-radius:0;backdrop-filter:none;overflow:visible;padding:0 0 32px}
+.orbit-hub .shell>main,.orbit-core #screen{padding:18px 24px 30px;margin:0;width:100%;max-width:none;min-width:0}
+.orbit-hub #app>.eyebrow{color:var(--orbit-cobalt)}
+.orbit-hub #app>h1{color:var(--orbit-ink)}
+.orbit-core .stars,.orbit-core::before{display:none}
+.orbit-core #appShell>header.study-heading{background:transparent;box-shadow:none;border:0;padding:19px 24px 8px}
+.orbit-core #appShell>header.study-heading h1{color:var(--orbit-ink);font-size:28px}
+.orbit-core #appShell>header.study-heading .eyebrow{color:var(--orbit-cobalt);font-size:11px;margin:0 0 5px}
+.orbit-core #appShell>header.study-heading .subtitle{color:var(--orbit-muted);margin:5px 0}
+.orbit-core .tabbar{display:flex;position:static;transform:none;left:auto;bottom:auto;height:auto;width:auto;gap:5px;margin:6px 24px 0;padding:5px;background:#e5edf5;border:1px solid #d8e3ed;border-radius:12px;box-shadow:none;backdrop-filter:none;z-index:auto}
+.orbit-core .tabbar button{flex:1;display:flex;justify-content:center;align-items:center;gap:5px;width:auto;height:auto;min-height:44px;margin:0;padding:5px;color:var(--orbit-muted);border-radius:9px}
+.orbit-core .tabbar button img{width:24px;height:24px;transform:none}
+.orbit-core .tabbar button span{font-size:12px;white-space:normal}
+.orbit-core .tabbar button.active{background:#fbfcfe;color:#264b8d;border-radius:9px;box-shadow:0 1px 4px #24415d14}
+.orbit-hub .hub-overview{--home-paper:#fbfcfe;--home-paper-warm:#fbfcfe;--home-ink:#243b53;--home-muted:#60758c;--home-border:#d8e3ed;--home-teal:#236f79;--home-blue:#315b9d}
+.orbit-hub .hub-overview .hub-overview-head{background:transparent;border:0;border-radius:0;padding:0 2px 3px}
+.orbit-hub .hub-overview .hub-overview-head h1{font-size:30px;color:var(--orbit-ink)}
+.orbit-hub .hub-overview .hub-overview-head p,.orbit-hub .hub-overview .hub-disclaimer{color:var(--orbit-muted)}
+.orbit-hub .hub-overview .hub-dashboard-card{background:var(--orbit-paper);border-color:var(--orbit-border);box-shadow:0 3px 9px #34485d0a}
+.orbit-hub .hub-overview .hub-today-strip{background:linear-gradient(110deg,#e8f2f4,#f2f7fa);border-color:#cfdfe7}
+.orbit-hub .hub-overview .hub-month-overview .hub-metric-table{background:var(--orbit-paper);border-color:var(--orbit-line)}
+.orbit-hub .hub-overview :is(.hub-metric-table,.hub-overview-time) :is(th,td){border-color:var(--orbit-line)}
+.orbit-hub .hub-overview :is(.hub-metric-table,.hub-overview-time) thead th{background:#f2f6fa;color:var(--orbit-muted)}
+.orbit-hub .hub-overview .hub-app-strip a{background:#f5f8fa;border-color:#d5e1ea;box-shadow:none}
+.orbit-hub .hub-app-strip a:nth-child(1){color:#254a91}
+.orbit-hub .hub-app-strip a:nth-child(2){color:#8c483b}
+.orbit-hub .hub-app-strip a:nth-child(3){color:#805821}
+.orbit-hub .hub-overview .hub-recent-row,.orbit-hub .hub-overview .hub-subject-list>div{background:#f2f6fa;border-color:#e0e8f0}
+.orbit-hub .hub-overview .hub-reward-summary{background:#faf0da;border-color:#ebddbd}
+.orbit-hub .hub-overview .hub-overview-time{background:var(--orbit-paper);border-color:var(--orbit-line)}
+@media(min-width:768px){
+ .orbit-hub .hub-overview{grid-template-columns:minmax(0,1.15fr) minmax(0,1fr);grid-template-areas:"heading heading" "today today" "time month" "week month" "recent recent" "note note";align-items:stretch;gap:14px}
+ .orbit-hub .hub-overview-grid{display:contents}
+ .orbit-hub .hub-overview-head{grid-area:heading}.orbit-hub .hub-today-strip{grid-area:today}.orbit-hub .hub-time-overview{grid-area:time}.orbit-hub .hub-week-overview{grid-area:week}.orbit-hub .hub-month-overview{grid-area:month}.orbit-hub .hub-recent{grid-area:recent}.orbit-hub .hub-disclaimer{grid-area:note}.orbit-hub .hub-notice{grid-column:1/-1;grid-row:auto}
+ .orbit-hub .hub-overview .hub-week-overview,.orbit-hub .hub-overview .hub-month-overview,.orbit-hub .hub-overview .hub-recent{height:auto;min-height:0}
+}
+@media(max-width:900px){.orbit-product .galaxy-header{gap:10px;padding:11px 15px}.orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a){padding:7px 9px;font-size:12px}}
+@media(max-width:767px){
+ .orbit-product .galaxy-header{border-radius:0;min-height:61px;padding:9px 15px}
+ .orbit-product .galaxy-brand img{width:35px;height:35px}.orbit-product .galaxy-brand b{font-size:14px}
+ .orbit-product .galaxy-header :is(#nav,.orbit-global-nav){position:fixed;left:0;right:0;top:auto;bottom:0;width:100%;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;padding:5px 7px calc(6px + env(safe-area-inset-bottom));border-top:1px solid #cbd9e5;background:#f8fbfd;box-shadow:0 -4px 16px #34485d13;z-index:10}
+ .orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a){flex-direction:column;gap:3px;min-height:49px;padding:5px 0;color:#58718a;font-size:11px;white-space:normal;text-align:center}
+ .orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a) span{font-size:21px}
+ .orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a).active{background:#e1ebfc;color:#264b8d}
+ .orbit-hub .shell>main,.orbit-core #screen{padding:15px 12px 90px}
+ .orbit-core #appShell>header.study-heading{padding:15px 12px 7px}
+ .orbit-core #appShell>header.study-heading h1,.orbit-hub .hub-overview .hub-overview-head h1{font-size:24px}
+ .orbit-core .tabbar{margin:4px 12px 0}
+ .orbit-core .tabbar button{flex-direction:column;gap:2px;padding:4px 2px;min-width:0}
+ .orbit-core .tabbar button span{font-size:10px}
+ .orbit-hub .hub-overview .hub-overview-head>div:first-child{display:block}
+ .orbit-hub .hub-overview .hub-overview-head p{white-space:normal;margin:3px 0 6px}
+ .orbit-hub .hub-overview .hub-overview-head .hub-app-strip a{min-height:40px}
+}
+/* The previous homepage applied a more-specific dark body selector. */
+body.orbit-product:has(.hub-overview){background:linear-gradient(140deg,#e9f1f6,#f2f4f6 55%,#edf1f6);color-scheme:light}
+.orbit-product.orbit-core :is(.panel,dialog) .primary{background:#286d89;color:#fff;border-color:#286d89}
+.orbit-hub .hub-overview .hub-pickup-time{display:inline;color:var(--orbit-gold);font-weight:600;font-size:11px;white-space:normal}

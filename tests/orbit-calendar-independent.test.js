@@ -101,7 +101,7 @@ test('compact markers use actual exam and earned rewards, not ordinary practice 
  const html=calendarMarkup({byDay,focus,mode,today:focus});
  const cell=date=>html.split('<button').find(p=>p.includes('data-calendar-day="'+date+'"'))?.split('</button>')[0]||'';
  assert.match(cell(focus),/cal-mark-assessment/);assert.match(cell(focus),/cal-mark-reward/);
- assert.match(cell(focus),/수학/);assert.doesNotMatch(cell(focus),/35분|20분|55분|≈/);assert.match(html,/35분/);assert.match(html,/20분/);assert.match(html,/calendarDayDetails[^>]+hidden/);
+ assert.match(cell(focus),/수학/);assert.match(cell(focus),/ORBIT 기록/);assert.match(cell(focus),/35분/);assert.match(cell(focus),/MASTER 추정/);assert.match(cell(focus),/20분/);assert.doesNotMatch(cell(focus),/55분|≈/);assert.match(html,/calendarDayDetails[^>]+hidden/);
  assert(!cell(practice).includes('cal-mark-assessment'));assert(!cell(spend).includes('cal-mark-reward'));
  assert.match(html,/적립 대기|대기/);assert(!html.includes('private-character-id'));
 });

@@ -119,7 +119,7 @@ try{
  const {page}=await contextFor(A);
  await page.goto(base+'/');await page.locator('a[href="/hub-preview/#calendar"]').first().waitFor({timeout:15000});
  await page.locator('a[href="/hub-preview/#calendar"]').first().click();
- await page.locator('#calendarMonth').waitFor();assert.equal(await page.locator('#calendarWeek').getAttribute('aria-pressed'),'true');assert(await page.locator('#calendarDayDetails').isHidden());assert.equal(await page.locator('#nav button').count(),4);assert(await noOverflow(page));
+ await page.locator('#calendarMonth').waitFor();assert.equal(await page.locator('#calendarWeek').getAttribute('aria-pressed'),'true');assert(await page.locator('#calendarDayDetails').isHidden());assert.equal(await page.locator('#nav button').count(),5);assert(await noOverflow(page));
  // KST Jan 1 is still Dec 31 UTC. The calendar must select Jan 1, not local UTC.
  await selectDay(page,today);let text=await detailText(page);
  expectText(text,/과학학원 fixture/);expectText(text,/수학학원 fixture/);expectText(text,/보강/);expectText(text,/원래 2026-12-31/);expectText(text,/확정/);assert.equal(await page.locator('.cal-plan-row').count(),2);assert.equal(await page.locator('.cal-other-row').count(),2);expectText(text,/수학 ORBIT fixture/);expectText(text,/35분/);

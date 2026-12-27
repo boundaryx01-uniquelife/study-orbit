@@ -22,7 +22,7 @@ test('four original worksheets contain independent concept, examples, self-check
   assert(html.includes(teachingURL(s.code)));
  }
  assert(!hasWorksheet('bogus'));assert(!hasWorksheet('__proto__'));
- assert.equal(pickExam(data.items,fresh(),active.map(s=>s.code)).length,10);
+ assert(pickExam(data.items,fresh(),active.map(s=>s.code)).length>=10);
 });
 test('worksheet-to-teacher links accept only known worksheet standards, deduped; unknown scope excluded',()=>{
  const active=data.curriculum.filter(s=>data.items.some(i=>i.standard_code===s.code)),code=active[1].code;

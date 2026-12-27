@@ -7,6 +7,13 @@ export function grade(q,value){
  if(q.type==='number'){let t=String(value).trim();if(!/^[+-]?(?:\d+\.?\d*|\.\d+)(?:e[+-]?\d+)?$/i.test(t))return false;return Number.isFinite(+t)&&Math.abs(+t-Number(q.answer))<1e-8}
  return String(value)===String(q.answer)
 }
+// Shuffle once at attempt start, never on re-render; preserve answer text and source item.
+export function shuffleChoices(items,random=Math.random){
+ return items.map(q=>{if(q.type!=='choice')return q;const options=[...q.options];
+  for(let i=options.length-1;i>0;i--){let j=Math.floor(random()*(i+1));[options[i],options[j]]=[options[j],options[i]]}
+  return {...q,options}
+ })
+}
 export function addAttempt(state,{id,item,answer,correct,mode,at=day()}){
  if(state.attempts.some(a=>a.id===id))return state;
  const a={id,itemId:item.id,version:item.version,standard:item.standard_code,skill:item.skill,family:item.family||item.id,difficulty:item.difficulty,answer,correct,mode,at}
@@ -24,7 +31,29 @@ export function selectDaily(items,state,scope,today=day(),count=8){
  while(out.length<count){let added=false;for(const code of ranks){const i=eligible.findIndex(x=>x.standard_code===code&&!usedFamilies.has(x.family||x.id));if(i>=0){let [q]=eligible.splice(i,1);out.push(q);usedFamilies.add(q.family||q.id);added=true;if(out.length===count)break}}if(!added)break}
  return out
 }
-export function pickExam(items,state,scope){const used=new Set([...state.attempts.map(a=>a.itemId),...(state.exposedExam||[])]);return items.filter(q=>q.pool==='exam'&&scope.includes(q.standard_code)&&!used.has(q.id))}
+export function pickExam(items,state,scope){
+ const used=new Set([...state.attempts.map(a=>a.itemId),...(state.exposedExam||[])]);
+ const families=new Set([...state.attempts.map(a=>a.family).filter(Boolean),...items.filter(q=>used.has(q.id)).map(q=>q.family||q.id)]);
+ const freshFamilies=new Set();return items.filter(q=>{
+  const f=q.family||q.id;if(q.pool!=='exam'||!scope.includes(q.standard_code)||used.has(q.id)||families.has(f)||freshFamilies.has(f))return false;
+  freshFamilies.add(f);return true
+ })
+}
+// Select a fixed-size exam: balance selected standards first, then aim for
+// 30% basic / 40% application / 30% transfer. Never reuse a known family.
+export function selectExam(items,state,scope,count=10){
+ if(!Number.isInteger(count)||count<1||count>30)return [];
+ const remaining=pickExam(items,state,scope),out=[],byStandard=new Map(),byDifficulty=new Map();
+ const target={기초:count*.3,적용:count*.4,전이:count*.3};
+ while(out.length<count&&remaining.length){
+  remaining.sort((a,b)=>(byStandard.get(a.standard_code)||0)-(byStandard.get(b.standard_code)||0)
+   || ((target[b.difficulty]||0)-(byDifficulty.get(b.difficulty)||0))-((target[a.difficulty]||0)-(byDifficulty.get(a.difficulty)||0))
+   || a.id.localeCompare(b.id));
+  const q=remaining.shift();out.push(q);byStandard.set(q.standard_code,(byStandard.get(q.standard_code)||0)+1);
+  byDifficulty.set(q.difficulty,(byDifficulty.get(q.difficulty)||0)+1);
+ }
+ return out
+}
 export function masteryStage(items,state,code,today=day()){
  const relevant=items.filter(q=>q.standard_code===code);
  const histories=new Map(relevant.map(q=>[q.id,state.attempts.filter(a=>a.itemId===q.id&&a.version===q.version)]));

@@ -1,0 +1,37 @@
+/* Worksheet and scope UI extends the cobalt/light MASTER identity. */
+.course-context{display:flex;flex-direction:column;gap:4px;padding:11px 13px;margin:10px 0 0;border:1px solid #d5dfec;background:#fff;border-radius:13px;color:#172a49;font-size:12px;line-height:1.45}.course-context strong{color:#264fa8;font-size:14px}.course-context span{overflow-wrap:anywhere}
+.wb-toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.wb-toolbar button{font-size:13px;min-height:42px;padding:9px 10px}
+.wb-kicker{color:#264fa8;font-size:12px;font-weight:800;letter-spacing:.45px;margin:0 0 7px}
+.wb-screen h1{font-size:26px}.wb-screen p,.wb-screen li,.wb-print p,.wb-print li{line-height:1.75;overflow-wrap:anywhere}
+.wb-hook{color:#314e7a;font-weight:700}.wb-list{padding-inline-start:24px;line-height:1.75}
+.wb-sequence{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;margin:14px 0}.wb-sequence span{background:#e7eefb;color:#264fa8;border-radius:9px;padding:9px;font-size:12px;font-weight:750}
+.wb-block{border-top:1px solid #d5dfec;padding:13px 0 4px}.wb-block h2{font-size:17px}.wb-block p{margin:8px 0 12px;color:#233b5e}
+.wb-terms{display:grid;gap:8px}.wb-terms>div{display:grid;grid-template-columns:minmax(90px,28%) 1fr;gap:8px;border-bottom:1px solid #d5dfec;padding-bottom:8px}.wb-terms dt{font-size:14px;font-weight:750;color:#264fa8}.wb-terms dd{margin:0;font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.wb-table,.wb-diagram{margin:14px 0 20px;padding:12px;background:#edf2fa;border-radius:12px}.wb-table figcaption,.wb-diagram figcaption{font-weight:750;font-size:13px;margin-bottom:8px;color:#314e7a}
+.wb-table table{border-collapse:collapse;width:100%;font-size:12px;table-layout:fixed}.wb-table th,.wb-table td{border:1px solid #bac9e2;padding:7px 5px;text-align:left;overflow-wrap:anywhere;word-break:normal;line-height:1.45}.wb-table th{background:#e0e9f8;color:#264fa8}
+.wb-diagram ol{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px;list-style:none;padding:0;margin:0;counter-reset:diagram}.wb-diagram li{counter-increment:diagram;padding:9px;border:1px solid #bac9e2;background:#fff;border-radius:8px;font-size:12px;font-weight:750}.wb-diagram li:before{content:counter(diagram) ". ";color:#264fa8}
+.wb-example,.wb-check{padding:12px 0;border-top:1px solid #d5dfec}.wb-example ol{padding-inline-start:22px}.wb-example li{margin-block:6px}.wb-pitfalls{padding:13px;background:#fff1d6;border:1px solid #ead6ae;border-radius:12px;color:#79521a}.wb-check summary{cursor:pointer;color:#264fa8;font-size:13px;font-weight:700;line-height:1.6}.wb-check details{border:1px solid #d5dfec;border-radius:10px;padding:9px;margin-bottom:9px}
+.wb-eval{margin-top:18px;padding:14px;background:#edf2fa;border-radius:12px}
+.master-light a.wb-action{display:block;background:#264fa8;color:#fff;border-radius:13px;padding:14px;text-align:center;font-weight:800;line-height:1.5}.wb-print{display:none}
+@media(min-width:700px){.wb-sequence,.wb-diagram ol{grid-template-columns:repeat(4,minmax(0,1fr))}.wb-table table{font-size:14px}.wb-screen h1{font-size:30px}}
+@media print{
+ @page{size:A4;margin:13mm}
+ .course-context{display:none!important}
+ body:not([data-workbook-print]) .wb-key,body[data-workbook-print="student"] .wb-key,body[data-workbook-print="key"] .wb-student{display:none!important}
+ body[data-workbook-print="student"] .wb-student,body[data-workbook-print="key"] .wb-key{display:block!important}
+ .master-light,.master-light .shell{background:#fff;color:#111}
+ .wb-print{font-size:10.5pt;line-height:1.5}
+ .wb-print h1{font-size:22pt}.wb-print h2{font-size:15pt;break-after:avoid}.wb-print h3{font-size:12pt;break-after:avoid}
+ .wb-print p,.wb-print li{line-height:1.5;margin:3px 0}
+ .wb-print article{break-inside:avoid-page;margin:7px 0}
+ .wb-print .wb-table,.wb-print .wb-diagram,.wb-print .wb-example,.wb-print .wb-check,.wb-print .wb-terms>div{break-inside:avoid-page}
+ .wb-print .wb-table table{font-size:9.5pt}.wb-print .wb-diagram ol{grid-template-columns:repeat(4,minmax(0,1fr))}
+ .wb-print .wb-print-context,.wb-print-note{font-size:9pt;color:#444}
+ .wb-write-line{height:18mm;border-bottom:1px solid #aaa}
+ .wb-print .wb-list{margin-top:4px;margin-bottom:8px}
+}
+
+.wb-sources{font-size:11px;color:#4c6080;overflow-wrap:anywhere;line-height:1.55}.wb-sources a{text-decoration:underline}
+@media print{.wb-print .wb-sources{font-size:9pt;break-inside:avoid-page}}
+
+@media print{html,body,.master-light,.master-light .shell{background:#fff!important;color:#111!important;color-scheme:light!important}.wb-check-print-start{break-before:page}@page{background:#fff}}

@@ -1,0 +1,128 @@
+// Browser → authenticated RPC contract → real local Postgres-compatible
+// PGlite migration. No operation touches a remote service or real user.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright-core';
+import {PGlite} from '@electric-sql/pglite';
+import {readFile,stat} from 'node:fs/promises';
+import {createServer} from 'node:http';
+import {join,resolve,extname} from 'node:path';
+import master from '../public/master/data.js';
+const A='10000000-0000-4000-8000-000000000001',B='10000000-0000-4000-8000-000000000002',deckA='20000000-0000-4000-8000-000000000001',deckB='20000000-0000-4000-8000-000000000002';
+const fake='https://orbit-test.invalid',db=new PGlite(),q=async(s,params=[]) => (await db.query(s,params)).rows;
+await db.exec(`create schema auth;create role anon;create role authenticated;
+ create table auth.users(id uuid primary key);
+ create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('app.user_id',true),'')::uuid$$;
+ grant usage on schema public,auth to anon,authenticated;
+ alter default privileges in schema public grant all on tables to anon,authenticated;
+ insert into auth.users values ('${A}'),('${B}');`);
+for(const name of ['20261129_voca_battle.sql','20261129_voca_decks.sql','20261129_voca_time_pouch.sql','20261201_bookleader.sql','20261227_orbit_master_integration.sql'])await db.exec(await readFile(new URL('../supabase/migrations/'+name,import.meta.url),'utf8'));
+await db.exec(`insert into public.voca_decks(id,user_id,title,total_units) values('${deckA}','${A}','Browser fixture A',10),('${deckB}','${B}','Browser fixture B',10);`);
+const bank=[];
+for(const standard of [...new Set(master.items.map(x=>x.standard_code))])for(let i=0;i<10;i++){const id='browser-'+standard+'-'+i;bank.push({item_id:id,version:1,standard,family:id,category:i<3?'concept':i<7?'application':'reasoning',prompt:'Synthetic test '+i,options:['wrong','right-'+id,'other'],answer:1,explanation:'fixture only'})}
+await db.query('insert into orbit_private.teaching_bank select * from jsonb_to_recordset($1::jsonb) as x(item_id text,version int,standard text,family text,category text,prompt text,options jsonb,answer int,explanation text)',[JSON.stringify(bank)]);
+const argTypes={master_sync:['jsonb','jsonb'],master_teaching_status:[],master_teaching_start:['text[]'],master_teaching_submit:['uuid','jsonb'],master_teaching_result:['uuid'],orbit_schedule_get:[],orbit_schedule_save:['jsonb','integer'],voca_photo_bank:['uuid'],voca_photo_add:['uuid','integer','jsonb'],voca_photo_generate:['uuid','integer','integer','text','integer','uuid']};
+const argKeys={master_sync:['p_state','p_events'],master_teaching_start:['p_scope'],master_teaching_submit:['p_id','p_answers'],master_teaching_result:['p_id'],orbit_schedule_save:['p_data','p_revision'],voca_photo_bank:['p_deck'],voca_photo_add:['p_deck','p_day','p_rows'],voca_photo_generate:['p_deck','p_from','p_to','p_direction','p_count','p_request_id']};
+let dbQueue=Promise.resolve();
+function as(owner,fn){const next=dbQueue.then(async()=>{await db.exec(`reset role;set role authenticated;set app.user_id='${owner}'`);return fn()});dbQueue=next.catch(()=>{});return next}
+const staticDir=resolve('dist');
+const mime={'.html':'text/html','.js':'text/javascript','.css':'text/css','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.wasm':'application/wasm','.gz':'application/gzip','.json':'application/json','.webmanifest':'application/manifest+json'};
+const srv=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/config'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({supabaseUrl:fake,supabaseAnonKey:'browser-test-key'}));return}let file=resolve(join(staticDir,decodeURIComponent(u.pathname)));if(!file.startsWith(staticDir+'/')&&file!==staticDir)throw Error('path');if((await stat(file)).isDirectory())file=join(file,'index.html');res.setHeader('Content-Type',mime[extname(file)]||'application/octet-stream');res.end(await readFile(file))}catch{res.statusCode=404;res.end('missing')}});
+await new Promise(r=>srv.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+srv.address().port;
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/tmp/chromium',headless:true,args:['--no-sandbox','--disable-gpu','--single-process']});
+const headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'authorization,apikey,content-type,prefer','content-type':'application/json'};
+let errors=[],outside=[],calls=[],failSync=false;
+try{
+ const context=await browser.newContext({viewport:{width:360,height:800},locale:'ko-KR',timezoneId:'Asia/Seoul',serviceWorkers:'block'});
+ await context.route(fake+'/**',async route=>{
+  const req=route.request(),url=new URL(req.url()),path=url.pathname,method=req.method();
+  const send=(status,data)=>route.fulfill({status,headers,body:JSON.stringify(data)});
+  if(method==='OPTIONS')return send(200,{});
+  const bearer=req.headers()['authorization'];const owner=bearer==='Bearer browser-token-A'?A:bearer==='Bearer browser-token-B'?B:null;
+  if(!owner)return send(401,{message:'not signed in'});
+  calls.push({owner,path});
+  if(path==='/auth/v1/user')return send(200,{id:owner,user_metadata:{}});
+  try{
+   if(path.startsWith('/rest/v1/rpc/')){const name=path.split('/').at(-1);if(!(name in argTypes))return send(404,{message:'unknown RPC'});
+    if(failSync&&name==='master_sync')return send(503,{message:'synthetic outage'});
+    const body=req.postDataJSON()||{},types=argTypes[name],args=(argKeys[name]||[]).map((k,i)=>types[i]==='jsonb'?JSON.stringify(body[k]):body[k]);
+    const result=await as(owner,async()=> (await q(`select public.${name}(${types.map((t,i)=>'$'+(i+1)+'::'+t).join(',')}) as v`,args))[0].v);
+    return send(200,result)
+   }
+   if(path==='/rest/v1/profiles')return send(200,[{id:owner,display_name:'Browser fixture',grade:'고1',target_school_type:'학습 기록'}]);
+   const table=path.split('/').at(-1);if(['voca_decks','voca_battles','voca_characters','voca_tickets','voca_ticket_uses','bookleader_coupons','bookleader_logs'].includes(table))return send(200,await as(owner,()=>q('select * from public.'+table)));
+   return send(200,[])
+  }catch(e){return send(400,{message:e.message})}
+ });
+ const page=await context.newPage();
+ page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const u=new URL(r.url());if(['http:','https:'].includes(u.protocol)&&u.origin!==base&&u.origin!==fake)outside.push(r.url())});
+ console.log('root navigation');await page.goto(base+'/');await page.evaluate(({A})=>localStorage.setItem('study-orbit-session-v068',JSON.stringify({access_token:'browser-token-A',refresh_token:'browser-refresh-A',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:A}})),{A});await page.reload();await page.locator('a[href="/master/"]').click();
+ await page.locator('#learnBtn').waitFor();await page.locator('#learnBtn').click();await page.locator('#wb-concepts').waitFor();
+ const codes=[...new Set(master.items.map(x=>x.standard_code))];
+ const noOverflow=()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);
+ for(const c of codes){
+  await page.goto(base+'/master/?lesson='+encodeURIComponent(c));await page.locator('#wb-concepts').waitFor();
+  const item=master.curriculum.find(x=>x.code===c);
+  const label=await page.locator('#courseContext').innerText();assert(label.includes(item.course)&&label.includes(item.unit)&&label.includes(item.topic));
+  assert(await noOverflow(),'horizontal overflow on '+c);
+  assert((await page.locator('.wb-screen .wb-example').count())===2);
+  assert.equal(await page.locator('.wb-screen .wb-check').count(),3);
+  assert.equal(await page.locator('.wb-student').isVisible(),false);assert.equal(await page.locator('.wb-key').isVisible(),false);
+  assert.equal((await as(A,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,0);
+  assert((await page.locator('.wb-intro').innerText()).includes('미평가'));
+  if(process.env.WORKBOOK_OUTPUT){
+   await page.evaluate(()=>document.body.dataset.workbookPrint='student');
+   await page.pdf({format:'A4',printBackground:true,preferCSSPageSize:true,path:process.env.WORKBOOK_OUTPUT+'/unit-'+codes.indexOf(c)+'.pdf'});
+  }
+  await page.locator('.wb-screen .wb-check details summary').first().click();assert(await page.locator('.wb-screen .wb-check details[open] .answer').first().isVisible());
+ }
+ assert.equal((await as(A,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,0);
+ console.log('all four worksheets: 360px fit, self-check answers, no mastery/event written');
+ // verify actual print CSS distinguishes student sheet and separate key.
+ const wanted=codes[1];await page.goto(base+'/master/?lesson='+encodeURIComponent(wanted));await page.locator('#printWorkbook').waitFor();
+ if(process.env.WORKBOOK_OUTPUT){await page.screenshot({path:process.env.WORKBOOK_OUTPUT+'/mobile-workbook.png',fullPage:true});}
+ await page.evaluate(()=>{window.print=()=>{}});
+ await page.locator('#printWorkbook').click();await page.emulateMedia({media:'print'});assert(await page.locator('.wb-student').isVisible());assert(!(await page.locator('.wb-key').isVisible()));assert(!(await page.locator('.wb-screen').first().isVisible()));assert(!(await page.locator('#courseContext').isVisible()));const pdf=await page.pdf({format:'A4',printBackground:true,preferCSSPageSize:true,path:process.env.WORKBOOK_OUTPUT?process.env.WORKBOOK_OUTPUT+'/student.pdf':undefined});assert(pdf.length>10000);
+ await page.emulateMedia({media:'screen'});await page.locator('#printWorkbookKey').click();await page.emulateMedia({media:'print'});assert(await page.locator('.wb-key').isVisible());assert(!(await page.locator('.wb-student').isVisible()));const keyPDF=await page.pdf({format:'A4',printBackground:true,preferCSSPageSize:true,path:process.env.WORKBOOK_OUTPUT?process.env.WORKBOOK_OUTPUT+'/key.pdf':undefined});assert(keyPDF.length>5000);
+ await page.emulateMedia({media:'screen'});console.log('actual A4 PDFs: learning sheet + separate answer key');
+ // Run the real student practice flow, then use the result to return to explanation.
+ await page.locator('#workbookPractice').click();
+ let questions=0;
+ while(await page.locator('#next').count()){
+   if(await page.locator('[data-answer]').count())await page.locator('[data-answer]').first().click();else await page.locator('#ans').fill('1');
+   await page.locator('#next').click();await page.locator('.answer').waitFor({state:'visible'});questions++;
+   if(questions===4){await page.locator('#next').click();break}
+   await page.locator('#next').click();
+ }
+ assert.equal(questions,4);await page.locator('#explainBtn').waitFor();await page.locator('#explainBtn').click();await page.locator('#workbookTeach').waitFor();assert((await page.locator('#courseContext').innerText()).includes('기본량과 단위'));
+ const before=(await as(A,()=>q('select public.master_sync() v')))[0].v.state.attempts;assert.equal(before.length,4);assert(before.every(a=>a.standard===wanted&&a.mode==='practice'));
+ await page.locator('#workbookTeach').click();await page.locator('#startExam').waitFor();
+ assert.deepEqual(await page.locator('[data-code]:checked').evaluateAll(els=>els.map(x=>x.dataset.code)),[wanted]);
+ assert((await page.locator('#fromWorkbook').innerText()).includes('기본량과 단위'));
+ await page.locator('#startExam').click();await page.locator('[data-option]').first().waitFor();
+ const open=(await as(A,()=>q('select public.master_teaching_status() v')))[0].v.open;assert.equal(open.questions.length,10);assert.deepEqual(open.scope,[wanted]);assert(open.questions.every(q=>q.standard===wanted&&!('answer'in q)));
+ for(let i=0;i<10;i++){const t=open.questions[i];await page.locator('[data-option="'+t.options.indexOf('right-'+t.id)+'"]').click();if(i===1){await page.reload();await page.locator('[data-option][aria-pressed=true]').waitFor()}await page.locator('#next').click()}
+ await page.getByText('10/10',{exact:true}).waitFor();assert.equal((await as(A,()=>q('select public.master_teaching_status() v')))[0].v.coupons.length,1);
+ assert.equal((await as(A,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,4);console.log('same-scope teacher test 10/10, coupon once, learner unchanged');
+ // Verify real existing exam pool: first full exam 10 then no unseen exam.
+ await page.goto(base+'/master/');await page.locator('#examBtn').click();assert((await page.locator('#app').innerText()).includes('전체 첫 단원 시험팩은 10문항뿐'));assert((await page.locator('#mockBtn').innerText()).includes('10문항'));
+ await page.locator('#mockBtn').click();
+ for(let i=0;i<10;i++){
+  await page.locator('#next').waitFor();if(await page.locator('[data-answer]').count())await page.locator('[data-answer]').first().click();else await page.locator('#ans').fill('1');await page.locator('#next').click()
+ }
+ await page.getByText('모의고사 결과',{exact:true}).waitFor();
+ await page.locator('#home').click();await page.locator('#examBtn').click();assert(await page.locator('#mockBtn').isDisabled());assert((await page.locator('#app').innerText()).includes('문항팩 확장이 필요합니다'));
+ let student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;assert.equal(student.exams.length,1);assert.equal(student.exams[0].itemIds.length,10);assert.equal(student.exposedExam.length,10);
+ console.log('exam works: 10 unseen -> 0, results and exhaustion visible');
+ await page.locator('#nav [data-tab="map"]').click();await page.locator('#course').selectOption('통합과학2');assert.equal(await page.locator('[data-workbook]').count(),0);assert((await page.locator('#app').innerText()).includes('개념학습지 및 문제은행 준비 중'));assert((await page.locator('#courseContext').innerText()).includes('통합과학2'));assert(await noOverflow());
+ assert.equal((await as(B,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,0);
+ // Earlier multi-scope session must be visibly identified, not silently
+ // treated as a match just because the requested one lesson is contained.
+ const multi=[codes[0],codes[2]];
+ await as(A,()=>q('select public.master_teaching_start($1::text[]) v',[multi]));
+ await page.goto(base+'/master/teach.html?scope='+encodeURIComponent(multi[0]));
+ await page.locator('[data-option]').first().waitFor();
+ await page.getByText('이 학습지와 다른 범위의 시험이 이미 진행 중입니다.',{exact:false}).waitFor();
+ console.log('open multi-scope session mismatch warning shown');
+ assert.equal(outside.length,0,outside.join(';'));assert.equal(errors.length,0,errors.join(';'));
+ console.log('PASS 360px workbook → practice → explanation → parent same scope, print separated, exam actual persisted/exhaustion, unsupported-course honest, account isolation, zero external requests');
+}finally{await browser.close();srv.close();await dbQueue;await db.close()}

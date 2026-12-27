@@ -231,3 +231,85 @@ html:has(body.orbit-product){background:#edf2f6;color-scheme:light}
 body.orbit-product:has(.hub-overview){background:linear-gradient(140deg,#e9f1f6,#f2f4f6 55%,#edf1f6);color-scheme:light}
 .orbit-product.orbit-core :is(.panel,dialog) .primary{background:#286d89;color:#fff;border-color:#286d89}
 .orbit-hub .hub-overview .hub-pickup-time{display:inline;color:var(--orbit-gold);font-weight:600;font-size:11px;white-space:normal}
+
+/* Stellar Blue — a luminous teal/blue orbit, selected in the design preview.
+   The shell is shared; the independent learning apps keep their identities.
+   No animations or external images are required. */
+.orbit-product{
+ --orbit-paper:#fcfeff;--orbit-white:#eaf5fa;--orbit-ink:#16384d;--orbit-muted:#4e6d82;
+ --orbit-border:#d2e7ef;--orbit-line:#d9e9f0;--orbit-teal:#107783;--orbit-cobalt:#225b9f;
+ --orbit-blue-soft:#e1effe;--orbit-teal-soft:#dcf4f1;--orbit-gold:#865519;--orbit-gold-soft:#fff5de;
+ --orbit-aqua:#83dfe6;--bg:#e9f5f9;
+ --galaxy:radial-gradient(ellipse at 82% -85%,#8eece0,transparent 53%),radial-gradient(ellipse at 78% 130%,#3678dc,transparent 49%),linear-gradient(118deg,#0c254c,#115f95 58%,#0f8e9e);
+ --stellar-canvas:radial-gradient(ellipse at 5% 2%,#8eece0 0,transparent 27%),radial-gradient(ellipse at 98% 8%,#86c7f9 0,transparent 30%),linear-gradient(140deg,#e6f4f9,#f0f9fa 54%,#e9f5f9);
+ background-color:#e9f5f9;background-image:var(--stellar-canvas);background-attachment:fixed;
+}
+html:has(body.orbit-product){background:#e9f5f9}
+body.orbit-product:has(.hub-overview){background-color:#e9f5f9;background-image:var(--stellar-canvas);background-attachment:fixed;color-scheme:light}
+.orbit-product .galaxy-header{
+ box-shadow:0 8px 24px #123d5e26,inset 0 -1px 0 #ffffff45;
+}
+.orbit-product .galaxy-header:before{
+ opacity:.88;background:radial-gradient(circle at 18% 10%,#fff 0 1px,transparent 2px),radial-gradient(circle at 33% 77%,#c7f5ff 0 .8px,transparent 1.6px),radial-gradient(circle at 68% 13%,#fff 0 1px,transparent 2px),radial-gradient(circle at 81% 67%,#b0efff 0 1px,transparent 2px),radial-gradient(circle at 90% 13%,#fff 0 .9px,transparent 1.8px),radial-gradient(circle at 97% 80%,#d7efff 0 .8px,transparent 1.6px)
+}
+.orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a).active{background:#e0f7fb;color:#0c254c;box-shadow:0 1px 10px #e2fcff40}
+.orbit-product .galaxy-header :is(.preview,.galaxy-label){background:#12334e6b;border-color:#ffffff55}
+.orbit-product :is(.card,.panel,.hero:not(header),dialog){border-color:var(--orbit-border);box-shadow:0 4px 16px #194a6810}
+.orbit-product :is(.card,.panel,dialog) .primary,.orbit-core .primary,.orbit-product.orbit-core :is(.panel,dialog) .primary{background:#147caa;border-color:#147caa;color:white}
+.orbit-core .tabbar{background:#e7f3fa;border-color:var(--orbit-border)}
+.orbit-core .tabbar button.active{background:#fcfeff;color:#225b9f}
+.orbit-hub .hub-overview{
+ --home-paper:var(--orbit-paper);--home-paper-warm:var(--orbit-paper);--home-ink:var(--orbit-ink);
+ --home-muted:var(--orbit-muted);--home-border:var(--orbit-border);--home-teal:var(--orbit-teal);--home-blue:var(--orbit-cobalt);
+}
+.orbit-hub .hub-overview .hub-dashboard-card{border-color:var(--orbit-border);box-shadow:0 4px 16px #194a6810;border-radius:19px}
+.orbit-hub .hub-overview .hub-app-strip a{background:var(--orbit-paper);border-color:var(--orbit-border);box-shadow:0 3px 9px #194a680d}
+.orbit-hub .hub-overview :is(.hub-metric-table,.hub-overview-time) thead th{background:var(--orbit-white)}
+.orbit-hub .hub-overview .hub-recent-row,.orbit-hub .hub-overview .hub-subject-list>div{background:var(--orbit-white);border-color:var(--orbit-line)}
+.orbit-hub .hub-overview .hub-track{background:#eaf5fa}
+.orbit-hub .hub-overview .hub-track:not(.hub-future):not(.hub-no-record):not(.hub-failed) i[style]{background:linear-gradient(180deg,#23a49f,#107783)}
+.orbit-hub .hub-overview .hub-track.estimate:not(.hub-future):not(.hub-no-record):not(.hub-failed) i[style]{background:linear-gradient(180deg,#479cde,#225b9f)}
+.orbit-hub .hub-overview .hub-reward-summary{background:linear-gradient(145deg,#fffcf4,#fff5de);border-color:#e9d9b7}
+/* Today / tomorrow content sits in front of a decorative planet and ring.
+   All real plan rows, including cancelled classes and pickup times, keep their labels and contrast. */
+.orbit-hub .hub-overview .hub-today-strip{
+ isolation:isolate;position:relative;overflow:hidden;min-height:112px;padding:20px 24px;align-items:center;
+ color:#f4fbff;border:1px solid #ffffff50;box-shadow:0 7px 20px #17476a28;
+ background:radial-gradient(circle at 9% 13%,#fff 0 1px,transparent 2px),radial-gradient(circle at 39% 20%,#fff 0 .8px,transparent 1.9px),radial-gradient(circle at 47% 79%,#baeaff 0 1.1px,transparent 2px),radial-gradient(circle at 92% 18%,#fff 0 .8px,transparent 1.7px),radial-gradient(ellipse at 32% -70%,#3678dc,transparent 60%),radial-gradient(ellipse at 75% 160%,#5bb3ff,transparent 61%),linear-gradient(112deg,#0c254c,#115f95 68%,#0f8e9e);
+}
+.orbit-hub .hub-overview .hub-today-strip::before{
+ content:"";position:absolute;z-index:-1;pointer-events:none;left:36%;top:50%;width:112px;height:112px;transform:translateY(-40%);border-radius:50%;
+ background:radial-gradient(circle at 28% 25%,#fff8 0,transparent 27%),radial-gradient(circle at 29% 19%,#bbf6fe,#39b4de 45%,#26589a 73%,#152e4e 96%);
+ box-shadow:0 0 34px #3678dc,inset -10px -13px 30px #15254f60;opacity:.8;
+}
+.orbit-hub .hub-overview .hub-today-strip::after{content:"";position:absolute;z-index:-1;pointer-events:none;left:34%;top:58%;width:166px;height:26px;transform:rotate(-23deg);border:2px solid #dafdffab;border-radius:50%;box-shadow:0 0 11px #8eece0;opacity:.72}
+.orbit-hub .hub-overview .hub-today-strip>div{position:relative;z-index:1;min-width:0}
+.orbit-hub .hub-overview .hub-today-strip h2{color:#fff;font-size:18px;margin-bottom:6px}
+.orbit-hub .hub-overview .hub-today-strip p{color:#e3f4ff;font-size:13px;font-weight:600;text-shadow:0 1px 4px #0c254cbb}
+.orbit-hub .hub-overview .hub-today-strip .hub-schedule-brief{background:#102e4e70;border:1px solid #ffffff36;border-radius:13px;padding:9px 13px;gap:5px}
+.orbit-hub .hub-overview .hub-today-strip .hub-today-plan>span{background:#e0f4ff;color:#102c4e;font-weight:700}
+.orbit-hub .hub-overview .hub-today-strip :is(.hub-plan-brief,.hub-plan-brief time,.hub-muted){color:#f0f9ff}
+.orbit-hub .hub-overview .hub-today-strip .hub-plan-brief small{color:#b9f6f1}
+.orbit-hub .hub-overview .hub-today-strip .hub-cancel,.orbit-hub .hub-overview .hub-today-strip .hub-cancel time{color:#d2e5f1}
+@media(max-width:767px){
+ .orbit-product .galaxy-header :is(#nav,.orbit-global-nav){background:#fcfeff;border-color:var(--orbit-border)}
+ .orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a){color:var(--orbit-muted)}
+ .orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a).active{background:var(--orbit-blue-soft);color:var(--orbit-cobalt)}
+ .orbit-hub .hub-overview .hub-dashboard-card{border-radius:16px}
+ .orbit-hub .hub-overview .hub-today-strip{min-height:0;padding:14px 15px;gap:10px}
+ .orbit-hub .hub-overview .hub-today-strip::before{left:auto;right:20px;top:6px;width:72px;height:72px;transform:none;opacity:.72}
+ .orbit-hub .hub-overview .hub-today-strip::after{left:auto;right:0;top:36px;width:115px;height:19px}
+ .orbit-hub .hub-overview .hub-today-strip h2{font-size:17px}
+ .orbit-hub .hub-overview .hub-today-strip p{font-size:12px}
+ .orbit-hub .hub-overview .hub-today-strip .hub-schedule-brief{padding:9px 10px}
+}
+/* Keep unmeasured days visually distinct; protect variable-length activity labels from the planet. */
+.orbit-hub .hub-overview .hub-track:is(.hub-no-record,.hub-failed,.hub-future){background:none}
+.orbit-hub .hub-overview .hub-today-strip p{word-break:keep-all}
+@media(min-width:768px){
+ .orbit-hub .hub-overview .hub-today-strip{grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:20px}
+ .orbit-hub .hub-overview .hub-today-strip>div:first-child{padding-right:106px}
+}
+@media(max-width:767px){
+ .orbit-hub .hub-overview .hub-today-strip>div:first-child{padding-right:77px}
+}

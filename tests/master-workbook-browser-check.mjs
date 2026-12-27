@@ -103,16 +103,16 @@ try{
  for(let i=0;i<10;i++){const t=open.questions[i];await page.locator('[data-option="'+t.options.indexOf('right-'+t.id)+'"]').click();if(i===1){await page.reload();await page.locator('[data-option][aria-pressed=true]').waitFor()}await page.locator('#next').click()}
  await page.getByText('10/10',{exact:true}).waitFor();assert.equal((await as(A,()=>q('select public.master_teaching_status() v')))[0].v.coupons.length,1);
  assert.equal((await as(A,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,4);console.log('same-scope teacher test 10/10, coupon once, learner unchanged');
- // Verify real existing exam pool: first full exam 10 then no unseen exam.
- await page.goto(base+'/master/');await page.locator('#examBtn').click();assert((await page.locator('#app').innerText()).includes('전체 첫 단원 시험팩은 10문항뿐'));assert((await page.locator('#mockBtn').innerText()).includes('10문항'));
+ // Verify expanded exam selection, persisted exposure, and remaining availability.
+ await page.goto(base+'/master/');await page.locator('#examBtn').click();const examTotal=master.items.filter(q=>q.pool==='exam').length;assert((await page.locator('#app').innerText()).includes('미노출 '+examTotal+'개'));if(examTotal>=30){assert.deepEqual(await page.locator('#examSize option').evaluateAll(els=>els.map(x=>x.textContent)),['10문항','20문항','30문항'])}assert((await page.locator('#mockBtn').innerText()).includes('10문항'));
  await page.locator('#mockBtn').click();
  for(let i=0;i<10;i++){
   await page.locator('#next').waitFor();if(await page.locator('[data-answer]').count())await page.locator('[data-answer]').first().click();else await page.locator('#ans').fill('1');await page.locator('#next').click()
  }
  await page.getByText('모의고사 결과',{exact:true}).waitFor();
- await page.locator('#home').click();await page.locator('#examBtn').click();assert(await page.locator('#mockBtn').isDisabled());assert((await page.locator('#app').innerText()).includes('문항팩 확장이 필요합니다'));
+ await page.locator('#home').click();await page.locator('#examBtn').click();assert.equal(await page.locator('#mockBtn').isDisabled(),examTotal===10);assert((await page.locator('#app').innerText()).includes('미노출 '+(examTotal-10)+'개'));
  let student=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;assert.equal(student.exams.length,1);assert.equal(student.exams[0].itemIds.length,10);assert.equal(student.exposedExam.length,10);
- console.log('exam works: 10 unseen -> 0, results and exhaustion visible');
+ console.log('exam works: '+examTotal+' unseen -> '+(examTotal-10)+', results and remaining visible');
  await page.locator('#nav [data-tab="map"]').click();await page.locator('#course').selectOption('통합과학2');assert.equal(await page.locator('[data-workbook]').count(),0);assert((await page.locator('#app').innerText()).includes('개념학습지 및 문제은행 준비 중'));assert((await page.locator('#courseContext').innerText()).includes('통합과학2'));assert(await noOverflow());
  assert.equal((await as(B,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,0);
  // Earlier multi-scope session must be visibly identified, not silently

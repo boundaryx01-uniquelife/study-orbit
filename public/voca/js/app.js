@@ -1,6 +1,6 @@
 import * as api from './api.js?v=0.5.1';
 import { AVATARS, DIRECTIONS, parseScore, summarize, monthly, unitLabel, deckStats, reviewDays, ticketSource, ticketDate, kstDate, learnerRecord } from './core.js?v=0.5.2';
-import { decksView, searchResults } from './decks.js?v=0.5.2';
+import { decksView, searchResults } from './decks.js?v=0.5.5';
 import { showIntro } from './intro.js';
 
 // 인트로는 데이터 불러오기를 기다리지 않고 바로 띄운다.
@@ -16,7 +16,7 @@ const notice = document.querySelector('#notice');
 const dialog = document.querySelector('#result');
 let data = { decks: [], characters: [], battles: [], tickets: [], uses: [] };
 let editing = null;
-const deckState = { editingDeck: null, picked: null, query: '', results: null };
+const deckState = { editingDeck: null, picked: null, query: '', results: null, addMode: null };
 // 복습 추천이나 단어장에서 "대결"을 눌렀을 때 입력 칸에 미리 채운다.
 let battleDraft = {};
 let rewardRecipient = null, recipientUnavailable = false, examNotice = "";
@@ -62,7 +62,7 @@ function battleList(battles, { removable = false, limit = battles.length } = {})
     const a = byId(b.player_a), c = byId(b.player_b);
     const result = b.winner ? `🏆 ${esc(byId(b.winner)?.name)}` : '🤝 무승부';
     return `<li class="battle-item"><div><strong class="score-line">${esc(a?.name)} ${b.score_a} : ${b.score_b} ${esc(c?.name)}</strong>
-      <div class="muted small">${esc(b.played_on)} · ${esc(b.deck_title)} ${unitLabel(b)} · ${b.total}문항 · ${result}${b.request_id&&linkedExamIds.has(b.request_id)?' · 시험 세트 '+esc(b.request_id.slice(0,8)):''}</div></div>
+      <div class="muted small">${esc(b.played_on)} · ${esc(b.deck_title)} ${data.decks.find(d=>d.id===b.deck_id)?.publisher==='ORBIT 사진 대결 자동 단어장'?'':unitLabel(b)} · ${b.total}문항 · ${result}${b.request_id&&linkedExamIds.has(b.request_id)?' · 시험 세트 '+esc(b.request_id.slice(0,8)):''}</div></div>
       ${removable ? `<button type="button" class="ghost danger small" data-delete="${esc(b.id)}">삭제</button>` : ''}</li>`;
   }).join('')}</ul>${battles.length > limit ? `<button type="button" class="ghost more" data-more>더 보기 (${battles.length - limit}개 남음)</button>` : ''}`;
 }
@@ -154,13 +154,11 @@ const views = {
     const recent=recentDeck(), selected=byId(rewardRecipient);
     const personal=selected&&!selected.hidden?learnerRecord(data.battles,selected.id):null;
     const recordPanel=panel(`<h2>기준 학습자 전적</h2>${personal?`<div class="who">${who(selected)}</div><div class="learner-stats"><div><strong>${personal.win}승 ${personal.draw}무 ${personal.loss}패</strong><small>전체 대결</small></div><div><strong>${personal.current}회</strong><small>현재 연승</small></div><div><strong>${personal.best}회</strong><small>최고 연승</small></div></div><p class="muted small">무승부·패배 시 연승이 끊깁니다.</p>`:`<p class="muted">${recipientUnavailable?'기준 학습자 조회 불가':'아직 기준 학습자를 지정하지 않았어요.'}</p>`}<a class="ghost" href="${REWARD_LINK}">통합 보상함에서 학습자 지정 ↗</a>`);
-    const cta = players.length < 2 ? '<a class="primary big-cta" href="#characters">캐릭터 만들기</a>'
-      : !decks.length ? '<a class="primary big-cta" href="#decks">단어장 등록하기</a>'
-      : '<a class="primary big-cta" href="#battle">대결 시작</a>';
+    const cta = '<a class="primary big-cta" href="#battle">대결 시작</a>';
     const intro = players.length < 2 || !decks.length ? panel(`<h2>같이 외우고, 겨뤄 보자</h2>
       <ol class="rules"><li>같은 시험지를 풀고 맞은 개수를 입력해요.</li><li>이긴 사람은 통합 보상함에 자유시간 10분 적립!</li><li>무승부와 진 사람은 티켓이 없어요.</li></ol>${cta}`)
       : panel(`<h2>오늘의 단어 대결</h2><p class="muted small">최근 단어장 · ${esc(recent?.title)}</p><a class="primary big-cta" href="#battle">대결 시작</a>
-      <p class="muted small">사진 또는 저장된 단어로 시험지 2부를 만들어 출력하고 대결하세요.</p><button type="button" class="ghost" data-start="${esc(recent.id)}">결과 직접 입력</button><a class="ghost" href="#decks">내 단어장 관리</a>`);
+      <p class="muted small">사진 찍기 → 시험지 만들기 → 출력 → 대결</p><button type="button" class="ghost" data-start="${esc(recent.id)}">결과 직접 입력</button><a class="ghost" href="#decks">저장 단어 복습 · 단어장</a>`);
     const left = owners.length ? panel(`<h2>남은 통합 자유시간</h2><p class="muted small">VOCA·MASTER 적립을 합산해요.</p><ul class="list">${owners.map(c =>
       `<li>${who(c)}<span class="chip">⏱ ${s.get(c.id).left}분</span></li>`).join('')}</ul><a class="ghost" href="${REWARD_LINK}">통합 보상함 · 시간 사용 ↗</a>`) : '';
     const ids = personal ? [selected.id] : players.map(c => c.id);
@@ -200,17 +198,9 @@ const views = {
     const needDeck = panel(`<h2>단어장이 필요해요</h2>${empty('시험 볼 단어장을 먼저 등록해 주세요.')}<a class="primary" href="#decks">단어장 등록하기</a>`);
     let form;
     if(!battleDraft.exam&&!battleDraft.manual&&!examNotice){
-      if(!decks.length)form=needDeck;
-      else {
-        const deck=decks.find(d=>d.id===battleDraft.deck)||recentDeck();
-        form=panel(`<h2>대결 시작 · 시험지 준비</h2>
-        <p class="muted small">① 사진 촬영 또는 저장 단어 선택 → ② 시험 범위·문항 수 선택 → ③ 동일 시험지 2부 출력 → ④ 대결 후 결과 기록</p>
-        <label>시험에 사용할 단어장<select id="prepareDeck">${decks.map(d=>`<option value="${esc(d.id)}" ${d.id===deck.id?'selected':''}>${esc(d.title)}</option>`).join('')}</select></label>
-        <a id="photoPrepare" class="primary" href="/voca/photo/?deck=${encodeURIComponent(deck.id)}">📷 사진 찍어 단어 준비</a>
-        <a id="savedPrepare" class="primary" href="/voca/photo/?deck=${encodeURIComponent(deck.id)}#exam">저장 단어로 시험지 만들기</a>
-        <p class="muted small">이미 다른 시험지로 대결했다면 결과만 직접 입력할 수 있어요.</p>
-        <button type="button" class="ghost small" data-manual>결과 직접 입력</button>${players.length<2?'<a href="#characters">대결 참가자 등록 ↗</a>':''}`);
-      }
+      form=panel(`<h2>대결 시작</h2><p class="muted">사진을 찍고, 단어를 확인한 뒤 같은 시험지 두 장을 출력하세요.</p>
+        <a id="photoPrepare" class="primary big-cta" href="/voca/photo/quick.html">📷 사진 찍고 시험지 만들기</a>
+        <button type="button" class="ghost small" data-manual>결과 직접 입력</button><a class="ghost" href="#decks">저장 단어 복습 ↗</a>${players.length<2?'<a href="#characters">대결 참가자 등록 ↗</a>':''}`);
     }
     else if (players.length < 2) form = needPlayers();
     else if (!decks.length) form = needDeck;
@@ -228,12 +218,12 @@ const views = {
       const options = selected => players.map(c => `<option value="${esc(c.id)}" ${c.id === selected.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
       form = `<form class="panel stack battle-form" id="battleForm" novalidate>
       <h2>대결 결과 기록</h2>
-      ${exam?`<div class="panel light"><strong>저장된 시험 세트</strong><p class="small">Day ${exam.from}–${exam.to} · ${esc(DIRECTIONS[exam.direction])} · ${exam.total}문항</p><p class="muted small">세트 ${esc(exam.id.slice(0,8))} · 동일 세트 결과는 한 번만 기록됩니다.</p><button type="button" class="ghost small" data-manual>결과 직접 입력으로 전환</button></div>`:''}
-      <label>단어장<select name="deck" ${exam?'disabled':''}>${decks.map(d => `<option value="${esc(d.id)}" ${d.id === deck.id ? 'selected' : ''}>${esc(d.title)} (${d.total_units} Day)</option>`).join('')}</select></label>
+      ${exam?`<div class="panel light"><strong>저장된 시험 세트</strong><p class="small">${deck.publisher==='ORBIT 사진 대결 자동 단어장'?'사진 시험':`Day ${exam.from}–${exam.to}`} · ${esc(DIRECTIONS[exam.direction])} · ${exam.total}문항</p><p class="muted small">세트 ${esc(exam.id.slice(0,8))} · 동일 세트 결과는 한 번만 기록됩니다.</p><button type="button" class="ghost small" data-manual>결과 직접 입력으로 전환</button></div>`:''}
+      <div class="stack" ${exam?'hidden':''}><label>단어장<select name="deck" ${exam?'disabled':''}>${decks.map(d => `<option value="${esc(d.id)}" ${d.id === deck.id ? 'selected' : ''}>${esc(d.title)} (${d.total_units} Day)</option>`).join('')}</select></label>
       <div class="grid2"><label>시작 Day<input name="from" type="number" inputmode="numeric" enterkeyhint="next" min="1" required ${exam?'readonly':''} value="${esc(day)}"></label>
       <label>끝 Day<input name="to" type="number" inputmode="numeric" enterkeyhint="next" min="1" placeholder="하루면 비움" ${exam?`readonly value="${exam.to}"`:''}></label></div>
       <div class="grid2"><label>시험 방식<select name="direction" ${exam?'disabled':''}>${Object.entries(DIRECTIONS).map(([k, v]) => `<option value="${k}" ${k === (exam?.direction||'mixed') ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label>문항 수<input name="total" type="number" inputmode="numeric" enterkeyhint="next" min="1" max="500" value="${esc(total)}" ${exam?'readonly':''} required></label></div>
+      <label>문항 수<input name="total" type="number" inputmode="numeric" enterkeyhint="next" min="1" max="500" value="${esc(total)}" ${exam?'readonly':''} required></label></div></div>
       <div class="scoreboard">${sideHtml('a', a, 'scoreA', 'next', total)}<span class="vs-badge" aria-hidden="true">VS</span>${sideHtml('b', b, 'scoreB', 'done', total)}</div>
       <div class="pickers" id="pickers" ${two ? 'hidden' : ''}><div class="grid2"><label>참가자 1<select name="a">${options(a)}</select></label><label>참가자 2<select name="b">${options(b)}</select></label></div></div>
       ${two ? '<div class="swap-row"><button type="button" class="ghost small" data-swap aria-expanded="false" aria-controls="pickers">참가자 바꾸기</button></div>' : ''}
@@ -389,7 +379,7 @@ view.addEventListener('submit', event => {
         await api.createDeck({ ...body, publisher: (p?.publisher || '').slice(0, 80), isbn: (p?.isbn || '').slice(0, 40),
           thumbnail_url: p?.thumbnail?.startsWith('https://') ? p.thumbnail : null });
       }
-      Object.assign(deckState, { editingDeck: null, picked: null, query: '', results: null });
+      Object.assign(deckState, { editingDeck: null, picked: null, query: '', results: null, addMode:null });
       return reload();
     }
     if (form.id === 'characterForm') {
@@ -431,11 +421,7 @@ view.addEventListener('submit', event => {
 
 view.addEventListener('input', event => {
   const el = event.target, form = el.form;
-  if(el.id==='prepareDeck'){
-    const base='/voca/photo/?deck='+encodeURIComponent(el.value);
-    view.querySelector('#photoPrepare').href=base;view.querySelector('#savedPrepare').href=base+'#exam';
-    battleDraft={deck:el.value};return;
-  }
+
   if (!form) return;
   el.removeAttribute('aria-invalid');
   form.querySelector('.form-msg')?.setAttribute('hidden', '');
@@ -473,16 +459,27 @@ view.addEventListener('click', event => {
     box.innerHTML = battleList(data.battles, { removable: true, limit: historyLimit });
     box.querySelectorAll('li')[before]?.querySelector('button')?.focus();
   }
+  else if(button.dataset.addDeck!==undefined){
+    const mode=button.dataset.addDeck;
+    if(mode!=='close'&&mode===deckState.addMode)return;
+    if(mode==='close'){
+      Object.assign(deckState,{editingDeck:null,picked:null,addMode:null,query:'',results:null});render();view.querySelector('.deck-add-toggle')?.focus();
+    }else{
+      Object.assign(deckState,{editingDeck:null,picked:null,addMode:mode});render();
+      view.querySelector(mode==='search'?'#searchForm [name=q]':'#deckForm [name=title]')?.focus();
+    }
+  }
   else if (pick !== undefined) {
     deckState.picked = deckState.results[Number(pick)];
+    deckState.addMode='manual';
     render();
     view.querySelector('#deckForm [name=total_units]').focus();
   }
   else if (start) { battleDraft = { deck: start, day, manual:true }; examNotice=''; history.replaceState(null,'',location.pathname+location.hash); location.hash = 'battle'; }
   else if (deckEdit !== undefined) {
-    Object.assign(deckState, { editingDeck: deckEdit || null, picked: null });
+    Object.assign(deckState, { editingDeck: deckEdit || null, picked: null, addMode:deckEdit?'manual':null });
     render();
-    view.querySelector('#deckForm').scrollIntoView();
+    view.querySelector('#deckForm')?.scrollIntoView();
   }
   else if (archive) act(async () => { await api.updateDeck(archive, { archived: !data.decks.find(d => d.id === archive).archived }); await reload(); });
   else if (edit !== undefined) { editing = edit || null; render(); scrollTo(0, 0); }
@@ -506,7 +503,7 @@ view.addEventListener('click', event => {
 addEventListener('pageshow', e => { if (e.persisted && !tabs.hidden) run(reload); });
 
 addEventListener('hashchange', () => {
-  editing = null; deckState.editingDeck = null; if(currentName()!=='battle'){battleDraft={};examNotice='';history.replaceState(null,'',location.pathname+location.hash);} historyLimit = PAGE; pouch.limit = PAGE; notice.hidden = true;
+  editing = null; Object.assign(deckState,{editingDeck:null,picked:null,addMode:null,query:'',results:null}); if(currentName()!=='battle'){battleDraft={};examNotice='';history.replaceState(null,'',location.pathname+location.hash);} historyLimit = PAGE; pouch.limit = PAGE; notice.hidden = true;
   window.scrollTo(0, 0);
   if (!tabs.hidden) render(true);
 });

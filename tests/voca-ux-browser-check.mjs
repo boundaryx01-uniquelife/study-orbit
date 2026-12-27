@@ -7,7 +7,7 @@ import {resolve,join,extname} from 'node:path';
 const root=resolve('public'),fake='https://voca-test.invalid';
 const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml','.json':'application/json'};
 const server=createServer(async(req,res)=>{
- try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/config'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({supabaseUrl:fake,supabaseAnonKey:'test-anon'}));return}
+ try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/book-search'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({items:[{title:'검색 도서',publisher:'출판사',isbn:'9780000000001'}]}));return}if(u.pathname==='/api/config'){res.setHeader('Content-Type','application/json');res.end(JSON.stringify({supabaseUrl:fake,supabaseAnonKey:'test-anon'}));return}
  let file=resolve(join(root,decodeURIComponent(u.pathname)));assert(file.startsWith(root+'/')||file===root);
  if((await stat(file)).isDirectory())file=join(file,'index.html');
  res.setHeader('Content-Type',mime[extname(file)]||'application/octet-stream');res.end(await readFile(file));
@@ -31,7 +31,7 @@ try{
   if(req.method()==='OPTIONS')return reply(200,{});
   if(u.pathname==='/auth/v1/user')return reply(200,{id:'owner'});
   if(name==='orbit_reward_status')return reply(200,{recipient_id:'learner',transactions:[]});
-  if(name==='voca_photo_bank')return reply(200,{exams,entries});
+  if(name==='voca_photo_bank'){const deck=req.postDataJSON().p_deck;if(deck===deckId)return reply(200,{exams,entries});return reply(200,{exams:[],entries:[{id:'meaning2',deck,day:1,en:'test',ko:'시험'},{id:'third',deck,day:1,en:'apple',ko:'사과'}]})}
   if(name==='voca_photo_generate'){const b=req.postDataJSON();generated.push(b);assert.equal(b.p_deck,deckId);assert.equal(b.p_from,2);assert.equal(b.p_to,3);assert.equal(b.p_count,2);assert.equal(b.p_direction,'mixed');return reply(200,exams[0]);}
   if(name==='record_voca_battle'){
    const b=req.postDataJSON();writes.push(b);
@@ -39,6 +39,7 @@ try{
    battles.push({id:'linked-battle',request_id:b.p_request_id,deck_id:deckId,deck_title:'테스트 단어장',unit_from:b.p_unit_from,unit_to:b.p_unit_to,player_a:b.p_player_a,player_b:b.p_player_b,score_a:b.p_score_a,score_b:b.p_score_b,total:b.p_total,winner:b.p_player_a,played_on:'2026-12-27',created_at:'2026-12-27T10:00:00Z'});
    return reply(200,'linked-battle');
   }
+  if(name==='voca_decks'&&req.method()==='POST'){const b=req.postDataJSON();assert.equal(b.title,'검색 도서');assert.equal(b.total_units,20);assert.equal(b.publisher,'출판사');decks.push({id:'33333333-3333-4333-8333-333333333333',...b,archived:false,created_at:'2026-12-28'});return reply(201,{});}
   if(req.method()!=='GET')return reply(400,{message:'unexpected write'});
   return reply(200,({voca_characters:characters,voca_decks:decks,voca_battles:battles,voca_tickets:[],voca_ticket_uses:[]})[name]||[]);
  });
@@ -49,9 +50,9 @@ try{
  assert.match(await page.locator('.learner-stats').innerText(),/1승 0무 0패/);
  assert.match(await page.locator('.learner-stats').innerText(),/현재 연승/);
  await page.getByRole('link',{name:'대결 시작',exact:true}).click();
- await page.getByText('대결 시작 · 시험지 준비',{exact:true}).waitFor();
- assert.equal(await page.locator('#photoPrepare').getAttribute('href'),'/voca/photo/?deck='+deckId);
- assert.equal(await page.locator('#savedPrepare').getAttribute('href'),'/voca/photo/?deck='+deckId+'#exam');
+ await page.getByRole('heading',{name:'대결 시작',exact:true}).waitFor();
+ assert.equal(await page.locator('#photoPrepare').getAttribute('href'),'/voca/photo/quick.html');
+ assert.equal(await page.locator('#prepareDeck').count(),0);
  assert.equal(await page.locator('#battleForm').count(),0);
  await page.getByRole('button',{name:'결과 직접 입력',exact:true}).click();
  await page.locator('#battleForm').waitFor();
@@ -60,12 +61,28 @@ try{
  await page.locator('.vtabs a[href="#decks"]').click();
  await page.getByText('내 단어장',{exact:true}).waitFor();
  assert.equal(await page.locator('#view > h2').first().innerText(),'내 단어장');
+ assert.equal(await page.locator('#searchForm,#deckForm').count(),0);
+ await page.getByRole('button',{name:'새 단어장 추가',exact:false}).click();
+ assert(await page.locator('#searchForm').isVisible());assert.equal(await page.locator('#deckForm').count(),0);
+ await page.getByRole('button',{name:'직접 등록',exact:true}).click();
+ assert(await page.locator('#deckForm').isVisible());assert.equal(await page.locator('#searchForm').count(),0);
+ await page.getByRole('button',{name:'책 검색',exact:true}).click();
+ await page.locator('#searchForm [name=q]').fill('검색 도서');
+ await page.getByRole('button',{name:'검색',exact:true}).click();
+ await page.getByRole('button',{name:'이 단어장 등록',exact:true}).click();
+ assert.equal(await page.locator('#deckForm [name=title]').inputValue(),'검색 도서');
+ assert.equal(await page.locator('#searchForm').count(),0);
+ await page.locator('#deckForm [name=total_units]').fill('20');
+ await page.getByRole('button',{name:'등록',exact:true}).click();
+ await page.getByText('검색 도서',{exact:true}).waitFor();
+ assert.equal(await page.locator('#searchForm,#deckForm').count(),0);
+ assert.equal(await page.locator('#view > section .who strong').first().innerText(),'테스트 단어장');
+
  await page.getByText('Day별 실측 · 복합 범위',{exact:true}).first().click();
  assert.match(await page.locator('#view').innerText(),/단일 Day 실측 기록 없음/);
  assert.match(await page.locator('#view').innerText(),/Day 1~3/);
- await page.locator('.vtabs a[href="#battle"]').click();
- await page.getByText('대결 시작 · 시험지 준비',{exact:true}).waitFor();
- await page.locator('#savedPrepare').click();
+ await page.getByText('저장 단어 복습',{exact:true}).first().click();
+ await page.getByText('범위·셔플 시험지 만들기',{exact:true}).first().click();
  await page.getByText('③ 종이 시험지 생성',{exact:true}).waitFor();
  await page.getByText('계정 단어장 연결 완료',{exact:false}).waitFor();
  assert.equal(await page.locator('#deck').inputValue(),deckId);
@@ -109,6 +126,11 @@ try{
  await page.getByText('이미 결과를 저장한 시험 세트입니다.',{exact:false}).waitFor();
  assert.equal(await page.locator('#battleForm').count(),0);assert.equal(writes.length,1);
  assert(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth));
- assert.deepEqual(errors,[]);
+ await page.goto(base+'/voca/#decks');await page.getByRole('link',{name:'전체 단어 복습'}).click();
+ await page.getByText('저장된 고유 영어 단어 3개',{exact:true}).waitFor();await page.locator('#start').click();
+ let shown=new Map();
+ for(let i=0;i<3;i++){const word=await page.locator('#prompt').innerText();await page.locator('#reveal').click();shown.set(word,await page.locator('#meaning').innerText());await page.locator('#next').click()}
+ assert.equal(shown.size,3);assert.match(shown.get('test'),/테스트/);assert.match(shown.get('test'),/시험/);assert.equal(writes.length,1);
+ await page.getByText('3개 복습 완료!',{exact:true}).waitFor();assert.deepEqual(errors,[]);
  console.log('PASS learner streak, recent deck, mixed-range distinction, 3-page A4 print with separate key and exact-set recall, verified score form, idempotent re-entry, no overflow at 360px');
 }finally{await browser.close();server.close()}

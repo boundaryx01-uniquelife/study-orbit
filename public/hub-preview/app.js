@@ -15,6 +15,16 @@ if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 �
  document.querySelector('.preview').textContent='운영 학습 기록';
  let view=['report','schedule','reward'].includes(location.hash.slice(1))?location.hash.slice(1):'report',month=kstDay(Date.now()).slice(0,7),showPast=false,seq=0,schedule=null;
  let working=false;
+ // A use request is retained across refresh and replayed unchanged until the
+ // server acknowledges it. An uncertain response must never generate a new ID.
+ const rewardUseKey='orbit-reward-use-v1:'+ctx.owner;
+ let rewardBusy=false,rewardFeedback='',rewardFeedbackError=false,rewardUse=null;
+ const int=n=>Number.isSafeInteger(Number(n))&&Number(n)>=0?Number(n):0;
+ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+ try{const saved=JSON.parse(sessionStorage.getItem(rewardUseKey)||'null');
+  if(saved&&uuid.test(saved.p_request_id)&&uuid.test(saved.p_character_id)&&Number.isInteger(saved.p_minutes)&&saved.p_minutes>=1&&saved.p_minutes<=600&&typeof saved.p_memo==='string'&&saved.p_memo.length<=80&&/^\d{4}-\d{2}-\d{2}$/.test(saved.p_used_on))rewardUse=saved;
+ }catch{}
+ function setRewardUse(body){rewardUse=body;try{if(body)sessionStorage.setItem(rewardUseKey,JSON.stringify(body));else sessionStorage.removeItem(rewardUseKey)}catch{}}
  nav.querySelectorAll('button').forEach(b=>b.onclick=()=>{view=b.dataset.view;history.replaceState(null,'','#'+view);render();scrollTo(0,0)});
  // RLS is primary. Explicit owner filtration additionally protects accidental
  // broad read permissions and makes each page's requested scope visible.
@@ -42,17 +52,68 @@ if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 �
   <div class="layout"><section class="card"><h2>과목별 학습 비중</h2>${sorted.map(([k,v])=>`<div class="subline"><span>${esc(k)}</span><strong>${Math.round(v/c.measured*100)}% · ${minutes(v)}분</strong></div><div class="bar"><span style="width:${v/c.measured*100}%"></span></div>`).join('')||'<p class="hint">활동 추정 기록이 없습니다.</p>'}<h3>별도 기록</h3>${Object.entries(c.manual).map(([k,v])=>`<div class="entry row"><span>${esc(k)}</span><b>${minutes(v)}분</b></div>`).join('')||'<p class="hint">수동 기록이 없습니다.</p>'}<p class="hint">과목 비중만으로 편향을 판정하지 않습니다.</p></section>
   <section class="card"><h2>인앱 학습 성과</h2><div class="entry row"><span>MASTER 응답 문항</span><span class="tag">${m?(c.modules.master?.items||0)+'개':'—'}</span></div><div class="entry row"><span>북리더 완독</span><span class="tag">${value(2)?(c.modules.bookleader?.books||0)+'권':'—'}</span></div><div class="entry row"><span>북리더 읽은 쪽</span><span class="tag">${value(2)?(c.modules.bookleader?.pages||0)+'쪽':'—'}</span></div><div class="entry row"><span>VOCA 대결 (계정 전체)</span><span class="tag">${battles?battles.length+'회':'—'}</span></div><p class="hint">VOCA 참여자별 학습 시간은 표시하지 않습니다. 북리더 과거 기록 시각은 독서 시간이 아닙니다.</p></section></div>
   <section class="card"><h2>MASTER 1단원</h2><p>${progress?'개념 확인 '+progress.learned+'/'+progress.total+' · 시간차 독립 검증 '+progress.verified+'/'+progress.total:'연결 안 됨'}</p><p class="hint">응답과 실제 이해도를 구분합니다. 시간은 최근 조작과 활성 화면을 기준으로 추정하며 독립 검증은 개인 학습 지표입니다.</p><a href="../master/">MASTER 학습 열기 ↗</a></section>
-  <section class="card"><h2>내가 선생님 · 설명 활동</h2><div class="grid"><div class="stat"><b>${teaching?teaching.length+'회':'—'}</b><span>아빠 응시 완료</span></div><div class="stat"><b>${teaching?teaching.filter(h=>h.couponGranted).length+'장':'—'}</b><span>쿠폰 발급</span></div></div><p class="hint">아빠 성적·시간은 학습자의 성취도에 합산하지 않습니다.</p><a href="../master/teach.html">설명 활동 ↗</a></section>`;
-  root.querySelector('#cur').onclick=()=>{showPast=false;render()};root.querySelector('#prev').onclick=()=>{showPast=true;render()}
+  <section class="card"><h2>내가 선생님 · 설명 활동</h2><div class="grid"><div class="stat"><b>${teaching?teaching.length+'회':'—'}</b><span>아빠 응시 완료</span></div><div class="stat"><b>${teaching?teaching.reduce((n,h)=>n+int(h.minutesGranted),0)+'분':'—'}</b><span>가르치기 보상 적립</span></div></div>${teaching?.some(h=>h.couponGranted)?'<p class="hint">과거 만점 쿠폰 '+teaching.filter(h=>h.couponGranted).length+'장 (기존 쿠폰함 별도 유지)</p>':''}<p class="hint">아빠 성적·시간은 학습자의 성취도에 합산하지 않습니다. 신규 만점 보상은 통합 자율시간 지갑에 적립됩니다.</p><div class="row wrap"><a href="../master/teach.html">설명 활동 ↗</a><a href="#reward" data-open-reward>보상함 ↗</a></div></section>`;
+  root.querySelector('#cur').onclick=()=>{showPast=false;render()};root.querySelector('#prev').onclick=()=>{showPast=true;render()};root.querySelector('[data-open-reward]')?.addEventListener('click',e=>{e.preventDefault();view='reward';history.replaceState(null,'','#reward');render();scrollTo(0,0)})
+ }
+ const statusLabel={issued:'사용 가능',requested:'승인 대기',approved:'사용 승인',used:'사용 완료'};
+ function setRewardFeedback(message,error=false){rewardFeedback=message;rewardFeedbackError=error;const r=root.querySelector('#rewardFeedback');if(r){r.textContent=message;r.classList.toggle('error',error)}}
+ async function rewardAction(fn,success){
+  if(rewardBusy)return;
+  rewardBusy=true;
+  const controls=[...root.querySelectorAll('button,input,select')].filter(el=>!el.disabled);
+  controls.forEach(el=>{el.disabled=true});setRewardFeedback('서버에서 확인 중…');
+  try{await fn();rewardFeedback=success;rewardFeedbackError=false}
+  catch(e){rewardFeedback=e.message||String(e);rewardFeedbackError=true}
+  finally{rewardBusy=false;
+   if(view==='reward'){controls.forEach(el=>{el.disabled=false});await render()}
+  }
+ }
+ async function useReward(body){
+  // Preserve this exact request and payload when the response is lost.
+  setRewardUse(body);
+  try{await rpc('use_voca_ticket',body);setRewardUse(null)}
+  catch(e){
+   // These explicit server rejections happen after the idempotency check or
+   // before a write, so the rejected request can be edited and resubmitted.
+   if(/남은 자유시간이 부족|사용 시간은 1~600분|캐릭터를 찾을 수 없습니다/.test(e.message))setRewardUse(null);
+   throw e;
+  }
  }
  async function rewards(seqId){
-  const results=await Promise.allSettled([rows('voca_tickets','select=id,character_id,minutes,created_at'),rows('voca_ticket_uses','select=id,character_id,minutes,created_at'),rows('voca_characters','select=id,name,created_at'),rows('bookleader_coupons','select=id,status,issued_at','issued_at.desc,id.asc')]);
+  const results=await Promise.allSettled([rpc('orbit_reward_status'),rows('bookleader_coupons','select=id,issuer,label,status,issued_at','issued_at.desc,id.asc')]);
   if(seqId!==seq)return;
-  const v=i=>results[i].status==='fulfilled'?results[i].value:null;
-  const tickets=v(0),uses=v(1),chars=v(2),coupons=v(3);
-  root.innerHTML=title('REWARDS','보상함','각 인앱의 실제 보상을 조회합니다. 서로 다른 보상 단위를 환산하거나 합치지 않습니다.')+
-   `<section class="card"><h2>VOCA 자유시간</h2>${tickets&&uses&&chars?chars.map(c=>`<div class="entry row"><span>${esc(c.name)}</span><strong>${tickets.filter(t=>t.character_id===c.id).reduce((a,t)=>a+Number(t.minutes||0),0)-uses.filter(t=>t.character_id===c.id).reduce((a,t)=>a+Number(t.minutes||0),0)}분</strong></div>`).join('')||'<p class="hint">기록 없음</p>':notice('VOCA 보상 조회 실패: '+results.slice(0,3).filter(x=>x.status==='rejected').map(x=>x.reason.message).join(' / '))}<a href="../voca/#reward">VOCA 열기 ↗</a></section>
-   <section class="card"><h2>북리더 · 내가 선생님 쿠폰</h2>${coupons?`<div class="grid"><div class="stat"><b>${coupons.filter(c=>c.status!=='used').length}장</b><span>사용 전</span></div><div class="stat"><b>${coupons.filter(c=>c.status==='used').length}장</b><span>사용 완료</span></div></div>`:notice('쿠폰 조회 실패: '+results[3].reason.message)}<p class="hint">MASTER 만점 쿠폰은 이 원장에서 조회됩니다.</p><a href="../bookleader/">기존 쿠폰함에서 확인·사용 ↗</a></section>`
+  const wallet=results[0].status==='fulfilled'?results[0].value:null,coupons=results[1].status==='fulfilled'?results[1].value:null;
+  const valid=wallet&&Array.isArray(wallet.characters)&&Array.isArray(wallet.transactions);
+  const chars=valid?wallet.characters:[],tx=valid?wallet.transactions:[],byId=id=>chars.find(c=>c.id===id),charName=id=>id===null?'받을 사람 미지정':byId(id)?.name||'캐릭터 기록';
+  const pending=int(wallet?.pending_minutes),recipient=byId(wallet?.recipient_id),available=chars.filter(c=>!c.hidden),usable=chars.filter(c=>int(c.balance)>0),selectable=available.map(c=>`<option value="${esc(c.id)}" ${recipient?.id===c.id?'selected':''}>${esc(c.name)}</option>`).join('');
+  const sourceTotal=kind=>tx.filter(t=>t.kind==='earn'&&t.source===kind).reduce((n,t)=>n+int(t.minutes),0);
+  const ordered=[...tx].sort((a,b)=>String(b.date||'').localeCompare(String(a.date||'')));
+  root.innerHTML=title('REWARDS','통합 보상함','VOCA 승리와 MASTER 설명 만점의 자율시간(기존 자유시간)을 한 지갑에서 관리합니다. 독서 쿠폰과 과거 쿠폰은 별도로 보관합니다.')+
+   `<p id="rewardFeedback" class="${rewardFeedbackError?'error':'hint'}" role="status" aria-live="polite">${esc(rewardFeedback)}</p>`+
+   (!valid?notice('시간 지갑을 불러오지 못했습니다. '+(results[0].status==='rejected'?results[0].reason.message:'응답 형식을 확인해 주세요.')):`
+   <section class="hero reward-hero"><div class="row wrap"><div><span class="kicker">TIME WALLET</span><h2>자율시간 지갑</h2></div><span class="badge">캐릭터별 잔액</span></div><div class="grid"><div class="stat"><b>${sourceTotal('VOCA')}분</b><span>VOCA 적립 누계</span></div><div class="stat"><b>${sourceTotal('MASTER')}분</b><span>MASTER 적립 누계</span></div></div><p class="hint">아빠 설명 평가 10/10 → 학습자 자율시간 10분 · 한국 시간 기준 하루 1회.</p><p class="hint">분 단위 자율시간만 함께 관리하며 기존 독서 쿠폰은 자동 환산하지 않습니다.</p></section>
+   <section class="card"><h2>1. 만점 보상을 받을 학습자</h2><p class="hint">지금 받는 사람: <strong>${recipient?esc(recipient.name)+(recipient.hidden?' (숨김)':''):'아직 미지정'}</strong></p>
+   ${pending?`<div class="reward-pending"><strong>${pending}분 적립 대기</strong><p>학습자를 설정하면 대기 중인 MASTER 시간도 함께 지급됩니다.</p></div>`:''}
+   ${available.length?`<form id="recipientForm"><label for="rewardRecipient">받을 사람 선택</label><select id="rewardRecipient" name="recipient" required><option value="" ${!recipient||recipient.hidden?'selected':''}>받을 사람을 직접 선택하세요</option>${selectable}</select><button type="submit" class="primary">${recipient?'받을 사람 지정·변경':'받는 학습자 지정'}</button></form>`:`<p class="hint">선택 가능한 캐릭터가 없습니다. VOCA에서 학습자 캐릭터를 만든 후 돌아오세요.</p><a href="../voca/#characters">캐릭터 관리 ↗</a>`}
+   <p class="hint">받는 사람을 바꿔도 이미 적립한 시간은 원래 캐릭터 지갑에 남습니다.</p></section>
+   <section class="card"><h2>2. 남은 시간 확인</h2>${chars.map(c=>`<div class="entry reward-character"><div class="row"><div><strong>${esc(c.name)}${recipient?.id===c.id?' <span class="tag ok">MASTER 수령</span>':''}</strong>${c.hidden?' <span class="tag">숨김</span>':''}<p class="hint">받은 시간 ${int(c.issued)}분 · 사용 ${int(c.used)}분</p></div><strong class="reward-balance">${int(c.balance)}분</strong></div></div>`).join('')||'<p class="hint">등록한 캐릭터가 없습니다.</p>'}</section>
+   <section class="card"><h2>3. 자율시간 사용</h2>
+   ${rewardUse?`<div class="reward-pending"><strong>확인하지 못한 사용 요청</strong><p>${esc(charName(rewardUse.p_character_id))} · ${rewardUse.p_minutes}분 · ${esc(rewardUse.p_used_on)}</p><p>같은 요청을 다시 확인하면 이미 사용한 경우에도 중복 차감하지 않습니다.</p><button type="button" id="rewardRetry" class="primary">이 요청 다시 확인</button></div>`:usable.length?`<form id="rewardUseForm"><label for="rewardUseChar">사용할 사람</label><select id="rewardUseChar" name="character" required><option value="">캐릭터 선택</option>${usable.map(c=>`<option value="${esc(c.id)}">${esc(c.name)}${c.hidden?' (숨김)':''} · ${int(c.balance)}분</option>`).join('')}</select><label for="rewardMinutes">사용 시간 (분)</label><input id="rewardMinutes" name="minutes" class="reward-number" type="number" inputmode="numeric" min="1" max="600" step="1" required disabled placeholder="1분부터"><div class="reward-quick" aria-label="빠른 시간 선택">${[5,10,15,30].map(n=>`<button type="button" data-reward-quick="${n}" disabled>${n}분</button>`).join('')}</div><p id="rewardUseLimit" class="hint">먼저 사용할 캐릭터를 선택하세요.</p><label for="rewardMemo">메모 (선택)</label><input name="memo" id="rewardMemo" type="text" maxlength="80" placeholder="예: 게임 15분"><button id="rewardUseBtn" class="primary" disabled>자율시간 사용</button></form>`:'<p class="hint">사용할 수 있는 잔액이 없습니다.</p>'}
+   <p class="hint">시간은 1~600분 범위에서 잔액 이내로 사용합니다. 사용 기록을 취소하면 차감했던 시간이 돌아오며 내역은 남습니다.</p><a href="../voca/">VOCA 대결 열기 ↗</a></section>
+   <section class="card"><div class="row wrap"><h2>자율시간 내역</h2><button type="button" id="rewardRefresh">새로고침</button></div>
+   ${ordered.map(t=>`<div class="entry reward-tx"><div class="row"><div><div class="tags"><span class="tag ${t.kind==='earn'?'ok':''}">${esc(t.source)}</span>${t.canceled_at?'<span class="tag warn">취소됨</span>':t.pending||t.character_id===null?'<span class="tag warn">적립 대기</span>':''}</div><strong>${esc(charName(t.character_id))}</strong><p class="hint">${esc(t.date)}${t.memo?' · '+esc(t.memo):''}</p></div><strong class="${t.canceled_at?'reward-canceled':''}">${t.kind==='earn'?'+':'−'}${int(t.minutes)}분</strong></div>${t.kind==='use'&&!t.canceled_at?`<button type="button" class="ghost reward-cancel" data-reward-cancel="${esc(t.id)}">사용 취소</button>`:''}</div>`).join('')||'<p class="hint">아직 적립·사용 기록이 없습니다.</p>'}</section>`)+
+   `<section class="card"><h2>북리더 · 기존 쿠폰함</h2>${coupons?'<div class="grid"><div class="stat"><b>'+coupons.filter(c=>c.status!=='used').length+'장</b><span>사용 전</span></div><div class="stat"><b>'+coupons.filter(c=>c.status==='used').length+'장</b><span>사용 완료</span></div></div>'+coupons.map(c=>`<div class="entry row reward-coupon"><div><span class="tag">${c.issuer==='master_teaching'?'MASTER 기존 쿠폰':'북리더'}</span><p><strong>${esc(c.label||'쿠폰')}</strong></p><p class="hint">${c.issued_at?esc(kstDay(c.issued_at)):''}</p></div><span class="tag ${c.status==='used'?'':'ok'}">${esc(statusLabel[c.status]||'상태 확인')}</span></div>`).join(''):notice('쿠폰 조회 실패: '+results[1].reason.message)}<p class="hint">북리더 쿠폰은 기존의 사용 요청 → 관리자 승인 → 도장 처리 절차를 유지합니다. 새 자율시간 지갑에서 임의로 바꾸거나 사용하지 않습니다.</p><a href="../bookleader/">북리더 보상 탭에서 확인·사용 ↗</a></section>`;
+  const recipientForm=root.querySelector('#recipientForm');
+  if(recipientForm)recipientForm.onsubmit=e=>{e.preventDefault();const id=new FormData(recipientForm).get('recipient'),c=available.find(x=>x.id===id);if(!c)return;const description=`${c.name}에게 앞으로 받을 MASTER 보상을 적립합니다.${pending?' 대기 중인 '+pending+'분도 지급됩니다.':''} 기존 잔액은 옮기지 않습니다. 지정할까요?`;if(!confirm(description))return;rewardAction(()=>rpc('orbit_reward_set_recipient',{p_character_id:id}),'받을 사람을 지정했습니다. 잔액을 확인하세요.')};
+  const useForm=root.querySelector('#rewardUseForm');
+  if(useForm){const select=useForm.querySelector('#rewardUseChar'),input=useForm.querySelector('#rewardMinutes'),submit=useForm.querySelector('#rewardUseBtn'),limit=useForm.querySelector('#rewardUseLimit'),quick=[...useForm.querySelectorAll('[data-reward-quick]')];
+   function updateUse(){const c=usable.find(x=>x.id===select.value),max=c?Math.min(600,int(c.balance)):0;input.max=String(max||600);input.disabled=!max;submit.disabled=!max;quick.forEach(b=>{b.disabled=!max||Number(b.dataset.rewardQuick)>max});if(c){limit.textContent=`${c.name} 잔여 ${int(c.balance)}분 · 한 번에 최대 ${max}분`;if(Number(input.value)>max)input.value=''}else{limit.textContent='먼저 사용할 캐릭터를 선택하세요.';input.value=''}}
+   select.onchange=updateUse;quick.forEach(b=>{b.onclick=()=>{input.value=b.dataset.rewardQuick}});updateUse();
+   useForm.onsubmit=e=>{e.preventDefault();if(rewardBusy||rewardUse)return;const f=new FormData(useForm),c=usable.find(x=>x.id===f.get('character')),m=Number(f.get('minutes')),memo=String(f.get('memo')||'').trim();if(!c||!Number.isInteger(m)||m<1||m>Math.min(600,int(c.balance))||memo.length>80){setRewardFeedback('캐릭터, 잔액 이내의 시간과 메모를 확인하세요.',true);return}if(!confirm(`${c.name}의 자율시간 ${m}분을 사용하시겠어요? 남은 시간 ${int(c.balance)-m}분`))return;const body={p_request_id:crypto.randomUUID(),p_character_id:c.id,p_minutes:m,p_memo:memo,p_used_on:kstDay(Date.now())};rewardAction(()=>useReward(body),`${m}분 사용했습니다.`)}
+  }
+  root.querySelector('#rewardRetry')?.addEventListener('click',()=>{if(!rewardUse||rewardBusy)return;const body=rewardUse;if(confirm('이전과 같은 사용 요청을 다시 확인할까요?'))rewardAction(()=>useReward(body),'사용 요청 확인을 마쳤습니다.')});
+  root.querySelectorAll('[data-reward-cancel]').forEach(b=>{b.onclick=()=>{const t=tx.find(x=>x.id===b.dataset.rewardCancel&&x.kind==='use'&&!x.canceled_at);if(!t||!confirm(`${charName(t.character_id)}의 ${int(t.minutes)}분 사용 기록을 취소할까요? 시간이 돌아오고 취소된 내역은 남습니다.`))return;rewardAction(()=>rpc('cancel_voca_ticket_use',{p_use_id:t.id}),'사용을 취소하고 시간을 복구했습니다.')}});
+  root.querySelector('#rewardRefresh')?.addEventListener('click',()=>render());
  }
  async function loadSchedule(seqId){schedule=await rpc('orbit_schedule_get');if(seqId===seq)showSchedule()}
  function errorSchedule(s){const el=document.querySelector('#scheduleError');if(el)el.textContent=s}

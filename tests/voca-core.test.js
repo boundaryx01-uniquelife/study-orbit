@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseScore, winnerOf, summarize, monthly, deckStats, reviewDays, unitLabel } from '../public/voca/js/core.js';
+import { parseScore, winnerOf, summarize, monthly, deckStats, reviewDays, unitLabel, ticketSource, ticketDate, kstDate } from '../public/voca/js/core.js';
 
 test('parseScore accepts only integers within range', () => {
   assert.equal(parseScore('0', 20), 0);
@@ -53,4 +53,30 @@ test('deck progress, accuracy and review recommendations', () => {
   assert.deepEqual(reviewDays(deck, [], ['a']), []);
   assert.equal(unitLabel(old[0]), 'Day 1~2');
   assert.equal(unitLabel(old[3]), '');
+});
+
+
+test('MASTER award shares balances but not battle records, KST monthly date and cancellation', () => {
+  const characters = [{id:'learner'}, {id:'parent'}];
+  const battles = [{id:'b',player_a:'learner',player_b:'parent',score_a:10,score_b:7,played_on:'2026-11-30'}];
+  const tickets = [
+    {battle_id:'b',master_attempt_id:null,character_id:'learner',minutes:10,created_at:'2026-12-01T12:00:00Z'},
+    {battle_id:null,master_attempt_id:'m1',character_id:'learner',minutes:10,created_at:'2026-11-30T15:00:00Z'},
+    {battle_id:null,master_attempt_id:'m2',character_id:'learner',minutes:10,created_at:'2026-11-30T14:59:59Z'},
+  ];
+  const uses = [
+    {character_id:'learner',minutes:7,used_on:'2026-12-01'},
+    {character_id:'learner',minutes:3,used_on:'2026-12-01',canceled_at:'2026-12-01T18:00:00Z'},
+  ];
+  assert.equal(ticketSource(tickets[0]),'voca');
+  assert.equal(ticketSource(tickets[1]),'master');
+  assert.equal(ticketDate(tickets[0],battles[0].played_on),'2026-11-30');
+  assert.equal(ticketDate(tickets[1]),'2026-12-01');
+  assert.equal(ticketDate(tickets[2]),'2026-11-30');
+  assert.equal(kstDate('not a date'),'');
+  assert.deepEqual(summarize(characters,battles,tickets,uses).get('learner'),{win:1,draw:0,loss:0,issued:30,used:7,left:23});
+  assert.deepEqual(monthly(battles,tickets,uses,'2026-12-01',2),[
+    {month:'2026-11',battles:1,issued:20,used:0},
+    {month:'2026-12',battles:0,issued:10,used:7}
+  ]);
 });

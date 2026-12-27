@@ -1,4 +1,4 @@
-import {compareWeeks,expandMonth,freezeMonth,kstDay,mondayOf,datePlus} from './core.js';
+import {compareWeeks,expandMonth,freezeMonth,kstDay,mondayOf,datePlus,weekday} from './core.js';
 import {orbitSession,readingLog} from '../ledger/core.js';
 import {accountContext,accountGuard,rpc,request,unavailable,readSession} from '../shared/session.js';
 import masterData from '../master/data.js';
@@ -16,7 +16,7 @@ let ctx;
 try{ctx=await accountContext();accountGuard()}catch(e){nav.hidden=true;unavailable(root,e);throw e}
 if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 시안';await import('../trial/hub-app.js')}else{
  document.querySelector('.preview').textContent='운영 학습 기록';
- let view=['report','schedule','reward','calendar'].includes(location.hash.slice(1))?location.hash.slice(1):'report',month=kstDay(Date.now()).slice(0,7),showPast=false,seq=0,schedule=null;
+ let view=['home','report','schedule','reward','calendar'].includes(location.hash.slice(1))?location.hash.slice(1):'home',month=kstDay(Date.now()).slice(0,7),showPast=false,seq=0,schedule=null;
  let working=false,calendarMode='week',calendarFocus=kstDay(Date.now()),calendarData=null,calendarErrors={};
  // A use request is retained across refresh and replayed unchanged until the
  // server acknowledges it. An uncertain response must never generate a new ID.
@@ -136,7 +136,28 @@ if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 �
   calendarErrors={};const data={};
   specs.forEach(([key,,valid,pick],i)=>{const r=response[i];if(r.status==='fulfilled'&&valid(r.value)){data[key]=pick(r.value)}else{calendarErrors[key]=r.status==='rejected'?r.reason?.message||String(r.reason):'응답 형식 오류';data[key]=key==='schedule'?null:[]}});
   calendarData={events:data.master,sessions:data.orbit,reading:data.bookleader,battles:data.voca,teaching:data.teaching,rewards:data.rewards,rewardCoupons:data.rewardCoupons,schedule:data.schedule,curriculum:masterData.curriculum};
-  showCalendar();
+  if(view==='home')showDashboard();else showCalendar();
+ }
+ function showDashboard(){
+  if(!calendarData||view!=='home')return;
+  const today=kstDay(Date.now()),tomorrow=datePlus(today,1);
+  const args={...calendarData,start:today,end:tomorrow};
+  let byDay;
+  try{byDay=buildCalendar(args)}catch(e){if(!args.schedule)throw e;calendarErrors.schedule=e?.message||'일정 형식 오류';calendarData.schedule=null;byDay=buildCalendar({...args,schedule:null})}
+  const day=byDay[today],next=byDay[tomorrow],errors=calendarErrors;
+  const dateLabel=today.slice(0,4)+'년 '+Number(today.slice(5,7))+'월 '+Number(today.slice(8))+'일 '+weekdays[weekday(today)]+'요일';
+  const timeText=(value,known,failed)=>failed?'조회 불가':known?(value>0&&value<1?'1분 미만':Math.round(value)+'분'):'기록 없음';
+  const plans=(d,label)=>`<div class="hub-plan-day"><h3>${label}</h3>${errors.schedule?'<p class="hub-empty">일정 조회 불가</p>':d.planned.length?d.planned.map(o=>`<div class="hub-plan ${o.status==='cancelled'?'hub-plan-cancelled':''}"><span><strong>${esc(o.subject||o.title)}</strong>${o.title&&o.title!==o.subject?'<small>'+esc(o.title)+'</small>':''}</span><span><b>${esc(o.start)}–${esc(o.end)}</b>${o.status==='moved'?'<small>보강</small>':o.status==='cancelled'?'<small>휴강</small>':''}</span></div>`).join(''):'<p class="hub-empty">학원 일정 없음</p>'}</div>`;
+  const names=[...new Set(day.actual.filter(a=>!errors[a.source]).map(a=>a.source==='orbit'||a.source==='master'?a.subject||'학습':a.source==='bookleader'?'독서':a.source==='voca'?'영어 단어 대결':a.source==='teaching'?'아빠 평가':'' ).filter(Boolean))];
+  const rewardKnown=!errors.rewards,earned=day.earnedMinutes-day.pendingMinutes,assessKnown=!errors.master&&!errors.voca&&!errors.teaching,assessment=day.masterExamEvents||day.vocaBattles||day.teachingAttempts;
+  const quick=(view,icon,label,desc)=>`<button type="button" class="hub-quick" data-hub-go="${view}"><span class="hub-quick-icon" aria-hidden="true">${icon}</span><span><strong>${label}</strong><small>${desc}</small></span><span class="hub-arrow" aria-hidden="true">›</span></button>`;
+  root.innerHTML=`<div class="hub-dashboard"><section class="hub-welcome"><div><span class="eyebrow">YOUR STUDY ORBIT</span><p class="hub-date">${esc(dateLabel)}</p><h1>오늘의 학습 궤도</h1><p>일정과 기록을 한곳에서 확인하세요.</p></div><img src="../img/logo.webp" alt="" class="hub-logo"></section>
+  ${Object.values(errors).some(Boolean)?'<p class="notice hub-notice" role="alert">일부 기록을 불러오지 못했습니다. 조회되지 않은 항목은 기록 없음으로 처리하지 않습니다.</p>':''}
+  <div class="hub-dashboard-grid"><section class="hub-dashboard-card hub-schedule-card"><div class="hub-section-head"><h2>오늘 · 내일 학원</h2><button type="button" class="hub-inline" data-hub-go="schedule">일정 수정 ›</button></div>${plans(day,'오늘')}${plans(next,'내일')}</section>
+  <section class="hub-dashboard-card"><div class="hub-section-head"><h2>오늘 학습 기록</h2><button type="button" class="hub-inline" data-hub-go="calendar">달력 보기 ›</button></div><div class="hub-time-grid"><div><small>ORBIT 기록</small><strong>${timeText(day.manualMinutes,day.manualKnown>0,errors.orbit)}</strong></div><div><small>MASTER 활동 추정</small><strong>${timeText(day.measuredMinutes,day.measuredMinutes>0,errors.master)}</strong></div></div><div class="hub-activity-tags">${names.map(n=>'<span>'+esc(n)+'</span>').join('')||'<p class="hub-empty">'+(Object.values(errors).some(Boolean)?'확인된 활동 없음':'아직 기록된 활동 없음')+'</p>'}</div><div class="hub-mini-stats"><span>📝 평가 <b>${assessment?'기록 있음':assessKnown?'없음':'조회 불가'}</b></span><span>🎁 오늘 적립 <b>${rewardKnown?earned+'분':'조회 불가'}</b></span></div>${rewardKnown&&day.pendingMinutes?'<p class="hint">보상 '+day.pendingMinutes+'분 적립 대기</p>':''}<p class="hint">기록 시간과 추정 시간은 합산하지 않습니다.</p></section></div>
+  <section class="hub-dashboard-card"><div class="hub-section-head"><h2>학습 관리</h2><span class="hint">원하는 기능으로 이동</span></div><div class="hub-quick-grid">${quick('calendar','▦','학습 달력','주간·월간 일정과 기록')}${quick('report','▥','주간 리포트','학습량과 과목별 변화')}${quick('schedule','◷','학원 일정','반복 일정·휴강·픽업')}${quick('reward','◇','통합 보상함','자율시간과 기존 쿠폰')}</div></section>
+  <section class="hub-dashboard-card"><div class="hub-section-head"><h2>학습 앱</h2></div><div class="hub-app-grid"><a href="../master/"><img src="../master/icon.svg" alt=""><strong>MASTER</strong><small>과학 개념·평가</small></a><a href="../voca/"><img src="../img/tabs/battle.webp" alt=""><strong>VOCA</strong><small>단어 학습</small></a><a href="../bookleader/"><img src="../img/tabs/books.webp" alt=""><strong>BookLeader</strong><small>독서 기록</small></a></div></section></div>`;
+  root.querySelectorAll('[data-hub-go]').forEach(b=>b.onclick=()=>{view=b.dataset.hubGo;if(view==='calendar'){calendarMode='week';calendarFocus=today}history.replaceState(null,'','#'+view);render();scrollTo(0,0)});
  }
  function openScheduleFor(target){
   if(!/^\d{4}-(0[1-9]|1[0-2])$/.test(target))return;
@@ -266,7 +287,7 @@ if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 �
  }
  async function render(){
   const current=++seq;nav.querySelectorAll('button').forEach(b=>b.classList.toggle('active',b.dataset.view===view));root.innerHTML='<section class="card"><p>계정 기록을 불러오는 중…</p></section>';
-  try{if(view==='report')await report(current);if(view==='reward')await rewards(current);if(view==='schedule')await loadSchedule(current);if(view==='calendar')await loadCalendar(current)}catch(e){if(current===seq)root.innerHTML=notice(e.message)+'<button id="retry">다시 확인</button>';root.querySelector('#retry')?.addEventListener('click',render)}
+  try{if(view==='report')await report(current);if(view==='reward')await rewards(current);if(view==='schedule')await loadSchedule(current);if(view==='calendar'||view==='home')await loadCalendar(current)}catch(e){if(current===seq)root.innerHTML=notice(e.message)+'<button id="retry">다시 확인</button>';root.querySelector('#retry')?.addEventListener('click',render)}
  }
  render();
 }

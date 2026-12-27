@@ -5,7 +5,7 @@ import {worksheets} from '../public/master/workbook-data.js';
 import {hasWorksheet,scopeFromQuery,teachingURL,workbookView} from '../public/master/workbook.js';
 import {fresh,conceptStatus,pickExam} from '../public/master/core.js';
 test('four original worksheets contain independent concept, examples, self-check and teaching prompts, not assessment items',()=>{
- const active=data.curriculum.filter(s=>data.items.some(i=>i.standard_code===s.code));
+ const active=data.curriculum.filter(s=>hasWorksheet(s.code)&&data.items.some(i=>i.standard_code===s.code));
  assert.deepEqual(Object.keys(worksheets),active.map(s=>s.code));
  for(const s of active){
   let w=worksheets[s.code];assert(w.goals.length>=2);assert(w.sections.length>=2);

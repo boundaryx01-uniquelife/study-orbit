@@ -27,3 +27,46 @@ test('direct book record time retained, missing linkage never duplicated',()=>{
  assert.equal(days[today].manualMinutes,20);assert.equal(days[today].bookSolved,7);assert.equal(days[today].manualKnown,1);
 });
 test('home compact curriculum exactly matches MASTER topics',()=>assert.deepEqual(compact,data.curriculum.map(({code,topic})=>({code,topic}))));
+
+test('historical standalone study problem counts are included once beside linked and direct book logs',()=>{
+ const old='2026-12-08',yesterday='2026-12-26';
+ const days=buildCalendar({...range,sessions:[
+  {id:'historic-direct',subject:'과학',minutes:21,started_at:old+'T12:00:00+09:00',solved_count:12,wrong_count:2},
+  {id:'today-direct',subject:'수학',minutes:35,started_at:today+'T12:00:00+09:00',solved_count:18,wrong_count:1},
+  {id:'linked',subject:'영어',minutes:40,started_at:today+'T13:00:00+09:00',solved_count:20,wrong_count:4},
+  {id:'different-date-link',subject:'수학',minutes:8,started_at:today+'T14:00:00+09:00',solved_count:5,wrong_count:1},
+  {id:'time-only',subject:'과학',minutes:10,started_at:today+'T15:00:00+09:00',solved_count:0,wrong_count:0},
+  {id:'legacy-missing',subject:'영어',minutes:12,started_at:today+'T16:00:00+09:00'}
+ ],bookLogs:[
+  {id:'linked-booklog',log_date:today,study_session_id:'linked',minutes:40,solved_count:20,wrong_count:4},
+  {id:'different-date-booklog',log_date:yesterday,study_session_id:'different-date-link',minutes:8,solved_count:5,wrong_count:1},
+  {id:'book-direct',log_date:today,minutes:15,solved_count:9,wrong_count:0}
+ ]});
+ const s=dashboardSummary(days,today),d=days[today];
+ assert.equal(s.weekly.problemSolved,52);assert.equal(s.weekly.problemWrong,6);
+ assert.equal(s.monthly.problemSolved,64);assert.equal(s.monthly.problemWrong,8);
+ assert.equal(s.weekly.bookSolved,34);assert.equal(s.monthly.bookSolved,34);
+ assert.equal(s.today.sessionSolved,18);assert.equal(d.bookSolved,29);
+ assert.equal(d.manualMinutes,120); // 35 + 40 + 8 + 10 + 12 + 15
+ assert.equal(d.actual.find(a=>a.id==='orbit:today-direct').items,18);
+ assert.equal(d.actual.find(a=>a.id==='orbit:linked').items,undefined);
+ assert.equal(d.actual.find(a=>a.id==='orbit:time-only').items,undefined);
+ assert.equal(d.actual.find(a=>a.id==='orbit:legacy-missing').items,undefined);
+ assert.equal(d.actual.find(a=>a.id==='orbit:different-date-link').items,undefined);
+ const markup=dashboardMarkup(s,{});assert.match(markup,/ORBIT 문제 풀이/);assert.match(markup,/52문제/);assert.match(markup,/64문제/);
+ const details=calendarMarkup({byDay:days,focus:today,showDetail:true});assert.match(details,/풀이 18문제/);assert.match(details,/오답 1문제/);
+ assert.equal(summarizeDays(Object.values(days),{booklog:'down'}).problemSolved,null);
+ assert.equal(summarizeDays(Object.values(days),{orbit:'down'}).problemWrong,null);
+});
+
+test('zero-default time-only rows are not mislabeled as known problems; partial legacy counts are honest',()=>{
+ const days=buildCalendar({...range,sessions:[
+  {id:'default-zero',subject:'수학',minutes:10,started_at:today+'T12:00:00+09:00',solved_count:0,wrong_count:0},
+  {id:'absent',subject:'영어',minutes:3,started_at:today+'T13:00:00+09:00'}
+ ]});
+ let s=dashboardSummary(days,today);assert.equal(s.weekly.problemKnown,false);assert.equal(s.weekly.problemUnknown,false);
+ assert.equal(s.weekly.problemSolved,0);
+ const partial=buildCalendar({...range,sessions:[{id:'p',subject:'수학',minutes:10,started_at:today+'T12:00:00+09:00',solved_count:7}]});
+ s=dashboardSummary(partial,today);assert.equal(s.weekly.problemSolved,7);assert.equal(s.weekly.problemWrongKnown,false);assert.equal(s.weekly.problemWrongUnknown,true);
+ assert.match(dashboardMarkup(s,{}),/ORBIT 문제 오답<\/th><td>미기록/);
+});

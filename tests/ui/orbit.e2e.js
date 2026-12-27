@@ -391,3 +391,23 @@ test('문제집을 삭제하면 그 책의 로그·공부시간·기억문제도
   assert.deepEqual(db.memorable_mistakes.map(m => m.book_id), [DONE_BOOK_ID], '다른 책의 기억문제는 남는다');
   assert.equal(db.books.length, 1);
 });
+
+test('문제집 없이 직접 기록한 풀이 수가 상세 통계에 반영된다', async () => {
+  const page = await open('/?view=study');
+  await page.locator('#manualStudy').click({timeout:T});
+  await page.selectOption('#msSubject','수학');
+  await page.fill('#msMinutes','20');
+  await page.fill('#mss','13');
+  await page.fill('#msw','2');
+  await page.locator('#manualStudyForm button.primary').click();
+  await page.locator('#manualStudyForm').waitFor({state:'hidden'});
+  const saved=await waitDb(db=>db.study_sessions.some(s=>s.solved_count===13),'직접 풀이 기록');
+  const direct=saved.study_sessions.find(s=>s.solved_count===13);
+  assert.equal(direct.wrong_count,2);
+  assert.equal(direct.book_id,null);
+  assert.equal(saved.book_progress_logs.length,0);
+  await tab(page,'report');
+  await page.locator('.statgrid').waitFor({timeout:T});
+  await page.locator('.statgrid .stat').filter({hasText:'문제 풀이'}).locator('b').getByText('13',{exact:true}).waitFor();
+  assert.match(await page.locator('.daily-row').last().innerText(),/13문제/);
+});

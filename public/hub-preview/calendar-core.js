@@ -111,15 +111,27 @@ export function buildCalendar({start,end,events=[],sessions=[],academy=[],bookLo
  if(!validDate(start)||!validDate(end)||start>end)throw Error('invalid calendar date range');
  const days={},pieces={},groups=new Map(),sessionMeta=new Map(),readingMeta=new Map();
  for(let d=start;d<=end;d=datePlus(d,1)){
-  days[d]={date:d,planned:[],goals:[],actual:[],bookSolved:0,bookWrong:0,bookLogs:0,academyDone:0,measuredMinutes:0,manualMinutes:0,manualKnown:0,manualUnknown:0,masterDurationUnknown:0,masterItems:0,masterExamItems:0,masterExamEvents:0,readingBooks:0,readingPages:0,readingLogs:0,readingBooksUnknown:0,readingPagesUnknown:0,vocaBattles:0,teachingAttempts:0,rewardEarns:[],earnedMinutes:0,pendingMinutes:0,rewardCoupons:[]};
+  days[d]={date:d,planned:[],goals:[],actual:[],bookSolved:0,bookWrong:0,bookLogs:0,sessionSolved:0,sessionWrong:0,academyDone:0,measuredMinutes:0,manualMinutes:0,manualKnown:0,manualUnknown:0,masterDurationUnknown:0,masterItems:0,masterExamItems:0,masterExamEvents:0,readingBooks:0,readingPages:0,readingLogs:0,readingBooksUnknown:0,readingPagesUnknown:0,vocaBattles:0,teachingAttempts:0,rewardEarns:[],earnedMinutes:0,pendingMinutes:0,rewardCoupons:[]};
   pieces[d]=[];
  }
  calendarPlans(schedule,days,start,end);
  const topics=new Map(array(curriculum).filter(obj).map(s=>[s.code||s.standard_code||s.standard,text(s.topic||s.title)]));
  if(!Array.isArray(curriculum)&&obj(curriculum))for(const [k,v] of Object.entries(curriculum))topics.set(k,typeof v==='string'?v:text(v?.topic||v?.title));
+ // A linked book log is the canonical result record, regardless of the
+ // currently visible date range. Standalone session results remain eligible.
+ const latestBookLogs=latestRows(bookLogs);
+ const linkedSessions=new Set(latestBookLogs.map(l=>idOf(l.study_session_id)).filter(Boolean));
  const normalized=array(events).filter(obj).map(e=>({...e,id:idOf(e.id)})).filter(e=>e.id&&e.source);
  for(const r of latestRows(sessions)){
-  const p=sessionProjection(r);if(!p)continue;normalized.push(p.event);sessionMeta.set(p.event.id,p.meta);
+  const p=sessionProjection(r);if(!p)continue;
+  // Legacy and current direct-study records may carry problem counts in the
+  // study_sessions table. Zero/zero is the DB default even for a time-only
+  // session, so do not manufacture a recorded problem result from it.
+  const solved=count(r.solved_count),wrong=count(r.wrong_count);
+  if(!linkedSessions.has(String(r.id))&&((solved??0)>0||(wrong??0)>0)){
+   p.meta.items=solved;p.meta.wrong=wrong;
+  }
+  normalized.push(p.event);sessionMeta.set(p.event.id,p.meta);
  }
  for(const r of latestRows(reading)){
   const p=readingProjection(r);if(!p)continue;normalized.push(p.event);readingMeta.set(p.event.id,p.meta);
@@ -162,6 +174,7 @@ export function buildCalendar({start,end,events=[],sessions=[],academy=[],bookLo
    const m=e.durationKind==='manual'?nonnegative(e.minutes):null;
    day.actual.push({id:'orbit:'+e.id,source:'orbit',subject:subject(e),mode:e.mode,kind:'session',title:text(e.title,subject(e)+' 학습'),durationKind:m==null?'unknown':'manual',minutes:m,note:'기록된 학습 시간 · 실제 시간과 별도',...stored});
    if(m!=null){day.manualMinutes+=m;day.manualKnown++}else day.manualUnknown++;
+   day.sessionSolved+=stored.items??0;day.sessionWrong+=stored.wrong??0;
   }else if(e.source==='bookleader'&&e.kind==='outcome'){
    const pages=count(e.pages),books=count(e.books);
    day.actual.push({id:'bookleader:'+e.id,source:'bookleader',subject:'독서',kind:'reading',title:'북리더 독서',durationKind:'unknown',minutes:null,pages,books,note:'독서량 기록 · 소요시간 없음',...readingMeta.get(String(e.id))});
@@ -181,7 +194,7 @@ export function buildCalendar({start,end,events=[],sessions=[],academy=[],bookLo
   day.academyDone++;if(m==null)day.manualUnknown++;else{day.manualMinutes+=m;day.manualKnown++}
  }
  const bookMap=new Map(latestRows(books).map(b=>[String(b.id),b]));
- for(const log of latestRows(bookLogs)){
+ for(const log of latestBookLogs){
   if(!inRange(log.log_date,start,end))continue;
   const day=days[log.log_date],book=bookMap.get(String(log.book_id)),linked=!!log.study_session_id,raw=nonnegative(log.minutes),m=linked||!raw?null:raw;
   // Timer-linked log contributes results only; the linked study session owns

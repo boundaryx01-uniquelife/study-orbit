@@ -54,7 +54,10 @@ const ARead={
 
  bookleader_coupons:[{id:'a-coupon',user_id:A,issuer:'legacy',label:'독서 보상 fixture',status:'issued',issued_at:'2026-12-31T15:35:00Z'}],
  master:{events,state:{attempts:[]}},
- study_sessions:[{id:'a-orbit',user_id:A,subject:'수학 ORBIT fixture',mode:'self',started_at:'2026-12-31T15:30:00Z',ended_at:'2027-01-01T00:55:00+09:00',minutes:25,created_at:'2026-12-31T15:40:00Z'}],
+ study_sessions:[{id:'a-orbit',user_id:A,subject:'수학 ORBIT fixture',mode:'self',started_at:'2026-12-31T15:30:00Z',ended_at:'2027-01-01T00:55:00+09:00',minutes:25,solved_count:15,wrong_count:2,created_at:'2026-12-31T15:40:00Z'},
+  ...Array.from({length:500},(_,i)=>({id:'history-'+i,user_id:A,subject:'기존 기록',mode:'self',started_at:'2026-10-01T00:00:00Z',minutes:1,solved_count:0,wrong_count:0,created_at:'2026-10-01T00:00:00Z'})),
+  {id:'direct-after-page',user_id:A,subject:'직접 과학',mode:'self',started_at:'2027-01-01T11:00:00+09:00',minutes:5,solved_count:11,wrong_count:2,created_at:'2027-01-01T11:05:00+09:00'},
+  {id:'direct-previous-week',user_id:A,subject:'직접 영어 과거',mode:'self',started_at:'2026-12-25T11:00:00+09:00',minutes:5,solved_count:20,wrong_count:3,created_at:'2026-12-25T11:05:00+09:00'}],
  bookleader_logs:[{id:'a-read',user_id:A,data:{title:'독서 fixture 책',readDate:today,pagesRead:26,completed:true},created_at:'2026-12-31T15:45:00Z',updated_at:'2026-12-31T15:45:00Z'}],
  voca_battles:[{id:'a-voca-1',user_id:A,deck_title:'단어장 fixture',total:10,played_on:today,created_at:'2026-12-31T15:45:00Z'},{id:'a-voca-2',user_id:A,deck_title:'단어장 fixture 2',total:20,played_on:today,created_at:'2026-12-31T15:50:00Z'}],
  teaching:{open:null,history:[{id:'a-parent',date:today,scope:['10통과1-01-01'],score:10,total:10,timeGranted:true,minutesGranted:10,rewardPending:false,couponGranted:false}],coupons:[]}
@@ -132,13 +135,16 @@ try{
   console.log(name,width,observed);assert(observed.scheme.includes('light'),name+' foreground must have light surfaces');
  };
  await page.goto(base+'/');await page.locator('.hub-dashboard').waitFor({timeout:15000});assert.match(page.url(),/hub-preview/);
- assert.match(await page.locator('.hub-time-manual').innerText(),/70분/);
- assert.match(await page.locator('.hub-metric-table').innerText(),/15문제/);
+ assert.match(await page.locator('.hub-time-manual').innerText(),/75분/);
+ assert(calls.some(c=>c.path.endsWith('/study_sessions')&&new URLSearchParams(c.query).get('offset')==='500'));
+ assert(calls.some(c=>c.path.endsWith('/study_sessions')&&new URLSearchParams(c.query).get('select')?.includes('solved_count,wrong_count')));
+ assert.match(await page.locator('.hub-metric-table').innerText(),/26문제/);
+ assert.match(await page.locator('.hub-metric-table').innerText(),/4문제/);
  assert.match(await page.locator('.hub-action-caption').innerText(),/0\/1/);
  await page.locator('.hub-start-action').click();await page.locator('#startTimer').waitFor({timeout:15000});
  await page.locator('[data-screen=today]').click();await page.locator('#addGoal').waitFor({timeout:15000});
- assert.match(await page.locator('.today-line').first().innerText(),/1h 10m/);
- await page.locator('[data-screen=report]').click();assert.match(await page.locator('.statgrid').innerText(),/1h 10m/);assert.match(await page.locator('.statgrid').innerText(),/15/);
+ assert.match(await page.locator('.today-line').first().innerText(),/1h 15m/);
+ await page.locator('[data-screen=report]').click();assert.match(await page.locator('.statgrid').innerText(),/1h 15m/);assert.match(await page.locator('.statgrid').innerText(),/26/);
 
  for(const view of (process.env.SKIP_CORE?[]:['today','study','books','report','archive'])){
   await page.locator('[data-screen="'+view+'"]').click();await page.locator('#screen .panel').first().waitFor();
@@ -151,8 +157,11 @@ try{
    const day=page.locator('[data-calendar-day="'+today+'"]');
    await day.focus();await day.press('Enter');await page.locator('#calendarDayDetails').waitFor({state:'visible'});
    assert.equal(await day.evaluate(el=>document.activeElement===el),true,'keyboard selected date retains focus');
+   await page.locator('#calendarRecordDetails summary').click();
+   assert.match(await page.locator('#calendarDayDetails').innerText(),/풀이 11문제/);
   }
-  for(const width of [360,768,1440])await capture('hub-'+view,width,view==='home'?'.hub-dashboard-card':view==='report'||view==='reward'?'.hero':'.card');if(view==='calendar'){await page.locator('#calendarMonth').click();for(const width of [360,1440])await capture('hub-month',width,'.cal-board')}
+  for(const width of [360,768,1440])await capture('hub-'+view,width,view==='home'?'.hub-dashboard-card':view==='report'||view==='reward'?'.hero':'.card');if(view==='report'){await page.locator('#prev').click();await page.getByText('20문제',{exact:true}).waitFor();await page.locator('#cur').click();await page.getByText('26문제',{exact:true}).waitFor()}
+  if(view==='calendar'){await page.locator('#calendarMonth').click();for(const width of [360,1440])await capture('hub-month',width,'.cal-board')}
  }
  assert.equal(external.length,0,external.join(';'));assert.equal(errors.length,0,errors.join(';'));assert.equal(readWrites.length,0,readWrites.join(';'));
  console.log('PASS all root + hub screens with account-scoped fixture, light surfaces, no overflow, no external network, no data writes');

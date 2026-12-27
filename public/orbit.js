@@ -266,7 +266,7 @@ function orbitRecordTotals(days){
   sm[a.subject]=(sm[a.subject]||0)+a.minutes;
  }
  subjects.push(...Object.entries(sm).map(([subject,minutes])=>({subject,minutes})).sort((a,b)=>b.minutes-a.minutes));
- return {minutes:selfMin+academyMin,selfMin,academyMin,solved:Object.values(days).reduce((n,d)=>n+d.bookSolved,0),subjects,maxSubject:subjects[0]?.minutes||0};
+ return {minutes:selfMin+academyMin,selfMin,academyMin,solved:Object.values(days).reduce((n,d)=>n+d.bookSolved+d.sessionSolved,0),subjects,maxSubject:subjects[0]?.minutes||0};
 }
 function saveTimer() {
   try {
@@ -828,7 +828,7 @@ function renderReport() {
     rows = reportRows(range.start, range.end),
     summary = reportSummary(range.start, range.end);
   html(
-    `${userStrip()}<section class="panel light"><div class="report-switch"><button class="secondary ${reportMode === 'day' ? 'active' : ''}" data-report="day">오늘</button><button class="secondary ${reportMode === 'week' ? 'active' : ''}" data-report="week">최근 7일</button><button class="secondary ${reportMode === 'month' ? 'active' : ''}" data-report="month">이번 달</button></div><div class="statgrid"><div class="stat"><b>${(optionalErrors.academy_tasks||optionalErrors.book_progress_logs?'조회 불가':fmtShort(summary.minutes))}</b><small>총 학습</small></div><div class="stat"><b>${optionalErrors.book_progress_logs?'일부 조회 불가':summary.selfMin}</b><small>개인공부 분</small></div><div class="stat"><b>${optionalErrors.academy_tasks?'조회 불가':summary.academyMin}</b><small>학원숙제 분</small></div><div class="stat"><b>${optionalErrors.book_progress_logs?'조회 불가':summary.solved}</b><small>문제 풀이</small></div></div><div class="subject-bars">${summary.subjects.map((s) => `<div class="subject-bar"><span>${esc(s.subject)}</span><div class="subject-track"><span style="width:${summary.maxSubject ? Math.round((s.minutes / summary.maxSubject) * 100) : 0}%"></span></div><b>${s.minutes}m</b></div>`).join('')}</div></section><section class="panel light"><div class="section-title"><h2>${range.label} 기록</h2><span class="pill">${rows.length}일</span></div>${rows.length ? rows.map((r) => `<div class="daily-row"><b>${r.date.slice(5)}</b><div><div>${fmtShort(r.minutes)} · ${r.solved}문제</div><div class="muted small">목표 ${r.goalDone}/${r.goalTotal} · 학원숙제 ${r.academyDone}개</div></div><strong>${r.minutes}m</strong></div>`).join('') : '<div class="empty muted">기록이 없습니다.</div>'}</section>`,
+    `${userStrip()}<section class="panel light"><div class="report-switch"><button class="secondary ${reportMode === 'day' ? 'active' : ''}" data-report="day">오늘</button><button class="secondary ${reportMode === 'week' ? 'active' : ''}" data-report="week">최근 7일</button><button class="secondary ${reportMode === 'month' ? 'active' : ''}" data-report="month">이번 달</button></div><div class="statgrid"><div class="stat"><b>${(optionalErrors.academy_tasks||optionalErrors.book_progress_logs?'조회 불가':fmtShort(summary.minutes))}</b><small>총 학습</small></div><div class="stat"><b>${optionalErrors.book_progress_logs?'일부 조회 불가':summary.selfMin}</b><small>개인공부 분</small></div><div class="stat"><b>${optionalErrors.academy_tasks?'조회 불가':summary.academyMin}</b><small>학원숙제 분</small></div><div class="stat"><b>${optionalErrors.book_progress_logs?'조회 불가':summary.solved}</b><small>문제 풀이</small></div></div><div class="subject-bars">${summary.subjects.map((s) => `<div class="subject-bar"><span>${esc(s.subject)}</span><div class="subject-track"><span style="width:${summary.maxSubject ? Math.round((s.minutes / summary.maxSubject) * 100) : 0}%"></span></div><b>${s.minutes}m</b></div>`).join('')}</div></section><section class="panel light"><div class="section-title"><h2>${range.label} 기록</h2><span class="pill">${rows.length}일</span></div>${rows.length ? rows.map((r) => `<div class="daily-row"><b>${r.date.slice(5)}</b><div><div>${optionalErrors.academy_tasks||optionalErrors.book_progress_logs?'시간 조회 불가':fmtShort(r.minutes)} · ${optionalErrors.book_progress_logs?'문제 조회 불가':r.solved+'문제'}</div><div class="muted small">목표 ${r.goalDone}/${r.goalTotal} · 학원숙제 ${optionalErrors.academy_tasks?'조회 불가':r.academyDone+'개'}</div></div><strong>${optionalErrors.academy_tasks||optionalErrors.book_progress_logs?'—':r.minutes+'m'}</strong></div>`).join('') : '<div class="empty muted">기록이 없습니다.</div>'}</section>`,
   );
   bindLogout();
   document.querySelectorAll('[data-report]').forEach(
@@ -850,7 +850,7 @@ function inRange(k, s, e) {
 }
 function reportSummary(start,end){return orbitRecordTotals(orbitRecordDays(start,end))}
 function reportRows(start,end){
- return Object.values(orbitRecordDays(start,end)).map(d=>({date:d.date,minutes:d.manualMinutes,solved:d.bookSolved,goalTotal:d.goals.length,goalDone:d.goals.filter(g=>g.done).length,academyDone:d.academyDone}));
+ return Object.values(orbitRecordDays(start,end)).map(d=>({date:d.date,minutes:d.manualMinutes,solved:d.bookSolved+d.sessionSolved,goalTotal:d.goals.length,goalDone:d.goals.filter(g=>g.done).length,academyDone:d.academyDone}));
 }
 function renderArchive() {
   setHead('기록관', '완주한 문제집과 누적 기록입니다.');

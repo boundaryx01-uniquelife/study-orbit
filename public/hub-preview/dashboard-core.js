@@ -24,10 +24,15 @@ export function summarizeDays(days,errors={}){
  const reading=studyRows.filter(a=>a.source==='bookleader');
  const master=studyRows.filter(a=>a.source==='master'&&a.kind==='outcome');
  const manualFailed=recordedSources.some(k=>errors[k]),manualKnown=manualFailed?0:sum(days,'manualKnown'),estimated=errors.master?null:sum(days,'measuredMinutes');
- const logRows=studyRows.filter(a=>a.source==='booklog'),goals=days.flatMap(d=>d.goals||[]);
+ const logRows=studyRows.filter(a=>a.source==='booklog'),problemRows=studyRows.filter(a=>a.source==='booklog'||a.source==='orbit'&&('items' in a||'wrong' in a)),problemFailed=errors.booklog||errors.orbit,goals=days.flatMap(d=>d.goals||[]);
  const academyRows=studyRows.filter(a=>a.source==='academy');
  return {
   manual:manualFailed?null:sum(days,'manualMinutes'),manualKnown,manualUnknown:manualFailed?0:sum(days,'manualUnknown'),
+  // Direct-study and book-log problems: one result per linked pair. A
+  // failed source cannot be treated as a complete zero-filled count.
+  problemSolved:problemFailed?null:sum(days,'bookSolved')+sum(days,'sessionSolved'),problemWrong:problemFailed?null:sum(days,'bookWrong')+sum(days,'sessionWrong'),
+  problemKnown:problemRows.some(a=>validNumeric(a.items)),problemUnknown:problemRows.some(a=>!validNumeric(a.items)),
+  problemWrongKnown:problemRows.some(a=>validNumeric(a.wrong)),problemWrongUnknown:problemRows.some(a=>!validNumeric(a.wrong)),
   bookSolved:errors.booklog?null:sum(days,'bookSolved'),bookWrong:errors.booklog?null:sum(days,'bookWrong'),bookKnown:logRows.some(a=>validNumeric(a.items)),bookUnknown:logRows.some(a=>!validNumeric(a.items)),academyDone:errors.academy?null:academyRows.length,goalDone:errors.goals?null:goals.filter(g=>g.done).length,goalTotal:errors.goals?null:goals.length,
   estimated,masterDurationUnknown:errors.master?0:sum(days,'masterDurationUnknown'),
   subjects,learnerDays:days.filter(d=>d.actual.some(a=>!errors[a.source]&&[...recordedSources,'master','bookleader'].includes(a.source))).length,
@@ -57,7 +62,7 @@ export function dashboardSummary(byDay,today,errors={}){
    const g=groups.get(k)||{date:d.date,source:a.source,title:name,manual:0,estimated:0,manualKnown:0,estimatedKnown:0,items:0,itemsKnown:0,pages:0,pagesKnown:0,count:0,score:null,total:null};
    if(recordedSources.includes(a.source)&&a.durationKind==='manual'&&isKnown(a.minutes)){g.manual+=a.minutes;g.manualKnown++}
    if(a.source==='master'&&a.durationKind==='timed'&&isKnown(a.minutes)){g.estimated+=a.minutes;g.estimatedKnown++}
-   if(['master','booklog'].includes(a.source)&&validNumeric(a.items)){g.items+=a.items;g.itemsKnown++}
+   if(['master','booklog','orbit'].includes(a.source)&&validNumeric(a.items)){g.items+=a.items;g.itemsKnown++}
    if(a.source==='bookleader'&&validNumeric(a.pages)){g.pages+=a.pages;g.pagesKnown++}
    if(a.source==='voca'&&validNumeric(a.count))g.count+=a.count;
    if(a.source==='teaching'){g.count++;if(g.count===1){g.score=a.score;g.total=a.total}else{g.score=null;g.total=null}}

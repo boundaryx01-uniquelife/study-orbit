@@ -139,7 +139,10 @@ try{
  }
 
 
- await page.locator('#nav [data-tab="map"]').click();await page.locator('#course').selectOption('통합과학2');assert.equal(await page.locator('[data-workbook]').count(),0);assert((await page.locator('#app').innerText()).includes('개념학습지 및 문제은행 준비 중'));assert((await page.locator('#courseContext').innerText()).includes('통합과학2'));assert(await noOverflow());
+ await page.locator('#nav [data-tab="map"]').click();await page.locator('#course').selectOption('통합과학2');assert.equal(await page.locator('[data-workbook]').count(),0);assert((await page.locator('#app').innerText()).includes('개념학습지 준비 중'));assert(await page.locator('[data-practice]').count()===15);assert((await page.locator('#courseContext').innerText()).includes('통합과학2'));assert(await noOverflow());const course2=master.curriculum.find(c=>c.course==='통합과학2'&&master.items.some(i=>i.standard_code===c.code));await page.locator('[data-practice="'+course2.code+'"]').click();
+for(let i=0;i<4;i++){await page.locator('#next').waitFor();if(await page.locator('[data-answer]').count())await page.locator('[data-answer]').first().click();else await page.locator('#ans').fill('1');await page.locator('#next').click();await page.locator('.answer').waitFor();await page.locator('#next').click()}
+await page.getByText('오늘 복습 결과',{exact:true}).waitFor();assert.equal(await page.locator('#explainBtn').count(),0);assert((await page.locator('#courseContext').innerText()).includes('통합과학2'));const c2State=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;assert(c2State.attempts.filter(a=>a.standard===course2.code&&a.mode==='practice').length===4);
+console.log('course2 question bank visible and four practice outcomes persisted without claiming worksheet');
  assert.equal((await as(B,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,0);
  // Earlier multi-scope session must be visibly identified, not silently
  // treated as a match just because the requested one lesson is contained.

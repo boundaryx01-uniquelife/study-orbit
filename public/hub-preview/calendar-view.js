@@ -105,7 +105,7 @@ function ariaLabel(d,errors,mode){
 }
 function actualMetrics(a){const m=[];
  if(recordedSources.includes(a.source)&&!a.linkedSession)m.push(finite(a.minutes)?'기록 '+num(a.minutes)+'분 (미검증)':'학습 시간 미기록');
- if(a.source==='booklog'){if(finite(a.items))m.push('풀이 '+num(a.items)+'문제');if(finite(a.wrong))m.push('오답 '+num(a.wrong)+'문제')}
+ if(a.source==='booklog'||a.source==='orbit'){if(finite(a.items))m.push('풀이 '+num(a.items)+'문제');if(finite(a.wrong))m.push('오답 '+num(a.wrong)+'문제')}
  if(a.source==='master'){
   if(a.durationKind==='timed'&&finite(a.minutes))m.push('활성 추정 '+num(a.minutes)+'분');
   if(finite(a.items)&&Number(a.items)>0)m.push('응답 '+num(a.items)+'문항');

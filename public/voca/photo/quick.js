@@ -1,46 +1,39 @@
 import {accountContext,accountGuard,rpc,request} from '../../shared/session.js';
+import {norm,parsePhotoText} from './quick-ocr.js';
 const $=id=>document.getElementById(id);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const norm=s=>String(s??'').trim().replace(/\s+/g,' ').normalize('NFC');
 const marker='ORBIT 사진 대결 자동 단어장',title='사진으로 만든 시험';
 let context=null, rows=[], photo=null, objectUrl=null, busy=false, draft=null, currentExam=null;
 const pairKey=r=>JSON.stringify([norm(r.en).toLowerCase(),norm(r.ko)]);
-function parse(s){
- const found=[],unmatched=[];
- for(const line of String(s).split('\n').map(norm).filter(Boolean)){
-  if(/^DAY\s*\d/i.test(line))continue;
-  const m=line.match(/^(?:\d{1,3}[.)]?\s*)?([A-Za-z][A-Za-z\s'\-]*?)\s*[|:–—-]?\s+([가-힣](?:[가-힣\s,;()·~\-]*[가-힣)])?)$/);
-  if(m)found.push({en:norm(m[1]),ko:norm(m[2])});else unmatched.push(line);
- }
- return {found,unmatched};
-}
 function pairs(){return [...new Map(rows.filter(r=>norm(r.en)&&norm(r.ko)).map(r=>[pairKey(r),{en:norm(r.en),ko:norm(r.ko)}])).values()]}
 const kind='en_ko';
 function maxCount(p){return Math.min(40,new Set(p.map(r=>r.en.toLowerCase())).size)}
 function updateSummary(){
- const p=pairs(),n=maxCount(p);
- $('wordSummary').textContent='사진에서 확인한 단어 '+p.length+'개 · '+n+'문항 (영어 → 뜻)'+(p.length>40?' (한 시험 최대 40문항)':'')+' · 동일 단어는 중복 출제하지 않습니다.';
- $('make').disabled=busy||!context||!p.length;
+ const p=pairs(),n=maxCount(p),missing=rows.filter(r=>!norm(r.en)||!norm(r.ko)).length;
+ $('wordSummary').textContent='사진에서 확인한 단어 '+p.length+'개 · '+n+'문항 (영어 → 뜻)'+(p.length>40?' (한 시험 최대 40문항)':'')+' · 동일 단어는 중복 출제하지 않습니다.'+(missing?' 확인 필요 '+missing+'개 (빈 칸을 채우거나 삭제해 주세요.)':'');
+ $('make').disabled=busy||!context||!p.length||!!missing;
 }
 function setBusy(value){busy=value;$('photo').disabled=busy||!context;$('retry').disabled=busy;$('addWord').disabled=busy;document.querySelectorAll('#rows input,#rows button').forEach(x=>x.disabled=busy);updateSummary()}
 function invalidate(){currentExam=null;$('finished').hidden=true;$('paper').replaceChildren()}
 function render(){
  $('review').hidden=false;
- $('rows').innerHTML=rows.map((r,i)=>`<div class="qrow"><span>${i+1}</span><input aria-label="영어 ${i+1}" data-i="${i}" data-field="en" value="${esc(r.en)}"><input aria-label="뜻 ${i+1}" data-i="${i}" data-field="ko" value="${esc(r.ko)}"><button type="button" data-remove="${i}" aria-label="${i+1}번 단어 삭제">×</button></div>`).join('');
+ $('rows').innerHTML=rows.map((r,i)=>`<div class="qrow"><span>${i+1}</span><input aria-label="영어 ${i+1}" data-i="${i}" data-field="en" value="${esc(r.en)}"><input aria-label="뜻 ${i+1}" data-i="${i}" data-field="ko" value="${esc(r.ko)}"><button type="button" data-remove="${i}" aria-label="${i+1}번 단어 삭제">×</button>${r.hint?`<small class="qraw">원문: ${esc(r.hint)} · 뜻을 확인하세요.</small>`:''}</div>`).join('');
  updateSummary();
 }
 async function recognize(){
  if(!photo||busy)return;
- setBusy(true);invalidate();rows=[];$('review').hidden=true;$('status').textContent='사진 읽는 중…';$('retry').hidden=true;
+ setBusy(true);invalidate();rows=[];$('review').hidden=true;$('unmatched').hidden=true;$('unmatchedText').textContent='';$('status').textContent='사진 읽는 중…';$('retry').hidden=true;
  let worker;
  try{
    worker=await Tesseract.createWorker('eng+kor',1,{workerPath:'/voca/photo/vendor/worker.min.js',corePath:'/voca/photo/vendor/core',langPath:'/voca/photo/vendor/lang',logger:m=>{$('status').textContent='사진 인식 중 '+Math.round((m.progress||0)*100)+'%'}});
    await worker.setParameters({tessedit_pageseg_mode:Tesseract.PSM.SINGLE_BLOCK});
-   const out=await worker.recognize(photo),p=parse(out.data.text);rows=p.found;
+   const out=await worker.recognize(photo),p=parsePhotoText(out.data.text);rows=p.found;
    $('status').textContent=rows.length?'인식 완료 · 단어와 뜻을 확인하세요.':'자동으로 확인할 단어를 찾지 못했습니다. 사진을 다시 찍거나 빠진 단어를 직접 입력해 주세요.';
-   $('warnings').textContent=p.unmatched.length?'읽지 못한 '+p.unmatched.length+'줄이 있습니다. 사진을 다시 보며 빠진 단어만 추가하세요.':'잘못 읽은 글자만 수정해 주세요.';
+   const partial=rows.filter(r=>r.hint).length;
+   $('warnings').textContent=(partial?'뜻 확인이 필요한 '+partial+'개는 빈 칸에 직접 입력하거나 삭제해 주세요. ':'잘못 읽은 글자만 수정해 주세요. ')+(p.unmatched.length?'분류하지 못한 '+p.unmatched.length+'줄도 확인해 주세요.':'');
+   $('unmatched').hidden=!p.unmatched.length;$('unmatchedText').textContent=p.unmatched.join('\n');
    render();$('review').scrollIntoView({block:'start'});
- }catch(e){$('status').textContent='사진을 읽지 못했습니다. 다시 시도하거나 단어를 직접 적어 주세요.';rows=[];render()}
+ }catch(e){$('status').textContent='사진을 읽지 못했습니다. 다시 시도하거나 단어를 직접 적어 주세요.';rows=[];$('unmatched').hidden=true;render()}
  finally{if(worker)try{await worker.terminate()}catch{}$('retry').hidden=false;setBusy(false)}
 }
 $('photo').onchange=e=>{const f=e.target.files?.[0];if(!f||busy)return;photo=f;draft=null;invalidate();if(objectUrl)URL.revokeObjectURL(objectUrl);objectUrl=URL.createObjectURL(f);$('preview').src=objectUrl;$('preview').hidden=false;recognize()};

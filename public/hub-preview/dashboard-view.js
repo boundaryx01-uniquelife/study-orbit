@@ -23,8 +23,8 @@ function metrics(s){
   ['MASTER 응답 (전체)',count(s.masterItems,'문항',s.masterKnown>0,s.masterUnknown)],
   ['그중 시험 응답',count(s.masterExamItems,'문항',s.masterExamEvents>0&&(s.masterExamItems>0||!s.masterUnknown),s.masterExamEvents>0&&s.masterUnknown)],
   ['학원 숙제 완료',count(s.academyDone,'개',s.academyDone>0)],
-  ['문제집 풀이',count(s.bookSolved,'문제',s.bookKnown,s.bookUnknown)],
-  ['문제집 오답',count(s.bookWrong,'문제',s.bookKnown,s.bookUnknown)],
+  ['ORBIT 문제 풀이',count(s.problemSolved,'문제',s.problemKnown,s.problemUnknown)],
+  ['ORBIT 문제 오답',count(s.problemWrong,'문제',s.problemWrongKnown,s.problemWrongUnknown)],
   ['목표 완료',s.goalTotal===null?'조회 불가':s.goalTotal?s.goalDone+'/'+s.goalTotal+'개':'목표 없음'],
   ['독서량',count(s.readingPages,'쪽',s.readingPagesKnown>0,s.readingPagesUnknown)],
   ['완독',count(s.readingBooks,'권',s.readingBooksKnown>0,s.readingBooksUnknown)],
@@ -48,7 +48,7 @@ function recent(r){
  const m=[];
  if(r.manualKnown)m.push('기록 '+minute(r.manual));
  if(r.estimatedKnown)m.push('추정 '+minute(r.estimated));
- if(r.itemsKnown)m.push(r.items+(r.source==='booklog'?'문제':'문항'));
+ if(r.itemsKnown)m.push(r.items+(['booklog','orbit'].includes(r.source)?'문제':'문항'));
  if(r.pagesKnown)m.push(r.pages+'쪽');
  if(r.source==='voca')m.push(r.count+'회');
  if(r.source==='teaching')m.push(r.score!==null&&r.total!==null?r.score+'/'+r.total+'점':r.count+'회');

@@ -1,5 +1,5 @@
 import data from './data.js';
-import {scopeFromQuery,lessonURL} from './workbook.js';
+import {scopeFromQuery,lessonURL,hasWorksheet} from './workbook.js';
 import {accountContext,accountGuard,unavailable,rpc} from '../shared/session.js';
 import {day} from './core.js';
 const $=s=>document.querySelector(s),root=$('#teachingApp');
@@ -11,7 +11,7 @@ const context=document.querySelector('#courseContext');
 function setContext(codes){
  const selected=[...new Set(codes)].map(c=>active.find(s=>s.code===c)).filter(Boolean);
  context.querySelector('strong').textContent=selected.length?[...new Set(selected.map(s=>s.course))].join(' / '):'통합과학1';
- context.querySelector('span').textContent=selected.length?[...new Set(selected.map(s=>s.unit))].join(' / ')+' · '+selected.map(s=>s.topic).join(' · '):'과학의 기초 · 설명할 소단원을 선택하세요';
+ context.querySelector('span').textContent=selected.length?[...new Set(selected.map(s=>s.unit))].join(' / ')+' · '+selected.slice(0,2).map(s=>s.topic).join(' · ')+(selected.length>2?' 외 '+(selected.length-2)+'개':''):'과학의 기초 · 설명할 소단원을 선택하세요';
  const back=document.querySelector('a.back');back.href=requestedScope.length===1?lessonURL(requestedScope[0],true):'./';
 }
 const label={concept:'개념',application:'응용',reasoning:'자료 해석·추론'};
@@ -26,19 +26,19 @@ const title=(a,b)=>`<p class="eyebrow">REVERSE LESSON</p><h1>${esc(a)}</h1><p cl
 const note=()=>ctx.trial?'<p class="fine">가상 계정 · 실제 성적·운영 쿠폰과 무관합니다. 새 문항은 독립 검수 및 교사 승인 전 초안입니다.</p>':'<p class="fine">개인 학습 베타 · 이 학습 계정으로 부모 역할에서 응시합니다. 신원 인증 기능은 아닙니다. 문항은 학교 성적이 아닌 보조 학습용입니다.</p>';
 const error=e=>{const n=$('#teachError');if(n)n.textContent=e.message||String(e)};
 async function load(){try{status=await api('status');if(!ctx.trial){const sync=await rpc('master_sync',{p_state:{},p_events:[]});studyState=sync.state||{}}
- if(status.open){exam=status.open;restore();renderQuiz()}else{scope=new Set(requestedScope.length?requestedScope:latestScope());renderHome()}
+ if(status.open){exam=status.open;restore();renderQuiz()}else{scope=new Set((requestedScope.length?requestedScope:latestScope()).filter(c=>active.some(s=>s.code===c)));renderHome()}
  }catch(e){unavailable(root,e)}}
 function renderHome(){
- const today=todayScope(),latest=latestScope();setContext([...scope]);
+ const today=todayScope().filter(c=>active.some(s=>s.code===c)),latest=latestScope().filter(c=>active.some(s=>s.code===c));setContext([...scope]);const groups=new Map();for(const s of active){const key=s.course+' · '+s.unit;(groups.get(key)||groups.set(key,[]).get(key)).push(s)}
  root.innerHTML=title('오늘은 내가 선생님','학습 주기는 자유롭게. 공부한 범위를 설명하고, 아빠가 10문항을 풀어요.')+
  `<section class="hero"><div class="row"><div><span class="kicker">10문항 · 개념 3 / 응용 4 / 추론 3</span><h2>아빠가 10/10이면 쿠폰 1장!</h2><p>하루 최대 1장 · 중복 제출은 지급되지 않습니다.</p></div><img class="teach-logo" src="./assets/logo.webp" alt=""></div></section>
- <section class="card"><h2>설명할 범위</h2>${requestedScope.length?`<p class="tag" id="fromWorkbook">개념학습지에서 선택한 범위: ${requestedScope.map(topic).map(esc).join(" · ")}</p><p class="hint">학습지의 설명을 마쳤다면 그대로 시작하세요. 필요할 경우 아래 범위를 직접 조정할 수 있습니다.</p>`:""}<div class="row wrap"><button id="latest" ${latest.length?'':'disabled'}>최근 학습 범위</button><button id="todayScope" ${today.length?'':'disabled'}>오늘 학습 범위</button></div><p class="hint">최근 학습 기록이 없는 경우 소단원을 직접 선택해 주세요. 수업 일정이나 진도를 별도 입력할 필요가 없습니다.</p>
- ${active.map(s=>`<label class="check"><input type="checkbox" data-code="${esc(s.code)}" ${scope.has(s.code)?'checked':''}>${esc(s.topic)}</label>`).join('')}
- <button id="startExam" class="primary" ${scope.size?'':'disabled'}>설명을 마쳤어요 · 아빠 시험 시작</button><p id="teachError" class="error" role="alert"></p><p class="hint">시작한 시험은 범위 변경·새로고침으로 다시 뽑을 수 없습니다. 검수된 문항은행에서 같은 범위·난이도의 새 문제를 출제합니다. 이미 노출된 문항은 재출제하지 않으며 부족 시 범위 확대를 안내합니다.</p></section>
+ <section class="card"><h2>설명할 범위</h2>${requestedScope.length?`<p class="tag" id="fromWorkbook">개념학습지에서 선택한 범위: ${requestedScope.map(topic).map(esc).join(" · ")}</p><p class="hint">학습지의 설명을 마쳤다면 그대로 시작하세요. 필요할 경우 아래 범위를 직접 조정할 수 있습니다.</p>`:""}<div class="row wrap"><button id="latest" ${latest.length?'':'disabled'}>최근 학습 범위</button><button id="todayScope" ${today.length?'':'disabled'}>오늘 학습 범위</button></div><p class="hint">최근 학습 기록이 없는 경우 배운 소단원을 직접 선택해 주세요. 한 번에 최대 10개 소단원. 학습지가 준비 중인 범위도 이미 배운 내용이라면 평가에 활용할 수 있습니다.</p>
+ ${[...groups].map(([k,ss],i)=>`<details class="details" data-scope-group="${esc(k)}" ${ss.some(s=>scope.has(s.code))||(!scope.size&&i===0)?'open':''}><summary>${esc(k)} · ${ss.filter(s=>scope.has(s.code)).length}/${ss.length} 선택</summary>${ss.map(s=>`<label class="check"><input type="checkbox" data-code="${esc(s.code)}" ${scope.has(s.code)?'checked':''}>${esc(s.topic)}${hasWorksheet(s.code)?'':' · 학습지 준비 중'}</label>`).join('')}</details>`).join('')}
+ <button id="startExam" class="primary" ${scope.size&&scope.size<=10?'':'disabled'}>설명을 마쳤어요 · 아빠 시험 시작</button><p id="teachError" class="error" role="alert">${scope.size>10?'한 번에 소단원을 10개 이하로 선택하세요.':''}</p><p class="hint">시작한 시험은 범위 변경·새로고침으로 다시 뽑을 수 없습니다. 검수된 문항은행에서 같은 범위·난이도의 새 문제를 출제합니다. 이미 노출된 문항은 재출제하지 않으며 부족 시 범위 확대를 안내합니다.</p></section>
  <section class="card"><h2>설명 활동 기록</h2><div class="grid"><div class="stat"><b>${status.history.length}</b><span>아빠 응시 완료</span></div><div class="stat"><b>${status.coupons.filter(c=>c.status!=='used').length}</b><span>${ctx.trial?'가상 쿠폰':'쿠폰'} (사용 전)</span></div></div>${status.history.map(h=>`<div class="entry"><div class="row wrap"><span>${esc(h.date)} · ${h.score}/10</span><button data-result="${esc(h.id)}">해설 확인</button></div><p class="hint">${h.scope.map(topic).map(esc).join(' · ')}</p></div>`).join('')||'<p class="hint">아직 설명 활동이 없어요.</p>'}<a href="../hub-preview/#reward">ORBIT 통합 보상함 ↗</a></section>`+note();
  $('#latest').onclick=()=>{scope=new Set(latest);renderHome()};$('#todayScope').onclick=()=>{scope=new Set(today);renderHome()};
- root.querySelectorAll('[data-code]').forEach(b=>b.onchange=()=>{if(b.checked)scope.add(b.dataset.code);else scope.delete(b.dataset.code);setContext([...scope]);$('#startExam').disabled=!scope.size});
- $('#startExam').onclick=async()=>{if(busy)return;busy=true;$('#startExam').disabled=true;try{exam=await api('start',{p_scope:[...scope]});restore();renderQuiz()}catch(e){error(e);$('#startExam').disabled=!scope.size}finally{busy=false}};
+ root.querySelectorAll('[data-code]').forEach(b=>b.onchange=()=>{if(b.checked)scope.add(b.dataset.code);else scope.delete(b.dataset.code);setContext([...scope]);$('#startExam').disabled=!scope.size||scope.size>10;$('#teachError').textContent=scope.size>10?'한 번에 소단원을 10개 이하로 선택하세요.':'';for(const group of root.querySelectorAll('details[data-scope-group]')){const inputs=group.querySelectorAll('[data-code]');group.querySelector('summary').textContent=group.dataset.scopeGroup+' · '+[...inputs].filter(x=>x.checked).length+'/'+inputs.length+' 선택'}});
+ $('#startExam').onclick=async()=>{if(busy||!scope.size||scope.size>10)return;busy=true;$('#startExam').disabled=true;try{exam=await api('start',{p_scope:[...scope]});restore();renderQuiz()}catch(e){error(e);$('#startExam').disabled=!scope.size||scope.size>10}finally{busy=false}};
  root.querySelectorAll('[data-result]').forEach(b=>b.onclick=async()=>{try{exam=await api('result',{p_id:b.dataset.result});renderResult()}catch(e){error(e)}});
 }
 function restore(){index=0;answers={};try{const saved=JSON.parse(localStorage.getItem(resumeKey(exam.id))||'{}');if(saved.answers&&typeof saved.answers==='object')answers=saved.answers;if(Number.isInteger(saved.index)&&saved.index>=0&&saved.index<10)index=saved.index}catch{}}

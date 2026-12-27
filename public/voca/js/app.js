@@ -1,5 +1,5 @@
 import * as api from './api.js?v=0.5.1';
-import { AVATARS, DIRECTIONS, parseScore, summarize, monthly, unitLabel, deckStats, reviewDays } from './core.js';
+import { AVATARS, DIRECTIONS, parseScore, summarize, monthly, unitLabel, deckStats, reviewDays, ticketSource, ticketDate, kstDate } from './core.js';
 import { decksView, searchResults } from './decks.js';
 import { showIntro } from './intro.js';
 
@@ -38,7 +38,7 @@ const readTotals = () => { try { return JSON.parse(localStorage.getItem(TOTALS_K
 const saveTotal = (deckId, total) => { try { localStorage.setItem(TOTALS_KEY, JSON.stringify({ ...readTotals(), [deckId]: total })); } catch { /* 무시 */ } };
 
 const esc = v => String(v ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#039;' }[m]));
-const today = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const today = () => kstDate(Date.now());
 const byId = id => data.characters.find(c => c.id === id);
 const active = () => data.characters.filter(c => !c.hidden);
 const stats = () => summarize(data.characters, data.battles, data.tickets, data.uses);
@@ -81,16 +81,17 @@ function syncSides(form) {
   }
 }
 
-const MAX_USE = 600;
-const pouch = { who: 'all', useFor: null, limit: PAGE };
+const REWARD_LINK = '/hub-preview/#reward';
+const pouch = { who: 'all', limit: PAGE };
 
-// 받은 시간(대결 승리 티켓)과 쓴 시간(사용)을 하나의 시간순 목록으로 합친다.
+// 대결 승리·MASTER 만점 적립과 사용 기록을 하나의 시간순 목록으로 합친다.
 function pouchEntries() {
   const key = e => `${e.date} ${e.at}`;
   const win = data.tickets.map(t => {
-    const b = data.battles.find(x => x.id === t.battle_id);
+    const source = ticketSource(t);
+    const b = source === 'voca' && data.battles.find(x => x.id === t.battle_id);
     const other = b && byId(b.player_a === t.character_id ? b.player_b : b.player_a);
-    return { type: 'win', id: t.id, character_id: t.character_id, minutes: t.minutes, date: b?.played_on || String(t.created_at).slice(0, 10), at: t.created_at, other: other?.name };
+    return { type: 'earn', source, id: t.id, character_id: t.character_id, minutes: t.minutes, date: ticketDate(t, b?.played_on), at: t.created_at, other: other?.name };
   });
   const used = data.uses.map(u => ({ type: 'use', id: u.id, character_id: u.character_id, minutes: u.minutes, date: u.used_on, at: u.created_at, memo: u.memo, canceled: !!u.canceled_at }));
   return [...win, ...used].filter(e => pouch.who === 'all' || e.character_id === pouch.who)
@@ -103,11 +104,11 @@ function pouchLog() {
   const showName = pouch.who === 'all';
   return `<ul class="list">${all.slice(0, pouch.limit).map(e => {
     const name = showName ? `${esc(byId(e.character_id)?.name)} · ` : '';
-    if (e.type === 'win') return `<li class="log-item"><div><strong class="plus">${name}+${e.minutes}분</strong>
-      <div class="muted small">대결 승리 · ${esc(e.date)}${e.other ? ` · vs ${esc(e.other)}` : ''}</div></div></li>`;
+    if (e.type === 'earn') return `<li class="log-item"><div><strong class="plus">${name}+${e.minutes}분</strong>
+      <div class="muted small">${e.source === 'master' ? 'MASTER · 아빠 만점' : 'VOCA · 대결 승리'} · ${esc(e.date)}${e.other ? ` · vs ${esc(e.other)}` : ''}</div></div></li>`;
     return `<li class="log-item ${e.canceled ? 'canceled' : ''}"><div><strong class="minus">${name}−${e.minutes}분</strong>${e.canceled ? ' <span class="chip off">취소됨</span>' : ''}
       <div class="muted small">사용 · ${esc(e.date)}${e.memo ? ` · ${esc(e.memo)}` : ''}</div></div>
-      ${e.canceled ? '' : `<button type="button" class="ghost small" data-cancel="${esc(e.id)}">사용 취소</button>`}</li>`;
+      </li>`;
   }).join('')}</ul>${all.length > pouch.limit ? `<button type="button" class="ghost more" data-pouch-more>더 보기 (${all.length - pouch.limit}개 남음)</button>` : ''}`;
 }
 
@@ -122,10 +123,10 @@ const views = {
       : !decks.length ? '<a class="primary big-cta" href="#decks">단어장 등록하기</a>'
       : '<a class="primary big-cta" href="#battle">⚔️ 대결 시작</a>';
     const intro = players.length < 2 || !decks.length ? panel(`<h2>같이 외우고, 겨뤄 보자</h2>
-      <ol class="rules"><li>같은 시험지를 풀고 맞은 개수를 입력해요.</li><li>이긴 사람은 자유시간 10분 티켓!</li><li>무승부와 진 사람은 티켓이 없어요.</li></ol>${cta}`)
+      <ol class="rules"><li>같은 시험지를 풀고 맞은 개수를 입력해요.</li><li>이긴 사람은 통합 보상함에 자유시간 10분 적립!</li><li>무승부와 진 사람은 티켓이 없어요.</li></ol>${cta}`)
       : `<section class="panel stack">${cta}</section>`;
-    const left = owners.length ? panel(`<h2>남은 자유시간</h2><ul class="list">${owners.map(c =>
-      `<li>${who(c)}<span class="chip">⏱ ${s.get(c.id).left}분</span></li>`).join('')}</ul>`) : '';
+    const left = owners.length ? panel(`<h2>남은 통합 자유시간</h2><p class="muted small">VOCA·MASTER 적립을 합산해요.</p><ul class="list">${owners.map(c =>
+      `<li>${who(c)}<span class="chip">⏱ ${s.get(c.id).left}분</span></li>`).join('')}</ul><a class="ghost" href="${REWARD_LINK}">통합 보상함 · 시간 사용 ↗</a>`) : '';
     const ids = players.map(c => c.id);
     const review = decks.flatMap(d => reviewDays(d, data.battles, ids).map(r => ({ ...r, deck: d })))
       .sort((a, b) => a.latest - b.latest || a.day - b.day).slice(0, 3);
@@ -136,7 +137,7 @@ const views = {
       return `<div class="char-card">${avatar(c, 'big')}<strong>${esc(c.name)}</strong>
         <span class="wdl">${x.win}승 ${x.draw}무 ${x.loss}패</span><span class="chip">⏱ 남은 ${x.left}분</span></div>`;
     }).join('')}</div>` : empty('캐릭터를 만들면 통계가 보입니다.');
-    const totals = `<div class="totals"><div><b>${data.battles.length}</b><small>대결</small></div><div><b>${sum('issued')}분</b><small>발급</small></div>
+    const totals = `<div class="totals"><div><b>${data.battles.length}</b><small>대결</small></div><div><b>${sum('issued')}분</b><small>통합 적립</small></div>
       <div><b>${sum('used')}분</b><small>사용</small></div><div><b>${sum('left')}분</b><small>남음</small></div></div>`;
     const progress = decks.length ? `<div class="stack"><h3>단어장 진행도</h3>${decks.map(d => {
       const ds = deckStats(d, data.battles);
@@ -147,8 +148,8 @@ const views = {
       }).join('')}</div>`;
     }).join('')}</div>` : '';
     const more = `<details class="panel more-stats"><summary>자세한 통계</summary><div class="stack">
-      <div class="stack"><h3>전적과 자유시간</h3>${cards}${totals}</div>${progress}
-      <div class="stack"><h3>최근 6개월</h3><table><tr><th>월</th><th>대결</th><th>발급</th><th>사용</th></tr>
+      <div class="stack"><h3>대결 전적·통합 자유시간</h3>${cards}${totals}</div>${progress}
+      <div class="stack"><h3>최근 6개월</h3><table><tr><th>월</th><th>대결</th><th>통합 적립</th><th>사용</th></tr>
         ${months.map(m => `<tr><td>${m.month}</td><td>${m.battles}</td><td>${m.issued}분</td><td>${m.used}분</td></tr>`).join('')}</table></div></div></details>`;
     return intro + left + reviewPanel + panel(`<h2>최근 대결</h2>${battleList(data.battles, { limit: 3 })}`) + more;
   },
@@ -196,24 +197,17 @@ const views = {
     const owners = data.characters.filter(c => !c.hidden || s.get(c.id).left > 0);
     if (pouch.who !== 'all' && !owners.some(c => c.id === pouch.who)) pouch.who = 'all';
     const cards = owners.map(c => {
-      const x = s.get(c.id), open = pouch.useFor === c.id;
-      const max = Math.min(x.left, MAX_USE);
-      return `<li class="pouch-card ${open ? 'open' : ''}">
+      const x = s.get(c.id);
+      return `<li class="pouch-card">
         <div class="pouch-top">${avatar(c, 'big')}<div class="pouch-main"><strong class="pouch-name">${esc(c.name)}</strong>
           <span class="pouch-left"><b>${x.left}</b>분</span>
           <span class="muted small">받은 ${x.issued}분 / 쓴 ${x.used}분</span></div></div>
-        <button type="button" class="primary pouch-use" data-use="${esc(c.id)}" aria-expanded="${open}" ${x.left > 0 ? '' : 'disabled'}>${x.left > 0 ? (open ? '닫기' : '사용하기') : '남은 시간 없음'}</button>
-        ${open && x.left > 0 ? `<form class="use-form stack" id="useForm" data-character="${esc(c.id)}" novalidate>
-          <label>사용 시간 (분)<input name="minutes" type="number" inputmode="numeric" enterkeyhint="next" min="1" max="${max}" required placeholder="1~${max}"></label>
-          <div class="chips" role="group" aria-label="빠른 선택">${[5, 10, 15, 30].map(m =>
-            `<button type="button" class="chip-btn" data-minutes="${m}" ${m > max ? 'disabled' : ''}>${m}분</button>`).join('')}</div>
-          <label>메모 (선택)<input name="memo" maxlength="80" enterkeyhint="done" placeholder="예: 게임, 영상"></label>
-          ${formMsg}
-          <button class="primary">사용 확인</button></form>` : ''}</li>`;
+        </li>`;
     }).join('');
-    return panel(`<h2>시간 주머니</h2><p class="muted small">대결에서 이기면 10분이 쌓이고, 쓰면 줄어요.</p>
-      ${owners.length ? `<ul class="pouch-list">${cards}</ul>` : empty('캐릭터가 없습니다.')}`)
-      + panel(`<h2>주머니 기록</h2>${owners.length > 1 ? `<div class="chips" role="group" aria-label="캐릭터 필터">
+    return panel(`<h2>통합 시간 주머니</h2><p class="muted small">VOCA 대결 승리와 MASTER 아빠 만점 보상은 같은 자유시간으로 합산됩니다. 시간 사용과 취소는 통합 보상함에서만 할 수 있어요.</p>
+      ${owners.length ? `<ul class="pouch-list">${cards}</ul>` : empty('캐릭터가 없습니다.')}
+      <a class="primary pouch-use" href="${REWARD_LINK}">통합 보상함 · 시간 사용 ↗</a>`)
+      + panel(`<h2>시간 적립·사용 기록</h2>${owners.length > 1 ? `<div class="chips" role="group" aria-label="캐릭터 필터">
         <button type="button" class="chip-btn" data-who="all" aria-pressed="${pouch.who === 'all'}">전체</button>${owners.map(c =>
         `<button type="button" class="chip-btn" data-who="${esc(c.id)}" aria-pressed="${pouch.who === c.id}">${esc(c.name)}</button>`).join('')}</div>` : ''}
         <div id="pouchLog">${pouchLog()}</div>`);
@@ -260,7 +254,7 @@ function showResult(battle) {
   dialog.innerHTML = `<img class="result-art" src="/img/result-${winner ? 'win' : 'draw'}.webp" alt="">
     <h2 id="resultTitle">${winner ? `${esc(winner.name)} 승리!` : '무승부!'}</h2>
     <div class="versus">${figures[0]}<span class="vs-badge" aria-hidden="true">VS</span>${figures[1]}</div>
-    <p><strong>${winner ? '🎟️ 자유시간 10분 티켓 발급!' : '티켓은 발급되지 않아요. 다음에 다시!'}</strong></p>
+    <p><strong>${winner ? '🎟️ 통합 보상함에 자유시간 10분 적립!' : '자유시간은 적립되지 않아요. 다음에 다시!'}</strong></p>
     ${winner ? '<p class="consol">다음엔 이길 수 있어!</p>' : ''}
     <form method="dialog"><button class="primary">확인</button></form>`;
   dialog.showModal();
@@ -354,23 +348,6 @@ view.addEventListener('submit', event => {
       editing = null;
       return reload();
     }
-    if (form.id === 'useForm') {
-      const cid = form.dataset.character, c = byId(cid), left = stats().get(cid)?.left ?? 0;
-      const text = String(value.minutes ?? '').trim();
-      const minutes = Number(text);
-      if (!/^\d+$/.test(text) || minutes < 1 || minutes > MAX_USE) throw new FieldError(`사용 시간은 1~${MAX_USE}분의 정수로 입력해 주세요.`, 'minutes');
-      if (minutes > left) throw new FieldError(`남은 시간(${left}분)보다 많이 쓸 수 없어요.`, 'minutes');
-      const memo = String(value.memo ?? '').trim();
-      if (memo.length > 80) throw new FieldError('메모는 80자 이내로 입력해 주세요.', 'memo');
-      if (!confirm(`${c.name} ${minutes}분을 사용할까요?\n남은 ${left}분 → ${left - minutes}분`)) return;
-      const key = `use:${cid}`;
-      await api.rpc('use_voca_ticket', { p_request_id: requestId(key), p_character_id: cid, p_minutes: minutes, p_memo: memo, p_used_on: today() });
-      delete requestIds[key];
-      pouch.useFor = null;
-      await reload();
-      toast(`${c.name} ${minutes}분 사용 · 남은 ${stats().get(cid).left}분`);
-      return;
-    }
     const total = Number(value.total);
     if (!Number.isInteger(total) || total < 1 || total > 500) throw new FieldError('문항 수는 1~500 사이로 입력해 주세요.', 'total');
     const deck = data.decks.find(d => d.id === value.deck);
@@ -403,7 +380,6 @@ view.addEventListener('input', event => {
   if (!form) return;
   el.removeAttribute('aria-invalid');
   form.querySelector('.form-msg')?.setAttribute('hidden', '');
-  if (form.id === 'useForm') { delete requestIds[`use:${form.dataset.character}`]; return; }
   if (form.id !== 'battleForm') return;
   // 입력이 바뀌었으니 재시도는 새 요청이다.
   delete requestIds.battle;
@@ -422,7 +398,7 @@ view.addEventListener('input', event => {
 view.addEventListener('click', event => {
   const button = event.target.closest('button');
   if (!button) return;
-  const { edit, hide, use, cancel, delete: remove } = button.dataset;
+  const { edit, hide, delete: remove } = button.dataset;
   const { pick, start, day, deckEdit, archive } = button.dataset;
   const act = (task, text = '처리 중…') => run(task, { button, text });
   if (button.dataset.reload !== undefined) location.reload();
@@ -451,37 +427,26 @@ view.addEventListener('click', event => {
   else if (archive) act(async () => { await api.updateDeck(archive, { archived: !data.decks.find(d => d.id === archive).archived }); await reload(); });
   else if (edit !== undefined) { editing = edit || null; render(); scrollTo(0, 0); }
   else if (hide) act(async () => { await api.updateCharacter(hide, { hidden: !byId(hide).hidden }); await reload(); });
-  else if (use) {
-    pouch.useFor = pouch.useFor === use ? null : use;
-    render();
-    view.querySelector('#useForm [name=minutes]')?.focus();
-  }
-  else if (button.dataset.minutes) {
-    const input = view.querySelector('#useForm [name=minutes]');
-    input.value = button.dataset.minutes;
-    input.dispatchEvent(new Event('input', { bubbles: true }));
-    input.focus();
-  }
   else if (button.dataset.who) { pouch.who = button.dataset.who; pouch.limit = PAGE; render(); }
   else if (button.dataset.pouchMore !== undefined) {
     const before = pouch.limit;
     pouch.limit += PAGE;
     const box = view.querySelector('#pouchLog');
     box.innerHTML = pouchLog();
-    box.querySelectorAll('li')[before]?.querySelector('button')?.focus();
-  }
-  else if (cancel) {
-    const u = data.uses.find(x => x.id === cancel);
-    if (u && confirm(`${byId(u.character_id)?.name} ${u.minutes}분 사용(${u.used_on})을 취소하고 시간을 돌려놓을까요?\n기록은 '취소됨'으로 남아요.`)) act(async () => { await api.rpc('cancel_voca_ticket_use', { p_use_id: cancel }); await reload(); });
+    const next=box.querySelectorAll('li')[before];
+    if(next){next.tabIndex=-1;next.focus();}
   }
   else if (remove) {
     const b = data.battles.find(x => x.id === remove);
-    if (confirm(`${b?.played_on} ${byId(b?.player_a)?.name} ${b?.score_a} : ${b?.score_b} ${byId(b?.player_b)?.name} 대결 기록과 발급된 티켓을 삭제할까요?`)) act(async () => { await api.rpc('delete_voca_battle', { p_battle_id: remove }); await reload(); });
+    if (confirm(`${b?.played_on} ${byId(b?.player_a)?.name} ${b?.score_a} : ${b?.score_b} ${byId(b?.player_b)?.name} 대결 기록과 해당 대결로 적립된 시간만 삭제할까요?`)) act(async () => { await api.rpc('delete_voca_battle', { p_battle_id: remove }); await reload(); });
   }
 });
 
+// 보상함에서 시간을 쓴 뒤 브라우저 뒤로 가기로 돌아오면 서버의 최신 잔액을 다시 읽는다.
+addEventListener('pageshow', e => { if (e.persisted && !tabs.hidden) run(reload); });
+
 addEventListener('hashchange', () => {
-  editing = null; deckState.editingDeck = null; historyLimit = PAGE; pouch.useFor = null; pouch.limit = PAGE; notice.hidden = true;
+  editing = null; deckState.editingDeck = null; historyLimit = PAGE; pouch.limit = PAGE; notice.hidden = true;
   window.scrollTo(0, 0);
   if (!tabs.hidden) render(true);
 });

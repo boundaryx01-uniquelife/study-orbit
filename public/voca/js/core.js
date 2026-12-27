@@ -32,6 +32,27 @@ export function summarize(characters, battles, tickets, uses) {
   return stats;
 }
 
+// 통합 보상함에서 사용하는 시간 기준과 동일한 한국 날짜.
+const koreaDateFormat = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit',
+});
+export function kstDate(timestamp) {
+  if (timestamp == null || timestamp === '') return '';
+  const d = new Date(timestamp);
+  if (!Number.isFinite(d.getTime())) return '';
+  const parts = koreaDateFormat.formatToParts(d);
+  const get = type => parts.find(p => p.type === type)?.value || '';
+  return `${get('year')}-${get('month')}-${get('day')}`;
+}
+
+export const ticketSource = ticket => ticket.master_attempt_id ? 'master' : 'voca';
+
+/** MASTER는 발급 시각의 한국 날짜, 기존 VOCA 티켓은 대결일을 사용한다. */
+export function ticketDate(ticket, playedOn) {
+  return ticketSource(ticket) === 'master' ? kstDate(ticket.created_at)
+    : playedOn || kstDate(ticket.created_at);
+}
+
 /** 최근 count개월의 발급·사용 분. 오래된 달부터. today는 'YYYY-MM-DD'. */
 export function monthly(battles, tickets, uses, today, count = 6) {
   const [year, month] = today.split('-').map(Number);
@@ -43,7 +64,7 @@ export function monthly(battles, tickets, uses, today, count = 6) {
   const playedOn = new Map(battles.map(b => [b.id, b.played_on]));
   const add = (date, key, amount) => { const row = byMonth.get(String(date || '').slice(0, 7)); if (row) row[key] += amount; };
   for (const b of battles) add(b.played_on, 'battles', 1);
-  for (const t of tickets) add(playedOn.get(t.battle_id), 'issued', t.minutes);
+  for (const t of tickets) add(ticketDate(t, playedOn.get(t.battle_id)), 'issued', t.minutes);
   for (const u of uses) if (!u.canceled_at) add(u.used_on, 'used', u.minutes);
   return rows;
 }

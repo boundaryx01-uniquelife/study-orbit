@@ -445,6 +445,36 @@ function auth(mode = 'signin') {
   };
   apply();
 }
+function rewardHubCard() {
+  return `<section class="panel light" style="margin-top:12px"><div class="section-title"><div><h2>🎁 통합 보상함</h2><p class="muted">VOCA 승리 · MASTER 만점 자율시간 · 북리더 쿠폰</p></div></div><p class="today-line" id="rewardHubSummary" role="status" aria-live="polite">보상 잔액 확인 중…</p><a class="primary wide" href="/hub-preview/#reward">보상 확인하고 사용하기</a></section>`;
+}
+// Read-only, non-blocking summary. Do not let this optional dashboard request
+// initiate an auth refresh or replace another account's session.
+let rewardSummarySeq=0;
+async function loadRewardHubSummary(){
+  const slot=$('#rewardHubSummary'),owner=session?.user?.id,token=session?.access_token;
+  if(!slot||!owner||!token||!cfg?.supabaseUrl)return;
+  const run=++rewardSummarySeq;
+  const current=()=>{const latest=readSession();return run===rewardSummarySeq&&slot.isConnected&&$('#rewardHubSummary')===slot&&session?.user?.id===owner&&latest?.user?.id===owner&&latest?.access_token===token};
+  if(!current()){slot.textContent='다시 로그인하거나 새로고침하여 보상을 확인하세요.';return}
+  slot.textContent='보상 잔액 확인 중…';
+  const headers={apikey:cfg.supabaseAnonKey,Authorization:'Bearer '+token,'Content-Type':'application/json'};
+  const fetchOwn=async(path,body)=>{const resp=await fetch(cfg.supabaseUrl+path,{cache:'no-store',headers,method:body===undefined?'GET':'POST',...(body===undefined?{}:{body:JSON.stringify(body)})});if(!resp.ok)throw Error('보상 조회 실패');return resp.json()};
+  const countCoupons=async()=>{let n=0,page,offset=0;do{page=await fetchOwn('/rest/v1/bookleader_coupons?select=id,status&user_id=eq.'+encodeURIComponent(owner)+'&status=neq.used&order=id.asc&limit=500&offset='+offset);if(!Array.isArray(page))throw Error('쿠폰 조회 실패');n+=page.filter(c=>['issued','requested','approved'].includes(c.status)).length;offset+=page.length;if(!current())throw Error('계정 변경')}while(page.length===500);return n};
+  const results=await Promise.allSettled([fetchOwn('/rest/v1/rpc/orbit_reward_status',{}),countCoupons()]);
+  if(!current()){
+    if(run===rewardSummarySeq&&slot.isConnected&&$('#rewardHubSummary')===slot)slot.textContent='계정이나 로그인 상태가 변경됐습니다. 새로고침해 주세요.';
+    return;
+  }
+  const w=results[0].status==='fulfilled'?results[0].value:null;
+  const receiver=Array.isArray(w?.characters)?w.characters.find(c=>c.id===w.recipient_id):null;
+  const balance=Number(receiver?.balance),pending=Number(w?.pending_minutes);
+  const time=w&&Array.isArray(w.characters)?receiver&&Number.isSafeInteger(balance)&&balance>=0?`학습자 자율시간 ${balance}분${Number.isSafeInteger(pending)&&pending>0?` · 대기 ${pending}분`:''}`:`학습자 미지정${Number.isSafeInteger(pending)&&pending>0?` · 대기 ${pending}분`:''}`:'자율시간 조회 실패';
+  const coupons=results[1].status==='fulfilled'?`보유 쿠폰 ${results[1].value}장`:'쿠폰 조회 실패';
+  slot.textContent=time+' | '+coupons;
+}
+addEventListener('storage',e=>{if(e.key===KEY){const latest=readSession();if(latest?.user?.id!==session?.user?.id||!latest?.access_token){rewardSummarySeq++;const slot=$('#rewardHubSummary');if(slot)slot.textContent='계정 변경 · 새로고침해 주세요.';}}});
+addEventListener('pageshow',e=>{if(e.persisted&&$('#rewardHubSummary'))void loadRewardHubSummary()});
 function renderToday() {
   setHead('오늘의 궤도', '목표를 보고, 체크하고, 공부로 이어갑니다.');
   const goals = data.goals.filter((g) => g.goal_date === today());
@@ -453,9 +483,10 @@ function renderToday() {
   const selfMin = todaySessions.filter((s) => s.mode === 'self').reduce((a, s) => a + Number(s.minutes || 0), 0);
   const academyMin = todayAcademy.reduce((a, s) => a + Number(s.minutes || 0), 0);
   html(
-    `${userStrip()}<div class="desktop-two"><section class="panel"><div class="section-title"><div><h2>오늘의 목표</h2><div class="muted">${goals.filter((g) => g.is_done).length}/${goals.length} 완료</div></div><button id="addGoal" class="secondary">+ 추가</button></div><div class="stack">${goals.length ? goals.map(goalCard).join('') : '<div class="muted">아직 오늘 목표가 없습니다.</div>'}</div></section><section class="panel"><p class="today-line"><b>오늘 ${fmtShort(selfMin + academyMin)}</b><span class="muted"> · 개인공부 ${fmtShort(selfMin)} · 학원숙제 ${fmtShort(academyMin)}</span></p><button id="goStudy" class="primary wide" style="margin-top:14px">학습 궤도 진입</button></section></div>${timer ? '' : sideApps()}`,
+    `${userStrip()}<div class="desktop-two"><section class="panel"><div class="section-title"><div><h2>오늘의 목표</h2><div class="muted">${goals.filter((g) => g.is_done).length}/${goals.length} 완료</div></div><button id="addGoal" class="secondary">+ 추가</button></div><div class="stack">${goals.length ? goals.map(goalCard).join('') : '<div class="muted">아직 오늘 목표가 없습니다.</div>'}</div></section><section class="panel"><p class="today-line"><b>오늘 ${fmtShort(selfMin + academyMin)}</b><span class="muted"> · 개인공부 ${fmtShort(selfMin)} · 학원숙제 ${fmtShort(academyMin)}</span></p><button id="goStudy" class="primary wide" style="margin-top:14px">학습 궤도 진입</button></section></div>${timer ? '' : rewardHubCard() + sideApps()}`,
   );
   bindLogout();
+  void loadRewardHubSummary();
   $('#addGoal').onclick = () => openGoal();
   $('#goStudy').onclick = () => {
     screen = 'study';
@@ -769,8 +800,9 @@ function renderReport() {
   html(
     `${userStrip()}<section class="panel light"><div class="report-switch"><button class="secondary ${reportMode === 'day' ? 'active' : ''}" data-report="day">오늘</button><button class="secondary ${reportMode === 'week' ? 'active' : ''}" data-report="week">최근 7일</button><button class="secondary ${reportMode === 'month' ? 'active' : ''}" data-report="month">이번 달</button></div><div class="statgrid"><div class="stat"><b>${fmtShort(summary.minutes)}</b><small>총 학습</small></div><div class="stat"><b>${summary.selfMin}</b><small>개인공부 분</small></div><div class="stat"><b>${summary.academyMin}</b><small>학원숙제 분</small></div><div class="stat"><b>${summary.solved}</b><small>문제 풀이</small></div></div><div class="subject-bars">${summary.subjects.map((s) => `<div class="subject-bar"><span>${esc(s.subject)}</span><div class="subject-track"><span style="width:${summary.maxSubject ? Math.round((s.minutes / summary.maxSubject) * 100) : 0}%"></span></div><b>${s.minutes}m</b></div>`).join('')}</div></section><section class="panel light"><div class="section-title"><h2>${range.label} 기록</h2><span class="pill">${rows.length}일</span></div>${rows.length ? rows.map((r) => `<div class="daily-row"><b>${r.date.slice(5)}</b><div><div>${fmtShort(r.minutes)} · ${r.solved}문제</div><div class="muted small">목표 ${r.goalDone}/${r.goalTotal} · 학원숙제 ${r.academyDone}개</div></div><strong>${r.minutes}m</strong></div>`).join('') : '<div class="empty muted">기록이 없습니다.</div>'}</section>`,
   );
-  $('#screen').insertAdjacentHTML('beforeend',`<section class="panel light"><h2>인앱 통합 학습 기록</h2><p class="muted">MASTER 자동 기록 · 주간 비교 · 월별 학원 일정 · 보상함${cfg?.isolatedTrial?' (운영과 분리)':''}</p><a class="primary wide" href="/hub-preview/">${cfg?.isolatedTrial?'통합 리포트 시제품':'통합 학습 리포트'} 열기</a></section>`);
+  $('#screen').insertAdjacentHTML('beforeend',`<section class="panel light"><h2>인앱 통합 학습 기록</h2><p class="muted">MASTER 자동 기록 · 주간 비교 · 월별 학원 일정 · 보상함${cfg?.isolatedTrial?' (운영과 분리)':''}</p><a class="primary wide" href="/hub-preview/">${cfg?.isolatedTrial?'통합 리포트 시제품':'통합 학습 리포트'} 열기</a></section>` + rewardHubCard());
   bindLogout();
+  void loadRewardHubSummary();
   document.querySelectorAll('[data-report]').forEach(
     (b) =>
       (b.onclick = () => {

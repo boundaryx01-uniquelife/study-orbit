@@ -1,10 +1,8 @@
-// Presentation only. The compact calendar keeps plans, study minutes,
-// completed assessment and earned rewards as four distinct signals.
+// Presentation only. Weekly overview shows activities; numerical details are on demand.
 import {datePlus,mondayOf,weekday,kstDay} from './core.js';
 const esc=v=>String(v??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const dayNames=['일','월','화','수','목','금','토'];
 const sourceNames={orbit:'ORBIT',master:'MASTER',bookleader:'북리더',voca:'VOCA',teaching:'아빠 평가',schedule:'학원 일정',rewards:'자율시간 보상',rewardCoupons:'쿠폰 보상'};
-const planStatus={planned:'예정',moved:'보강',cancelled:'휴강'};
 const finite=n=>n!==null&&n!==undefined&&Number.isFinite(Number(n))&&Number(n)>=0;
 const num=n=>finite(n)?Math.round(Number(n)*10)/10:0;
 const short=d=>d.slice(5).replace('-','.');
@@ -54,34 +52,52 @@ function rewardSummary(d,errors){
  if(!errors.rewardCoupons&&d.rewardCoupons.length){const counts=new Map();for(const c of d.rewardCoupons)counts.set(c.source,(counts.get(c.source)||0)+1);for(const [src,n] of counts)a.push(src+(src.includes('쿠폰')?' ':' 쿠폰 ')+n+'장')}
  return a;
 }
-function visibleTimeLines(d,errors,compact){
- const manual=manualKnown(d,errors),estimated=estimateKnown(d,errors);
- const m=manual?clockText(d.manualMinutes,compact):'—';
- const e=estimated?'≈'+clockText(d.measuredMinutes,compact):'';
- return {m,e,manual,estimated};
+// Names and statuses, not statistics, are the overview. Do not infer
+// whether a planned academy lesson was completed from a study record.
+function activityNames(d,errors){
+ const names=new Set();
+ for(const a of d.actual||[]){
+  if(errors[a.source])continue;
+  if(a.source==='orbit'||a.source==='master')names.add(a.subject||'학습');
+  else if(a.source==='bookleader')names.add('독서');
+  else if(a.source==='voca')names.add('영어 단어 대결');
+  else if(a.source==='teaching')names.add('아빠 평가');
+ }
+ return [...names];
 }
-function daySignals(d,errors,compact=true){
- const time=visibleTimeLines(d,errors,compact),assessment=assessmentPresent(d,errors),reward=rewardPresent(d,errors);
- return `<span class="cal-study-time"><span class="cal-primary-time ${time.manual?'':'cal-unknown'}" title="ORBIT 기록 시간">${compact?'':time.manual?'ORBIT ':''}${time.m}</span><span class="cal-est-time" title="MASTER 활동 추정 (별도)">${time.e}</span></span><span class="cal-markers">${assessment?'<span class="cal-mark-assessment" aria-hidden="true" title="평가">📝</span>':''}${reward?'<span class="cal-mark-reward" aria-hidden="true" title="보상 적립">🎁</span>':''}</span>`;
+function scheduleNames(d,errors){
+ if(errors.schedule)return [];
+ return [...new Set((d.planned||[]).map(p=>(p.subject||p.title||'학원')+(p.status==='cancelled'?' (휴강)':p.status==='moved'?' (보강)':'')))];
+}
+function markers(d,errors,compact){
+ const a=assessmentPresent(d,errors),r=rewardPresent(d,errors);
+ return `<span class="cal-markers">${a?'<span class="cal-mark-assessment" title="평가">📝'+(compact?'':' 평가')+'</span>':''}${r?'<span class="cal-mark-reward" title="보상">🎁'+(compact?'':' 보상')+'</span>':''}</span>`;
 }
 function icons(d,errors){
  if(errors.schedule)return '';
- const subjects=activeSubjects(d),extra=subjects.length-2;
- return subjects.slice(0,2).map(x=>`<span class="cal-subject-icon" aria-hidden="true" title="${esc(x.subjects.join(', '))}">${x.icon}</span>`).join('')+(extra>0?`<span class="cal-subject-more" aria-hidden="true" title="${esc(subjects.flatMap(x=>x.subjects).join(', '))}">+${extra}</span>`:'');
+ const subjects=activeSubjects(d);
+ return subjects.slice(0,2).map(x=>`<span class="cal-subject-icon" aria-hidden="true" title="${esc(x.subjects.join(', '))}">${x.icon}</span>`).join('')+(subjects.length>2?'<span class="cal-subject-more" aria-hidden="true" title="다른 과목도 있음">…</span>':'');
+}
+function weekSignals(d,errors){
+ const plans=scheduleNames(d,errors),actual=activityNames(d,errors);
+ const line=(label,names,kind)=>names.length?`<span class="cal-week-line ${kind}"><span class="cal-week-label">${label}</span><span class="cal-week-names">${names.map(esc).join(' · ')}</span></span>`:'';
+ const empty= !plans.length&&!actual.length&&!assessmentPresent(d,errors)&&!rewardPresent(d,errors);
+ const partial=Object.values(errors).some(Boolean);
+ return `<span class="cal-week-content">${line('학원',plans,'cal-week-plans')}${line('기록',actual,'cal-week-records')}${markers(d,errors,false)}${empty?'<span class="cal-week-empty">'+(partial?'일부 조회 불가':'기록·일정 없음')+'</span>':''}</span>`;
+}
+function monthSignals(d,errors){
+ const study=activityNames(d,errors).some(n=>n!=='아빠 평가'&&n!=='영어 단어 대결');
+ const canceled=!errors.schedule&&(d.planned||[]).some(p=>p.status==='cancelled');
+ return `<span class="cal-month-activity">${study?'<span title="학습 기록">✓</span>':''}${canceled?'<span title="휴강">휴</span>':''}</span>${markers(d,errors,true)}`;
 }
 function ariaLabel(d,errors){
- const labels=[dayTitle(d.date)];
+ const labels=[dayTitle(d.date)],plans=scheduleNames(d,errors),actual=activityNames(d,errors);
  if(errors.schedule)labels.push('학원 일정 조회 실패');
- else{
-  const plans=d.planned||[],active=plans.filter(p=>p.status!=='cancelled');
-  if(active.length)labels.push('학원 '+active.map(p=>p.subject||p.title).join(', '));
-  const cancelled=plans.filter(p=>p.status==='cancelled').length;if(cancelled)labels.push('휴강 '+cancelled+'건');
- }
- labels.push('ORBIT '+(errors.orbit?'조회 실패':manualKnown(d,errors)?clockText(d.manualMinutes):'시간 기록 없음'));
- if(estimateKnown(d,errors))labels.push('MASTER 활동 추정 '+clockText(d.measuredMinutes)+' (별도)');
- else if(errors.master)labels.push('MASTER 조회 실패');
- labels.push(...assessmentSummary(d,errors),...rewardSummary(d,errors));
- if(['master','voca','teaching','rewards','rewardCoupons'].some(k=>errors[k]))labels.push('일부 기록 조회 실패');
+ else if(plans.length)labels.push('학원 '+plans.join(', '));
+ if(actual.length)labels.push('기록 '+actual.join(', '));
+ if(assessmentPresent(d,errors))labels.push('평가');
+ if(rewardPresent(d,errors))labels.push('보상');
+ if(Object.values(errors).some(Boolean))labels.push('일부 기록 조회 실패');
  return esc(labels.join(' · '));
 }
 function actualMetrics(a){const m=[];
@@ -117,20 +133,20 @@ function actualRow(a){
  return `<article class="${isOther?'cal-other-row':'cal-study-row'} ${knownDuration||duration?'':'cal-untimed-row'}"><div class="cal-row-head"><span class="cal-tag ${isOther?'cal-other':'cal-record'}">${esc(sourceNames[a.source]||a.source)}</span>${duration?'<span class="cal-record-clock">'+esc(duration)+'</span>':''}</div><strong>${esc(actualTitle(a))}</strong>${metrics.length?'<p>'+metrics.map(esc).join(' · ')+'</p>':''}${a.note?'<p class="cal-note">'+esc(a.note)+'</p>':''}${!knownDuration&&!duration&&!isOther?'<p class="cal-note">시간 기록 없음 · 성과 기록만 표시</p>':''}</article>`;
 }
 const hasErrors=(errors,keys)=>keys.some(k=>errors[k]);
-function details(d,errors){
+function details(d,errors,showDetail){
  const plans=d.planned||[],actual=d.actual||[],studyErr=hasErrors(errors,['orbit','master','bookleader']),assessErr=hasErrors(errors,['master','voca','teaching']),rewardErr=hasErrors(errors,['rewards','rewardCoupons']);
  const assess=assessmentSummary(d,errors),reward=rewardSummary(d,errors);
  const topTime=errors.orbit?'조회 실패':manualKnown(d,errors)?clockText(d.manualMinutes):'—';
  const altTime=errors.master?'조회 실패':estimateKnown(d,errors)?clockText(d.measuredMinutes):'—';
  const hints=[d.manualUnknown&&!errors.orbit?'일부 ORBIT 시간 미기록':'',d.masterDurationUnknown&&!errors.master?'일부 MASTER 시간 미기록':''].filter(Boolean);
- return `<section id="calendarDayDetails" class="card cal-details" aria-live="polite"><div class="cal-detail-head"><h2>${esc(dayTitle(d.date))}</h2><button type="button" id="calendarSchedule" class="cal-edit-link">학원 일정 수정</button></div>
+ return `<section id="calendarDayDetails" class="card cal-details" aria-live="polite" ${showDetail?'':'hidden'}><div class="cal-detail-head"><h2>${esc(dayTitle(d.date))}</h2><button type="button" id="calendarSchedule" class="cal-edit-link">학원 일정 수정</button></div>
  <div class="cal-detail-totals"><div class="cal-total-primary"><span>학습 시간 · ORBIT 기록</span><strong>${esc(topTime)}</strong><small>기록된 시간</small></div><div class="cal-total-secondary"><span>MASTER 활동 추정</span><strong>${esc(altTime)}</strong><small>별도 · 합산하지 않음</small></div></div>
  ${hints.length?'<p class="cal-note">'+hints.map(esc).join(' · ')+'</p>':''}
  <section class="cal-day-section"><h3>학원</h3>${errors.schedule?'<p class="cal-note">학원 일정 조회 실패</p>':(plans.map(planRow).join('')||'<p class="cal-note">등록한 학원 일정이 없습니다.</p>')+(plans.some(p=>p.pickupAlerts?.length)?'<p class="cal-note">픽업 예정 시각만 표시 · 닷 연결 전에는 알림을 보내지 않습니다.</p>':'')}</section>
  <section class="cal-day-section"><h3>평가 · 보상</h3><div class="cal-summary-assessment"><span aria-hidden="true">📝</span><div><strong>평가</strong><p>${assess.map(esc).join(' · ')|| (assessErr?'조회 불가':'기록 없음')}${assess.length&&assessErr?' · 일부 조회 불가':''}</p></div></div><div class="cal-summary-reward"><span aria-hidden="true">🎁</span><div><strong>${!errors.rewards&&d.pendingMinutes?'보상 (대기 포함)':'보상 적립'}</strong><p>${reward.map(esc).join(' · ')|| (rewardErr?'조회 불가':'기록 없음')}${reward.length&&rewardErr?' · 일부 조회 불가':''}</p></div></div></section>
  <details class="cal-record-details" id="calendarRecordDetails"><summary>상세 학습·평가 기록 ${actual.length?'<span>'+actual.length+'건</span>':''}</summary>${studyErr||assessErr?'<p class="cal-note">일부 기록을 불러오지 못했습니다.</p>':''}${actual.map(actualRow).join('')||'<p class="cal-note">확인 가능한 기록이 없습니다.</p>'}<p class="hint">학원 예정 시간, ORBIT 기록 시간, MASTER 활성 추정 시간을 합산하지 않습니다. 평가·독서량·보상은 학습 시간으로 바꾸지 않습니다.</p></details></section>`;
 }
-export function calendarMarkup({byDay,focus,mode,errors={},today=kstDay(Date.now())}){
+export function calendarMarkup({byDay,focus,mode='week',errors={},today=kstDay(Date.now()),showDetail=false}){
  const {start,end}=calendarPeriod(mode,focus),days=dates(start,end),dayClass=d=>`${d===today?'cal-today ':''}${d===focus?'cal-selected ':''}`;
  const errorKeys=Object.keys(errors).filter(k=>errors[k]);
  const legendSubjects=new Map();
@@ -138,13 +154,13 @@ export function calendarMarkup({byDay,focus,mode,errors={},today=kstDay(Date.now
  const subjects=[...legendSubjects].map(([icon,label])=>`<span><span aria-hidden="true">${icon}</span> ${esc(label)}</span>`).join('');
  const buttonAttrs=d=>`data-calendar-day="${d}" aria-label="${ariaLabel(byDay[d],errors)}" aria-pressed="${d===focus}" ${d===today?'aria-current="date"':''}`;
  const grid=mode==='month'?
- `<div class="cal-weekdays">${['월','화','수','목','금','토','일'].map(x=>'<span>'+x+'</span>').join('')}</div><div class="cal-month-grid">${Array.from({length:(weekday(start)+6)%7},()=>'<span class="cal-blank" aria-hidden="true"></span>').join('')}${days.map(d=>`<button type="button" class="cal-cell ${dayClass(d)}" ${buttonAttrs(d)}><span class="cal-date-head"><span class="cal-date-num">${Number(d.slice(8))}</span><span class="cal-subject-icons">${icons(byDay[d],errors)}</span></span>${daySignals(byDay[d],errors)}</button>`).join('')}</div>`:
- `<div class="cal-week-list">${days.map(d=>`<button type="button" class="cal-week-day ${dayClass(d)}" ${buttonAttrs(d)}><span class="cal-date-head"><span class="cal-date-num">${Number(d.slice(8))}<small> ${dayNames[weekday(d)]}</small></span><span class="cal-subject-icons">${icons(byDay[d],errors)}</span></span>${daySignals(byDay[d],errors,false)}</button>`).join('')}</div>`;
+ `<div class="cal-weekdays">${['월','화','수','목','금','토','일'].map(x=>'<span>'+x+'</span>').join('')}</div><div class="cal-month-grid">${Array.from({length:(weekday(start)+6)%7},()=>'<span class="cal-blank" aria-hidden="true"></span>').join('')}${days.map(d=>`<button type="button" class="cal-cell ${dayClass(d)}" ${buttonAttrs(d)}><span class="cal-date-head"><span class="cal-date-num">${Number(d.slice(8))}</span><span class="cal-subject-icons">${icons(byDay[d],errors)}</span></span>${monthSignals(byDay[d],errors)}</button>`).join('')}</div>`:
+ `<div class="cal-week-list">${days.map(d=>`<button type="button" class="cal-week-day ${dayClass(d)}" ${buttonAttrs(d)}><span class="cal-date-head"><span class="cal-date-num">${Number(d.slice(8))}<small> ${dayNames[weekday(d)]}</small></span></span>${weekSignals(byDay[d],errors)}</button>`).join('')}</div>`;
  return `<div class="eyebrow">STUDY CALENDAR</div><h1>학습 달력</h1>
  ${errorKeys.length?'<section id="calendarSourceErrors" role="alert" class="cal-errors"><strong>일부 기록 조회 실패</strong><p>'+errorKeys.map(k=>esc(sourceNames[k]||k)+': '+esc(errors[k])).join(' · ')+'</p><p>조회하지 못한 항목은 기록 없음으로 판단하지 않습니다.</p><button type="button" id="calendarRetry">다시 확인</button></section>':''}
- <section class="card cal-board"><div class="cal-top"><div class="cal-mode"><button type="button" id="calendarMonth" aria-pressed="${mode==='month'}">월간</button><button type="button" id="calendarWeek" aria-pressed="${mode==='week'}">주간</button></div><button type="button" id="calendarToday" class="cal-today-btn">오늘</button></div>
- <div class="cal-period"><button type="button" id="calendarPrev" aria-label="이전 ${mode==='week'?'주':'달'}">‹</button><strong>${mode==='month'?start.slice(0,4)+'년 '+Number(start.slice(5,7))+'월':start.slice(0,4)+'년 '+short(start)+'–'+short(end)}</strong><button type="button" id="calendarNext" aria-label="다음 ${mode==='week'?'주':'달'}">›</button></div>
- <div class="cal-legend"><span class="cal-legend-time">분 · 기록된 시간</span><span class="cal-legend-est">≈ · MASTER 추정</span><span>📝 평가</span><span>🎁 보상</span></div>
- ${subjects?`<div class="cal-subject-legend" aria-label="학원 과목 아이콘">${subjects}</div>`:''}
- ${grid}<p class="hint cal-board-hint">— 시간 기록 없음 · 날짜를 누르면 하루 상세를 볼 수 있어요.</p><div class="cal-bottom-actions"><button type="button" id="calendarScheduleTop" class="ghost">학원 일정 수정</button><button type="button" id="calendarRefresh" class="ghost">새로고침</button></div></section>${details(byDay[focus],errors)}`;
+ <section class="card cal-board"><div class="cal-top"><div class="cal-mode"><button type="button" id="calendarWeek" aria-pressed="${mode==='week'}">주간</button><button type="button" id="calendarMonth" aria-pressed="${mode==='month'}">월간</button></div><button type="button" id="calendarToday" class="cal-today-btn">오늘</button></div>
+ <div class="cal-period"><button type="button" id="calendarPrev" aria-label="이전 ${mode==='week'?'주':'달'}">‹</button><strong>${mode==='month'?start.slice(0,4)+'년 '+Number(start.slice(5,7))+'월':start.slice(0,4)+'년 '+short(start)+'–'+(start.slice(0,4)!==end.slice(0,4)?end.slice(0,4)+'년 ':'')+short(end)}</strong><button type="button" id="calendarNext" aria-label="다음 ${mode==='week'?'주':'달'}">›</button></div>
+ ${mode==='month'?'<div class="cal-legend"><span>과목 아이콘 · 학원</span><span>✓ 학습</span><span>📝 평가</span><span>🎁 보상</span><span>휴 · 휴강</span></div>':''}
+ ${mode==='month'&&subjects?`<div class="cal-subject-legend" aria-label="학원 과목 아이콘">${subjects}</div>`:''}
+ ${grid}<p class="hint cal-board-hint">날짜를 누르면 학습 시간, 평가 결과, 보상, 픽업 예정 시각을 확인할 수 있어요.</p><div class="cal-bottom-actions"><button type="button" id="calendarScheduleTop" class="ghost">학원 일정 수정</button><button type="button" id="calendarRefresh" class="ghost">새로고침</button></div></section>${details(byDay[focus],errors,showDetail)}`;
 }

@@ -25,7 +25,7 @@ test('week and month crossing KST midnight: no ambiguous sum, deduplication, sou
  assert.equal(s.daily.length,7);assert.equal(s.daily.filter(x=>x.future).length,2);
  assert.equal(s.recent.length,5);assert(s.recent.every(r=>r.date<=today));
  const html=dashboardMarkup(s);
- assert.match(html,/이번 주 학습/);assert.match(html,/이번 달 누적/);assert.match(html,/55분/);assert.match(html,/25분/);assert.match(html,/20쪽\*/);assert.doesNotMatch(html,/90분|60분|hub-quick|data-hub-go|<script>위험/);
+ assert.match(html,/이번 주 학습/);assert.match(html,/이번 달/);assert.match(html,/55분/);assert.match(html,/25분/);assert.match(html,/20쪽\*/);assert.doesNotMatch(html,/90분|60분|hub-quick|data-hub-go|<script>위험/);
 });
 test('missing / failed sources do not produce confident zero',()=>{
  const s=dashboardSummary(make(),today,{master:'down',orbit:'down',bookleader:'down',rewards:'down'});

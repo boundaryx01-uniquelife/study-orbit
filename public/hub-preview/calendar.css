@@ -277,3 +277,64 @@ body:has(.hub-overview){background:radial-gradient(ellipse at 82% 10%,#25465b66,
 .hub-overview .hub-app-strip a:hover{background:#fff}
 .hub-overview .hub-app-strip a:focus-visible{outline-color:#79cbe8}
 @media(min-width:768px){.hub-overview .hub-overview-head{padding:20px 23px}}
+
+/* Layout rehearsal: single time table and compact launch strip. */
+.hub-layout-refined .hub-overview-head{padding:13px 15px;gap:8px;align-items:center}
+.hub-layout-refined .hub-overview-head h1{font-size:25px;margin:0 0 5px}
+.hub-layout-refined .hub-overview-head .hub-app-strip{padding:0;margin:0;gap:5px;flex-wrap:nowrap}
+.hub-layout-refined .hub-app-strip a{padding:5px 8px;font-size:11px;min-height:38px;box-shadow:none;font-weight:650}
+.hub-layout-refined .hub-app-strip img{width:24px;height:24px}
+.hub-layout-refined .hub-overview-time{width:100%;table-layout:fixed;border-collapse:separate;border-spacing:0;background:#fff;border:1px solid #d5e1ee;border-radius:10px;overflow:hidden;line-height:1.35;font-variant-numeric:tabular-nums}
+.hub-layout-refined .hub-overview-time th,.hub-layout-refined .hub-overview-time td{padding:10px 6px;border-bottom:1px solid #dae4ef;overflow-wrap:anywhere;text-align:right}
+.hub-layout-refined .hub-overview-time th{font-size:12px;color:#3c526e;font-weight:650}
+.hub-layout-refined .hub-overview-time thead th{background:#e5eef9;color:#3d5778}
+.hub-layout-refined .hub-overview-time th:first-child{width:36%;text-align:left}
+.hub-layout-refined .hub-overview-time td{font-size:16px;font-weight:800;color:#273b53}
+.hub-layout-refined .hub-overview-time .hub-time-manual td{color:#176c79}
+.hub-layout-refined .hub-overview-time .hub-time-estimate td{color:#29579f}
+.hub-layout-refined .hub-overview-time i{display:inline-block;width:8px;height:8px;border-radius:2px;background:#198494;margin-right:3px}
+.hub-layout-refined .hub-overview-time .hub-time-estimate i{background:#396ec7}
+.hub-layout-refined .hub-overview-time tbody tr:last-child>*{border-bottom:0;font-size:12px}
+.hub-layout-refined .hub-time-overview .hint{margin-top:7px;font-size:11px}
+.hub-layout-refined .hub-time-overview .hub-section-head{margin-bottom:9px}
+.hub-layout-refined .hub-graph-bars{height:57px}
+.hub-layout-refined .hub-subject-list>div{padding:6px 8px}
+.hub-layout-refined .hub-month-overview .hub-metric-table th,.hub-layout-refined .hub-month-overview .hub-metric-table td{padding:7px 6px}
+.hub-layout-refined .hub-reward-summary{margin-top:10px}
+@media(max-width:767px){
+ .hub-layout-refined .hub-overview-head{display:flex;flex-direction:column;align-items:stretch;padding:10px 13px}
+ .hub-layout-refined .hub-overview-head>div:first-child{display:flex;justify-content:space-between;align-items:baseline}
+ .hub-layout-refined .hub-overview-head h1{font-size:20px;margin:0}
+ .hub-layout-refined .hub-overview-head p{font-size:11px;white-space:nowrap}
+ .hub-layout-refined .hub-overview-head .hub-app-strip{justify-content:space-between}
+ .hub-layout-refined .hub-app-strip a{flex:1;min-width:0;justify-content:center;padding:4px 5px}
+ .hub-layout-refined .hub-app-strip img{width:20px;height:20px}
+ .hub-layout-refined .hub-overview-time th,.hub-layout-refined .hub-overview-time td{padding:8px 4px}
+ .hub-layout-refined .hub-overview-time td{font-size:13px}
+ .hub-layout-refined .hub-overview-time th{font-size:10px}
+ .hub-layout-refined .hub-overview-time th:first-child{width:33%}
+ .hub-layout-refined .hub-overview-time i{width:6px;height:6px;margin-right:1px}
+ .hub-layout-refined .hub-graph-bars{height:52px}
+}
+@media(min-width:768px){
+ .hub-layout-refined .hub-overview-head{padding:12px 18px;justify-content:space-between}
+ .hub-layout-refined .hub-overview-head>div:first-child{flex:1;min-width:0}
+ .hub-layout-refined .hub-overview-time th,.hub-layout-refined .hub-overview-time td{padding:10px 14px}
+ .hub-layout-refined .hub-overview-grid{grid-template-areas:"week month" "recent month";gap:12px}
+ .hub-layout-refined .hub-graph-bars{height:76px}
+ .hub-layout-refined .hub-overview-time td{font-size:18px}
+}
+
+.hub-layout-refined .hub-time-days{margin:7px 0 0;color:var(--home-muted);font-size:11px}
+.hub-layout-refined .hub-time-days b{color:var(--home-ink);font-weight:800}
+.hub-layout-refined .hub-overview-time tbody tr:last-child th{font-size:12px}
+.hub-layout-refined .hub-overview-time tbody tr:last-child td{font-size:16px}
+@media(max-width:767px){.hub-layout-refined .hub-overview-time tbody tr:last-child th{font-size:10px}.hub-layout-refined .hub-overview-time tbody tr:last-child td{font-size:13px}}
+@media(min-width:768px){.hub-layout-refined .hub-overview-time tbody tr:last-child td{font-size:18px}}
+/* On phones show concrete activities before the trend graph. */
+@media(max-width:767px){
+ .hub-layout-refined .hub-overview-grid{grid-template-areas:"month" "week" "recent"}
+ .hub-layout-refined .hub-week-overview{grid-area:week}
+ .hub-layout-refined .hub-month-overview{grid-area:month}
+ .hub-layout-refined .hub-recent{grid-area:recent}
+}

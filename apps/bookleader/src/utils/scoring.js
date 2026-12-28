@@ -47,10 +47,13 @@ export function calculateReadingScore({ pagesRead, category, completed, memoLine
 }
 
 /** 구버전 호환: pages 필드만 있는 기록 */
+function nonnegativeInt(value) {
+  if (typeof value !== 'number' && !(typeof value === 'string' && /^\d+$/.test(value.trim()))) return 0;
+  const n = Number(value);
+  return Number.isSafeInteger(n) && n >= 0 ? n : 0;
+}
 export function getPagesRead(log) {
-  if (log.pagesRead != null) return log.pagesRead;
-  if (log.pages != null)     return log.pages;
-  return 0;
+  return nonnegativeInt(log.pagesRead ?? log.pages);
 }
 
 export const CATEGORIES = ['문학', '과학', '역사', '인문', '영어책', '만화', '기타'];
@@ -63,16 +66,14 @@ export function categoryEmoji(category) {
   return map[category] ?? '📚';
 }
 
-export function calculateStreak(logs) {
-  if (!logs || logs.length === 0) return 0;
-  const dates = new Set(logs.map(l => l.readDate).filter(Boolean));
-  const today = todayKST();
-  // 오늘 아직 안 읽었어도 어제까지 이어진 연속은 유지 (하루 유예)
-  let cur = dates.has(today) ? today : addDaysKey(today, -1);
-  let streak = 0;
-  while (dates.has(cur)) { streak++; cur = addDaysKey(cur, -1); }
-  return streak;
+export function calculateStreakWindow(logs, today=todayKST()) {
+  const dates = new Set((logs || []).map(l => l.readDate).filter(Boolean));
+  const end = dates.has(today) ? today : addDaysKey(today, -1);
+  let cur = end, days = 0;
+  while (dates.has(cur)) { days++; cur = addDaysKey(cur, -1); }
+  return { days, end: days ? end : null };
 }
+export function calculateStreak(logs) { return calculateStreakWindow(logs).days; }
 
 // 이어 읽기는 기존 제목 그룹을 사용하고, 판본·페이지가 모호하면 수치를 추측하지 않는다.
 export function continuationDefaults(logs, title) {
@@ -101,7 +102,7 @@ export function continuationDefaults(logs, title) {
 export function aggregateLogs(logs) {
   // 완독 권수: completed=true가 있는 '제목' 수 (같은 책 중복 집계 방지)
   const completedTitles = new Set(logs.filter(l => l.completed).map(l => l.title));
-  const totalScore = logs.reduce((s, l) => s + (l.score || 0), 0);
+  const totalScore = logs.reduce((s, l) => s + nonnegativeInt(l.score), 0);
   const totalPages = logs.reduce((s, l) => s + (getPagesRead(l)), 0);
 
   const byCategory = {};

@@ -17,7 +17,7 @@ export function shuffleChoices(items,random=Math.random){
 export function addAttempt(state,{id,item,answer,correct,mode,at=day()}){
  if(state.attempts.some(a=>a.id===id))return state;
  const a={id,itemId:item.id,version:item.version,standard:item.standard_code,skill:item.skill,family:item.family||item.id,difficulty:item.difficulty,answer,correct,mode,at}
- const previous=state.attempts.filter(x=>x.itemId===item.id&&x.version===item.version&&x.mode==='practice');
+ const previous=sortedAttempts(state).filter(x=>x.itemId===item.id&&x.version===item.version&&x.mode==='practice'&&x.at<=at);
  const streak=correct===true?1+((previous.at(-1)?.correct===true)?(previous.at(-1).streak||1):0):0;
  if(mode==='practice')Object.assign(a,{streak,due:plusDay(at,correct===true?[1,3,7][Math.min(streak-1,2)]:1)})
  return {...state,attempts:[...state.attempts,a]}
@@ -29,6 +29,36 @@ const levels=['기초','적용','전이'];
 const difficultyRank=q=>{const rank=levels.indexOf(q.difficulty);return rank<0?levels.length:rank};
 const itemKey=q=>q.id+':'+q.version;
 const attemptKey=a=>a.itemId+':'+a.version;
+// Current-version evidence only. Late offline writes may arrive after a newer
+// dated attempt; the learner's review screen uses the same order as mastery.
+export function currentPracticeRecords(items,state,scope){
+ const allowed=new Set(scope),bank=new Map(items.filter(q=>q.pool==='practice'&&allowed.has(q.standard_code)).map(q=>[itemKey(q),q]));
+ const last=new Map();
+ for(const a of sortedAttempts(state))if(a.mode==='practice'&&bank.has(attemptKey(a)))last.set(attemptKey(a),a);
+ return [...bank].filter(([key])=>last.has(key)).map(([key,q])=>({q,a:last.get(key)}));
+}
+export function dueReviewRecords(records,today=day(),count=8){
+ const ordered=records.filter(({a})=>typeof a.due==='string'&&a.due<=today).sort((x,y)=>(x.a.correct===false?0:x.a.correct===true?1:2)-(y.a.correct===false?0:y.a.correct===true?1:2)||String(x.a.due).localeCompare(String(y.a.due))||x.q.id.localeCompare(y.q.id));
+ const families=new Set(),out=[];
+ for(const record of ordered){
+  if(out.length>=count)break;
+  const family=record.q.family||record.q.id;if(families.has(family))continue;
+  families.add(family);out.push(record);
+ }
+ return out;
+}
+// Reports must not display a revised question/answer as historical truth.
+// Preserve the recorded outcome, response and metadata even when the exact
+// item version is not in the current bank.
+export function historicalResultRows(items,attempts,itemIds){
+ const bank=new Map(items.map(q=>[q.id,q]));
+ const saved=new Map((attempts||[]).map(a=>[a.itemId,a]));
+ return (itemIds||[]).map(id=>{
+  const a=saved.get(id)||null,q=bank.get(id)||null;
+  return {id,a,q:a&&q&&a.version===q.version?q:null,reason:!a?'응답 기록 없음':!q?'기존 문항이 현재 은행에 없음':a.version!==q.version?'문항 버전 변경':''};
+ });
+}
+
 export function selectDaily(items,state,scope,today=day(),count=8){
  const ranks=[...new Set(scope)],scopeSet=new Set(ranks),all=items.filter(x=>x.pool==='practice'&&scopeSet.has(x.standard_code));
  const histories=new Map(),started=new Set();
@@ -174,8 +204,7 @@ export function progressSummary(items,state,codes,today=day()){
  return {total:codes.length,learned:stages.filter(s=>s.stage>=1).length,verified:stages.filter(s=>s.stage===4).length};
 }
 export function conceptStatus(items,state,code){
- const practice=items.filter(q=>q.pool==='practice'&&q.standard_code===code),a=state.attempts.filter(a=>a.standard===code&&a.mode==='practice');
- const last=practice.map(q=>a.filter(x=>x.itemId===q.id&&x.version===q.version).at(-1)).filter(Boolean);
+ const practice=items.filter(q=>q.pool==='practice'&&q.standard_code===code),last=currentPracticeRecords(items,state,[code]);
  const m=masteryStage(items,state,code);
  return {...m,label:m.recentError?'복습 필요':m.label,n:last.length,total:practice.length}
 }

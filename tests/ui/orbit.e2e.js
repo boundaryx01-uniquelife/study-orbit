@@ -97,12 +97,12 @@ test('타이머 시작→종료 저장: 두 번 눌러도, 응답이 끊겨 다�
   const requestId = await runTimer(page);
   // 문제집을 연결하지 않으면 풀이·페이지 입력 없이 메모만 받는다(20초 기록 원칙).
   assert.equal(await page.locator('#tes').count(), 0);
-  await page.fill('#tem', '단원 정리');
+  assert.equal(await page.locator('#tem').count(),0,'저장되지 않는 메모 입력을 보여주지 않는다');
   // 첫 저장은 서버에 들어갔지만 응답이 실패한 것으로 만든다.
   await h.failNext('POST', '/rest/v1/study_sessions');
   await page.locator('#timerEndForm button.primary').dblclick();
   await page.locator('#timerEndForm .form-msg.error').waitFor({ timeout: T });
-  assert.equal(await page.inputValue('#tem'), '단원 정리', '실패해도 입력은 남는다');
+  assert.equal(await page.locator('#timerEndForm').isVisible(),true,'실패해도 동일한 요청을 다시 확인할 수 있다');
   await page.locator('#timerEndForm button.primary').click();
   await page.locator('#startTimer').waitFor({ timeout: T });
 
@@ -121,6 +121,7 @@ test('문제집을 연결한 타이머는 종료 때 문제집 누적 기록으�
   await page.locator('#screenTitle', { hasText: '오늘의 궤도' }).waitFor({ timeout: T });
   const requestId = await runTimer(page, { book: BOOK_ID });
   await page.fill('#pageValue', '5');
+  await page.fill('#tem','문제집 메모 저장');
   await page.fill('#tes', '8');
   await page.fill('#tew', '1');
   await page.locator('#timerEndForm button.primary').dblclick();
@@ -128,6 +129,7 @@ test('문제집을 연결한 타이머는 종료 때 문제집 누적 기록으�
   const db = await h.db();
   const logs = db.book_progress_logs.filter(l => l.request_id === requestId);
   assert.equal(logs.length, 1);
+  assert.equal(logs[0].memo,'문제집 메모 저장');
   const book = db.books.find(b => b.id === BOOK_ID);
   assert.deepEqual([book.completed_pages, book.solved_count, book.wrong_count], [25, 18, 3]);
   assert.equal(db.study_sessions.filter(s => s.book_id === BOOK_ID).length, 1);
@@ -410,4 +412,66 @@ test('문제집 없이 직접 기록한 풀이 수가 상세 통계에 반영된
   await page.locator('.statgrid').waitFor({timeout:T});
   await page.locator('.statgrid .stat').filter({hasText:'문제 풀이'}).locator('b').getByText('13',{exact:true}).waitFor();
   assert.match(await page.locator('.daily-row').last().innerText(),/13문제/);
+});
+
+test('다른 탭에서 로그아웃하면 기존 화면 데이터와 제어를 제거한다',async()=>{
+ const page=await open('/?view=today',{loggedIn:false});
+ await page.locator('#authForm').waitFor({timeout:T});
+ await page.fill('#email','student@example.test');await page.fill('#password','secret123');await page.click('#authSubmit');
+ await page.locator('#addGoal').waitFor({timeout:T});
+ const other=await view.context.newPage();
+ await other.goto(h.baseUrl+'/?view=today');await other.locator('#logoutBtn').waitFor({timeout:T});
+ await other.locator('#logoutBtn').click();
+ await page.locator('#authForm').waitFor({timeout:T});
+ assert.equal(await page.locator('.goal-card').count(),0);assert.equal(await page.locator('#addGoal').count(),0);
+ assert.equal(await page.evaluate(()=>localStorage.getItem('study-orbit-session-v068')),null);
+ await other.close();
+});
+test('직접 기록은 응답 유실에도 조회로 저장 확인하고 같은 ID로 중복 저장하지 않는다',async()=>{
+ const page=await open('/?view=study');
+ await page.locator('#manualStudy').click({timeout:T});
+ assert(await page.locator('#manualMemoField').isHidden());await page.selectOption('#msBook',BOOK_ID);assert(await page.locator('#manualMemoField').isVisible());await page.selectOption('#msBook','');assert(await page.locator('#manualMemoField').isHidden());
+ await page.fill('#msMinutes','20');await page.fill('#mss','15');await page.fill('#msw','3');
+ await h.failNext('POST','/rest/v1/study_sessions');
+ await page.locator('#manualStudyForm button.primary').click();await page.locator('#manualStudyForm').waitFor({state:'hidden'});
+ const db=await h.db();assert.equal(db.study_sessions.filter(r=>r.solved_count===15).length,1);
+ assert.equal((await h.calls()).filter(c=>c.method==='POST'&&c.path.startsWith('/rest/v1/study_sessions')).length,1);
+});
+test('해외 기기에서 직접 공부 날짜와 시각은 한국 시간으로 저장한다',async()=>{
+ const page=await open('/?view=study',{timezoneId:'America/Los_Angeles'});
+ await page.locator('#manualStudy').click({timeout:T});
+ await page.fill('#msDate','2026-12-20');await page.fill('#msStart','23:00');await page.fill('#msEnd','23:20');
+ await page.locator('#manualStudyForm button.primary').click();await page.locator('#manualStudyForm').waitFor({state:'hidden'});
+ const db=await h.db();const recorded=db.study_sessions.find(r=>r.started_at==='2026-12-20T14:00:00.000Z');
+ assert.ok(recorded);assert.equal(recorded.ended_at,'2026-12-20T14:20:00.000Z');assert.equal(recorded.minutes,20);
+});
+test('자정을 넘긴 기존 공부 기록은 시각 입력을 강요하지 않고 시간만 수정할 수 있다',async()=>{
+ const db=seed(),date=todayKST(),start=new Date(date+'T23:50:00+09:00'),end=new Date(+start+30*60000),id='cross-midnight';
+ db.study_sessions.push({id,user_id:TEST_USER.id,subject:'과학',mode:'self',minutes:30,solved_count:0,wrong_count:0,started_at:start.toISOString(),ended_at:end.toISOString(),created_at:start.toISOString()});await h.reset(db);
+ const page=await open('/?view=study',{timezoneId:'America/Los_Angeles'});
+ await page.locator('.log-details summary').first().click({timeout:T});
+ await page.locator('[data-session-edit="'+id+'"]').click();await page.getByText('자정을 넘긴 기록은 분 단위로 수정하며 시작 시각을 유지합니다.',{exact:false}).waitFor();
+ assert.equal(await page.inputValue('#msStart'),'');assert.equal(await page.inputValue('#msEnd'),'');
+ await page.fill('#msMinutes','35');await page.locator('#studyEditForm button.primary').click();await page.locator('#studyEditForm').waitFor({state:'hidden'});
+ const updated=(await h.db()).study_sessions.find(r=>r.id===id);assert.equal(updated.started_at,start.toISOString());assert.equal(updated.ended_at,new Date(+start+35*60000).toISOString());
+});
+
+test('문제집 연결 기록 조회 실패 시 기존 공부 기록의 직접 수정·삭제를 막고 복구 후 연결 로그를 사용한다',async()=>{
+ const before=linkedSeed();await h.reset(before);await h.failNext('GET','/rest/v1/book_progress_logs');
+ const page=await open('/?view=study');await page.locator('#studyLinkageWarning').waitFor({timeout:T});
+ await page.locator('.log-details summary').first().click();
+ assert(await page.locator('[data-session-edit="'+LINKED_SESSION_ID+'"]').isDisabled());
+ assert(await page.locator('[data-session-delete="'+LINKED_SESSION_ID+'"]').isDisabled());
+ // Guard the action, not just the button: stale controls cannot bypass it.
+ await page.evaluate(id=>{editStudySession(id);deleteStudySession(id)},LINKED_SESSION_ID);
+ assert.equal(await page.locator('#studyEditForm').count(),0);
+ assert.equal((await h.calls()).filter(c=>['PATCH','DELETE'].includes(c.method)&&c.path.startsWith('/rest/v1/study_sessions')).length,0);
+ const unchanged=await h.db();assert.equal(unchanged.study_sessions.length,before.study_sessions.length);assert.equal(unchanged.book_progress_logs.length,before.book_progress_logs.length);
+ await page.reload();await page.locator('#manualStudy').waitFor({timeout:T});
+ assert.equal(await page.locator('#studyLinkageWarning').count(),0);
+ await page.locator('.log-details summary').first().click();
+ await page.locator('[data-session-edit="'+LINKED_SESSION_ID+'"]').click();
+ // The canonical linked editor, never the standalone study editor.
+ await page.locator('#editLogForm').waitFor({timeout:T});
+ assert.equal(await page.locator('#studyEditForm').count(),0);
 });

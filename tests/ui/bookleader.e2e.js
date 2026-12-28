@@ -25,6 +25,7 @@ afterEach(async () => {
   if (!view) return;
   const { context, errors } = view;
   view = null;
+  await context.unrouteAll({behavior:'wait'});
   await context.close();
   assert.deepEqual(errors, [], '페이지 스크립트 오류가 없어야 합니다');
 });
@@ -95,4 +96,72 @@ test('이어 읽기 시작 쪽 자동 채움, POST 실패 이후 입력값 유�
   assert.equal(records.filter(x => x.data.startPage === 36 && x.data.endPage === 50).length, 1);
   assert.equal(records.find(x => x.data.startPage === 36).data.memoLines[0], '실패해도 남아야 할 메모');
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+});
+
+test('도서관 추가 검색은 기존 검색어 유지, 실패·경합·상태 미확인 처리', async () => {
+  view = await h.open('/bookleader/#discover');
+  const { page, context } = view;
+  const calls=[]; let page2Fails=true; let delayed=false;
+  const book=(name)=>({doc:{bookname:name,isbn13:'9781234567890',authors:'테스트',publisher:'테스트'}});
+  await context.route('**/api/library?**', async route=>{
+    const u = new URL(route.request().url()), e=u.searchParams.get('endpoint');
+    const reply = json => route.fulfill({json});
+    if(e==='srchBooks'){
+      const term=u.searchParams.get('keyword'), n=u.searchParams.get('pageNo'); calls.push([term,n]);
+      if(n==='2' && page2Fails){page2Fails=false;return route.fulfill({status:503,body:'unavailable'});}
+      if(n==='2' && delayed) await new Promise(r=>setTimeout(r,400));
+      return reply({response:{docs:[book(term+(n==='2'?' 두번째':' 첫번째'))],numFound:3}});
+    }
+    if(e==='libSrchByBook') return reply({response:{libs:[{lib:{libCode:'X',libName:'테스트 도서관',address:'테스트'}}]}});
+    if(e==='bookExist') return route.fulfill({status:503,body:'unavailable'});
+    return route.fulfill({status:400,body:'unexpected'});
+  });
+  await page.getByRole('button',{name:'🏛️ 도서관',exact:true}).click();
+  const input=page.getByRole('textbox',{name:'책 제목 검색'});
+  await input.fill('과학A');await page.getByRole('button',{name:'검색',exact:true}).click();
+  await page.getByText('과학A 첫번째').waitFor({timeout:T});
+  await input.fill('역사B');
+  await page.getByRole('button',{name:/더 보기/}).click();
+  await page.getByRole('alert').filter({hasText:'추가 검색에 실패했습니다'}).waitFor({timeout:T});
+  assert.deepEqual(calls.at(-1),['과학A','2']);
+  assert.equal(await input.inputValue(),'역사B');
+  assert.equal(await page.getByText('과학A 첫번째').count(),1);
+  delayed=true;
+  await page.getByRole('button',{name:/더 보기/}).click();
+  await page.getByRole('button',{name:'검색',exact:true}).click();
+  await page.getByText('역사B 첫번째').waitFor({timeout:T});
+  await page.waitForTimeout(500);
+  assert.equal(await page.getByText('과학A 두번째').count(),0);
+  await page.getByRole('button',{name:/역사B 첫번째/}).click();
+  await page.getByText('확인 불가',{exact:true}).waitFor({timeout:T});
+  assert.equal(await page.getByText('대출중',{exact:true}).count(),0);
+});
+test('룰렛 응답 유실 뒤 같은 티켓 보상 확인, 다른 계정 열린 탭에서 기록 가림', async () => {
+  const d=seed();
+  d.bookleader_profiles[0].reward_baseline=100;
+  d.bookleader_spins=[{id:'pts_1',user_id:TEST_USER.id,label:'테스트 티켓',result:null,created_at:new Date().toISOString()}];
+  await h.reset(d);
+  view=await h.open('/bookleader/#reward');
+  const {page,context}=view;
+  await page.emulateMedia({reducedMotion:'reduce'});
+  await h.failNext('POST','/rest/v1/rpc/bookleader_record_spin');
+  await page.getByRole('button',{name:/룰렛 돌리기/}).click();
+  assert.equal(await page.getByRole('button',{name:'탐색',exact:true}).isDisabled(),true);
+  await page.getByRole('dialog',{name:'룰렛 결과'}).getByRole('button',{name:'확인'}).waitFor({timeout:T});
+  await page.getByRole('dialog',{name:'룰렛 결과'}).getByRole('button',{name:'확인'}).click();
+  assert.ok((await h.db()).bookleader_spins.find(s=>s.id==='pts_1').result?.prizeId);
+  const tab2=await context.newPage(); await tab2.goto(h.baseUrl+'/bookleader/');
+  await tab2.getByText('어린왕자').first().waitFor({timeout:T});
+  await tab2.evaluate(()=>localStorage.clear());
+  await page.waitForURL(h.baseUrl+'/',{timeout:T});
+  assert.equal(await page.getByText('테스트 티켓').count(),0);
+  // afterEach waits for in-flight fixture routes before closing both tabs.
+});
+
+test('계정 연결의 일시 오류는 다시 시도할 수 있다',async()=>{
+  view=await h.open('/bookleader/',{bookleaderConfigFault:true});
+  const {page}=view;
+  await page.getByText('불러오지 못했어요',{exact:true}).waitFor({timeout:T});
+  await page.getByRole('button',{name:'다시 시도',exact:true}).click();
+  await page.getByText('어린왕자').first().waitFor({timeout:T});
 });

@@ -20,63 +20,63 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
   const [errorMsg, setErrorMsg] = useState('');
   const apiReady = isLibraryApiConfigured();
 
-  // 추천 카드에서 제목이 전달되면 자동 검색
-  useEffect(() => {
-    if (!initialQuery || !searchTrigger) return;
-    setQuery(initialQuery);
-    setPageNo(1); setTotal(0);
-    setStep('searching'); setBookList([]); setSelected(null); setLibList([]);
-    searchBooks(initialQuery, 1, PAGE_SIZE).then(({ docs, total: t }) => {
-      if (docs.length === 0) { setStep('error'); setErrorMsg('검색 결과가 없습니다.'); return; }
-      setBookList(docs); setTotal(t); setStep('books');
-    }).catch(() => { setStep('error'); setErrorMsg('검색 중 오류가 발생했습니다.'); });
-  }, [searchTrigger]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  async function handleSearch(e) {
-    e?.preventDefault();
-    if (!query.trim()) return;
-    setPageNo(1); setTotal(0);
+  const activeQuery = useRef('');
+  const sequence = useRef(0);
+  const moreRef = useRef(null);
+  const [reachedEnd, setReachedEnd] = useState(false);
+  useEffect(() => () => { sequence.current++; }, []);
+  async function runSearch(keyword) {
+    const term = keyword.trim();
+    if (!term) return;
+    const seq = ++sequence.current;
+    activeQuery.current = term; moreRef.current = null;
+    setLoadingMore(false); setReachedEnd(false); setErrorMsg(''); setPageNo(1); setTotal(0);
     setStep('searching'); setBookList([]); setSelected(null); setLibList([]);
     try {
-      const { docs, total: t } = await searchBooks(query.trim(), 1, PAGE_SIZE);
-      if (docs.length === 0) { setStep('error'); setErrorMsg('검색 결과가 없습니다.'); return; }
+      const { docs, total: t } = await searchBooks(term, 1, PAGE_SIZE);
+      if (seq !== sequence.current) return;
+      if (!docs.length) { setStep('error'); setErrorMsg('검색 결과가 없습니다.'); return; }
       setBookList(docs); setTotal(t); setStep('books');
     } catch (err) {
-      setStep('error');
-      setErrorMsg(`오류가 발생했습니다: ${err.message}`);
+      if (seq === sequence.current) { setStep('error'); setErrorMsg('검색 중 오류가 발생했습니다. ' + (err?.message || '연결을 확인해 주세요.')); }
     }
   }
-
+  useEffect(() => {
+    if (!initialQuery || !searchTrigger) return;
+    setQuery(initialQuery); runSearch(initialQuery);
+  }, [searchTrigger, initialQuery]);
+  function handleSearch(e) { e?.preventDefault(); return runSearch(query); }
   async function handleLoadMore() {
-    const next = pageNo + 1;
-    setLoadingMore(true);
+    const seq = sequence.current, term = activeQuery.current, next = pageNo + 1;
+    if (!term || reachedEnd || moreRef.current === seq || bookList.length >= total) return;
+    moreRef.current = seq; setLoadingMore(true); setErrorMsg('');
     try {
-      const { docs } = await searchBooks(query.trim(), next, PAGE_SIZE);
-      setBookList(prev => [...prev, ...docs]);
-      setPageNo(next);
+      const { docs } = await searchBooks(term, next, PAGE_SIZE);
+      if (seq !== sequence.current) return;
+      if (!docs.length) { setReachedEnd(true); return; }
+      setBookList(prev => [...prev, ...docs]); setPageNo(next);
+    } catch {
+      if (seq === sequence.current) setErrorMsg('추가 검색에 실패했습니다. 이전 결과는 유지됩니다. 다시 시도해 주세요.');
     } finally {
-      setLoadingMore(false);
+      if (seq === sequence.current && moreRef.current === seq) { moreRef.current = null; setLoadingMore(false); }
     }
   }
-
   async function handleBookSelect(book) {
-    setSelected(book); setStep('libsLoading'); setLibList([]);
+    const seq = ++sequence.current;
+    moreRef.current = null; setLoadingMore(false); setErrorMsg(''); setSelected(book); setStep('libsLoading'); setLibList([]);
     try {
       const isbn = book.isbn13 || book.isbn;
       if (!isbn) { setStep('error'); setErrorMsg('이 도서는 ISBN 정보가 없어 도서관 조회가 어렵습니다.'); return; }
       const libs = await searchLibsByBook(isbn);
-      if (libs.length === 0) { setLibList([]); setStep('libs'); return; }
-      // 각 도서관 대출가능 여부 병렬 조회
-      const results = await Promise.all(
-        libs.map(lib =>
-          checkBookExist(lib.libCode, isbn).then(status => ({ ...lib, ...status })).catch(() => ({ ...lib, hasBook: false, loanAvailable: false }))
-        )
-      );
-      // 대출가능 먼저 정렬
-      results.sort((a, b) => (b.loanAvailable ? 1 : 0) - (a.loanAvailable ? 1 : 0));
+      if (seq !== sequence.current) return;
+      const results = await Promise.all(libs.map(lib =>
+        checkBookExist(lib.libCode, isbn).then(status => ({ ...lib, ...status }))
+          .catch(() => ({ ...lib, hasBook: null, loanAvailable: null }))));
+      if (seq !== sequence.current) return;
+      results.sort((a,b) => Number(b.loanAvailable === true) - Number(a.loanAvailable === true));
       setLibList(results); setStep('libs');
-    } catch (err) {
-      setStep('error'); setErrorMsg('도서관 조회 중 오류가 발생했습니다.');
+    } catch {
+      if (seq === sequence.current) { setStep('error'); setErrorMsg('도서관 조회 중 오류가 발생했습니다.'); }
     }
   }
 
@@ -115,8 +115,9 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
           value={query}
           onChange={e => setQuery(e.target.value)}
           placeholder="책 제목 입력..."
+          aria-label="책 제목 검색"
           style={{
-            flex: 1, padding: '11px 14px', borderRadius: 12, fontSize: 14,
+            flex: 1, minWidth: 0, padding: '11px 14px', borderRadius: 12, fontSize: 14,
             border: '1.5px solid var(--gold-line)', outline: 'none', background: 'var(--glass-2)',
           }}
         />
@@ -139,9 +140,10 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
       )}
 
       {/* 오류 */}
-      {step === 'error' && (
-        <div style={{ background: 'var(--red-soft)', border: '1px solid var(--red-line)', borderRadius: 12, padding: '12px 14px', fontSize: 13, color: 'var(--red)' }}>
+      {errorMsg && (step === 'error' || step === 'books') && (
+        <div role="alert" style={{ background: 'var(--red-soft)', border: '1px solid var(--red-line)', borderRadius: 12, padding: '12px 14px', fontSize: 13, color: 'var(--red)' }}>
           ⚠️ {errorMsg}
+          {step === 'error' && bookList.length > 0 && <button className="btn btn-secondary btn-sm" type="button" onClick={() => {setStep('books');setSelected(null);setErrorMsg('');}}>검색 결과로 돌아가기</button>}
         </div>
       )}
 
@@ -187,7 +189,7 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
               </button>
             ))}
           </div>
-          {bookList.length < total && (
+          {!reachedEnd && bookList.length < total && (
             <button
               onClick={handleLoadMore}
               disabled={loadingMore}
@@ -239,7 +241,8 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
               </div>
               <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                 {libList.map((lib, i) => {
-                  const canLoan = lib.loanAvailable === true;
+                  const canLoan = lib.hasBook === true && lib.loanAvailable === true;
+                  const availability = lib.hasBook === false ? '소장 정보 없음' : lib.hasBook !== true || lib.loanAvailable == null ? '확인 불가' : canLoan ? '대출 가능' : '대출 불가';
                   return (
                     <div key={i} style={{
                       display: 'flex', alignItems: 'center', gap: 10,
@@ -258,7 +261,7 @@ function LibrarySearch({ initialQuery, searchTrigger }) {
                         background: canLoan ? 'var(--green-soft)' : 'var(--glass-2)',
                         color: canLoan ? 'var(--green)' : 'var(--text-muted)',
                       }}>
-                        {canLoan ? '대출가능' : '대출중'}
+                        {availability}
                       </span>
                     </div>
                   );

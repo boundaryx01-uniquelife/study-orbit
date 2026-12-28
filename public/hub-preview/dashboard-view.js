@@ -27,7 +27,7 @@ function metrics(s){
   ['ORBIT 문제 오답',count(s.problemWrong,'문제',s.problemWrongKnown,s.problemWrongUnknown)],
   ['목표 완료',s.goalTotal===null?'조회 불가':s.goalTotal?s.goalDone+'/'+s.goalTotal+'개':'목표 없음'],
   ['독서량',count(s.readingPages,'쪽',s.readingPagesKnown>0,s.readingPagesUnknown)],
-  ['완독',count(s.readingBooks,'권',s.readingBooksKnown>0,s.readingBooksUnknown)],
+  ['완독 기록',count(s.readingBooks,'건',s.readingBooksKnown>0,s.readingBooksUnknown)],
   ['VOCA 대결 (계정)',count(s.vocaBattles,'회',s.vocaBattles>0)],
   ['아빠 평가',count(s.teachingAttempts,'회',s.teachingAttempts>0)],
   ['아빠 평가 만점',count(s.teachingPerfect,'회',s.teachingAttempts>0)],

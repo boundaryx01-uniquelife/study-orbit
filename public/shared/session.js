@@ -3,7 +3,10 @@
 // server config and loopback origin, never a fallback for production.
 const KEY='study-orbit-session-v068';
 export const readSession=()=>{try{return JSON.parse(localStorage.getItem(KEY)||'null')}catch{return null}};
-const failLogin=()=>new Error('로그인을 확인하지 못했습니다. STUDY ORBIT에서 다시 로그인해 주세요.');
+export class LoginRequired extends Error{
+ constructor(message='로그인을 확인하지 못했습니다. STUDY ORBIT에서 다시 로그인해 주세요.'){super(message);this.name='LoginRequired';this.status=401}
+}
+const failLogin=()=>new LoginRequired();
 const expiry=s=>{if(Number(s.expires_at))return Number(s.expires_at);try{return Number(JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g,'+').replace(/_/g,'/'))).exp||0)}catch{return 0}};
 let config,contextPromise,owner,verifiedToken,refreshing;
 async function getConfig(){
@@ -40,24 +43,41 @@ async function token(force=false){
  return refreshing;
 }
 export function accountContext(){
- contextPromise||=(async()=>{const c=await getConfig();if(c.isolatedTrial===true)return{trial:true,owner:'demo-orbit-student'};await token();return {trial:false,owner}})();
+ // Transient config/user lookup failures may be retried. Once verified,
+ // the owner remains locked for the lifetime of the current page.
+ contextPromise||=(async()=>{const c=await getConfig();if(c.isolatedTrial===true)return{trial:true,owner:'demo-orbit-student'};await token();return {trial:false,owner}})().catch(error=>{contextPromise=null;throw error});
  return contextPromise;
+}
+// The same verified-account contract is available to local API calls such as
+// book search. A different account or logout must never inherit an old response.
+export async function accountAccessToken(force=false){
+ const ctx=await accountContext();if(ctx.trial)throw failLogin();
+ return token(force);
+}
+export async function assertAccountAccess(access){
+ const active=readSession();if(!active?.access_token||active.user?.id&&active.user.id!==owner)throw failLogin();
+ if(active.access_token!==access||active.access_token!==verifiedToken)await verify(active.access_token);
+ if(readSession()?.access_token!==active.access_token)throw failLogin();
+ return active.access_token;
 }
 export async function request(path,body,opts={},retry=true){
  const ctx=await accountContext();
  if(ctx.trial){const {trialRequest}=await import('../trial/api.js');return trialRequest(path,body);}
- const access=await token();const active=readSession();if(active?.access_token!==access)throw failLogin();
- const r=await fetch(config.supabaseUrl+path,{method:body===undefined?'GET':'POST',cache:'no-store',headers:{apikey:config.supabaseAnonKey,Authorization:'Bearer '+access,'Content-Type':'application/json',...opts.headers},...(body===undefined?{}:{body:JSON.stringify(body)})});
- if(r.status===401&&retry){await token(true);return request(path,body,opts,false)}
- // Suppress stale data if an account changed while the response was pending.
- const after=readSession();if(!after?.access_token||after.user?.id&&after.user.id!==owner)throw failLogin();
- if(after.access_token!==access)await verify(after.access_token);
+ const access=await assertAccountAccess(await token());
+ const r=await fetch(config.supabaseUrl+path,{method:opts.method|| (body===undefined?'GET':'POST'),cache:'no-store',headers:{...opts.headers,apikey:config.supabaseAnonKey,Authorization:'Bearer '+access,'Content-Type':'application/json'},...(body===undefined?{}:{body:JSON.stringify(body)})});
+ if(r.status===401&&retry){const active=await assertAccountAccess(access);if(active===access)await token(true);return request(path,body,opts,false)}
+ // Check both before and after reading the body; parsing could be delayed.
+ await assertAccountAccess(access);
  const t=await r.text();let j;try{j=t?JSON.parse(t):null}catch{j=null}
- if(!r.ok){if(['PGRST205','PGRST202','42P01'].includes(j?.code))throw Error('운영 DB에 새 기능이 아직 연결되지 않았습니다. ('+j.code+')');throw Error(j?.message||('서버 오류 HTTP '+r.status))}
+ await assertAccountAccess(access);
+ if(!r.ok){
+  const err=r.status===401?failLogin():new Error(['PGRST205','PGRST202','42P01'].includes(j?.code)?'운영 DB에 새 기능이 아직 연결되지 않았습니다. ('+j.code+')':j?.message||('서버 오류 HTTP '+r.status));
+  err.status=r.status;if(j?.code)err.code=j.code;throw err;
+ }
  return j;
 }
 export const rpc=(name,body={})=>request('/rest/v1/rpc/'+name,body);
 export function accountGuard(){
- addEventListener('storage',e=>{if(e.key===KEY&&owner&&(!readSession()?.access_token||readSession()?.user?.id!==owner))location.replace('/')});
+ addEventListener('storage',e=>{if((e.key===KEY||e.key===null)&&owner&&(!readSession()?.access_token||readSession()?.user?.id!==owner))location.replace('/')});
 }
 export function unavailable(root,e){root.replaceChildren();const p=document.createElement('p');p.setAttribute('role','alert');p.textContent=e.message||String(e);const a=document.createElement('a');a.href='/';a.textContent='ORBIT로 돌아가기';root.append(p,a)}

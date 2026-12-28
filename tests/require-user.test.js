@@ -37,3 +37,24 @@ test('server proxies accept only signed-in STUDY ORBIT users', async () => {
   delete process.env.SUPABASE_URL;
   assert.equal(await requireUser('Bearer good-token', { fetchImpl }), false);
 });
+
+test('verified token cache never outlives JWT expiration; expiry is not authentication', async () => {
+  process.env.SUPABASE_URL = 'https://example.supabase.co';
+  process.env.SUPABASE_ANON_KEY = 'anon';
+  const encode = value => Buffer.from(JSON.stringify(value)).toString('base64url');
+  const token = encode({alg:'HS256'})+'.'+encode({exp:100})+'.signature';
+  let t = 99_000, calls = 0;
+  const now=()=>t, fetchImpl=async()=>{calls++;return {ok:true}};
+  assert.equal(await requireUser('Bearer '+token,{fetchImpl,now}),true);
+  assert.equal(calls,1);
+  t=99_500;
+  assert.equal(await requireUser('Bearer '+token,{fetchImpl,now}),true);
+  assert.equal(calls,1);
+  t=100_000;
+  assert.equal(await requireUser('Bearer '+token,{fetchImpl,now}),false);
+  assert.equal(calls,1);
+  const forged=encode({alg:'HS256'})+'.'+encode({exp:200})+'.fake';
+  assert.equal(await requireUser('Bearer '+forged,{fetchImpl:async()=>({ok:false}),now}),false);
+  const slow=encode({alg:'HS256'})+'.'+encode({exp:101})+'.slow';
+  assert.equal(await requireUser('Bearer '+slow,{fetchImpl:async()=>{t=101_000;return {ok:true}},now}),false);
+});

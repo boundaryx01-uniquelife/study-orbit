@@ -79,6 +79,7 @@ function filterRows(rows,search){
  }
  const offset=Number(search.get('offset')||0),limit=Number(search.get('limit')||1000);return rows.slice(offset,offset+limit)
 }
+let saveLoss=false,saveRejected=false,saveUnknown=false;
 async function contextFor(owner,instance=browser){
  const ctx=await instance.newContext({viewport:{width:360,height:800},locale:'ko-KR',timezoneId:'Asia/Seoul',serviceWorkers:'block'});
  await ctx.addInitScript(({owner,A})=>localStorage.setItem('study-orbit-session-v068',JSON.stringify({access_token:owner===A?'calendar-A':'calendar-B',refresh_token:'calendar-fixture-refresh',expires_at:4102444800,user:{id:owner,email:'stale-client@example.test'}})),{owner,A});
@@ -97,7 +98,13 @@ async function contextFor(owner,instance=browser){
     const name=path.split('/').at(-1);
     if(failures.has(name))return send(503,{message:'fixture source unavailable'});
     if(name==='orbit_schedule_get')return send(200,await scheduleGet(actual));
-    if(name==='orbit_schedule_save')return send(200,await scheduleSave(actual,body.p_data,body.p_revision));
+    if(name==='orbit_schedule_save'){
+     if(saveUnknown){failures.add('orbit_schedule_get');return send(503,{message:'fixture lost both'})}
+     if(saveRejected)return send(400,{message:'fixture rejected'});
+     const persisted=await scheduleSave(actual,body.p_data,body.p_revision);
+     if(saveLoss){saveLoss=false;return send(503,{message:'fixture response lost'})}
+     return send(200,persisted);
+    }
     if(name==='master_sync'){if(Object.keys(body?.p_state||{}).length||body?.p_events?.length)readWrites.push(name);return send(200,read.master)}
     if(name==='master_teaching_status')return send(200,read.teaching);
     if(name==='orbit_reward_status')return send(200,{recipient_id:null,pending_minutes:actual===A?10:0,characters:[],transactions:actual===A?[{id:'a-reward-master',kind:'earn',source:'MASTER',minutes:10,date:today,pending:true},{id:'a-reward-voca',kind:'earn',source:'VOCA',minutes:10,date:today,pending:false},{id:'a-use',kind:'use',source:'사용',minutes:5,date:today}]:[]});
@@ -136,7 +143,7 @@ try{
  await page.locator('#month').fill('2026-12');await page.locator('.frozen').waitFor();assert(await page.locator('#ruleForm button.primary').isDisabled());assert(await page.locator('[data-pickup-start-select="science"]').isEnabled());assert(await page.locator('[data-pickup-select="science"]').isEnabled());
  assert.equal((await scheduleGet(A)).rules.find(r=>r.id==='science').pickupStartLeadMinutes,undefined);await page.locator('#pickupPreset').click();await waitFor(async()=> (await scheduleGet(A)).rules.find(r=>r.id==='science').pickupStartLeadMinutes===40,'frozen preset saved');
  const after=await scheduleGet(A),science=after.rules.find(r=>r.id==='science');assert.equal(science.pickupLeadMinutes,30);assert.deepEqual(science.pickupWeekdays,[4]);assert.deepEqual(after.frozenByMonth,frozen);assert.deepEqual(after.exceptions,before.exceptions);assert.equal(science.end,'17:30');assert.equal(after.frozenByMonth['2026-12'].occurrences.find(o=>o.key==='science:2026-12-31').end,'18:10');
- const moved=page.locator('.schedule').filter({hasText:'과학학원 fixture'}).filter({hasText:'2027-01-01'});await waitFor(async()=>/15:30/.test(await moved.locator('.pickup-occurrence').innerText())&&/17:40/.test(await moved.locator('.pickup-occurrence').innerText()),'moved actual start/end');assert(await noOverflow(page));expectText(await page.locator('#pickupSettingsNotice').innerText(),/현재는 설정과 예정 시각만 표시하며 실제로 발송되지 않습니다/);
+ const moved=page.locator('.schedule').filter({hasText:'과학학원 fixture'}).filter({hasText:'2027-01-01'});await waitFor(async()=>/15:30/.test(await moved.locator('.pickup-occurrence').innerText())&&/17:40/.test(await moved.locator('.pickup-occurrence').innerText()),'moved actual start/end');assert(await noOverflow(page));expectText(await page.locator('#pickupSettingsNotice').innerText(),/실제 발송 상태는 확인하지 않습니다/);
  await page.locator('#scheduleCalendar').click();await page.locator('#calendarToday').waitFor();await page.locator('#calendarToday').click();await page.locator('button[data-calendar-day="'+today+'"]').waitFor();await selectDay(page,today);
  assert.equal(await page.locator('#calendarWeek').getAttribute('aria-pressed'),'true');
  const cell=page.locator('button[data-calendar-day="'+today+'"]');
@@ -169,6 +176,28 @@ try{
  await waitFor(async()=> (await scheduleGet(A)).exceptions.some(e=>e.key==='science:2026-12-31'&&e.status==='cancelled'&&e.amendment?.history.length===2),'cancel moved approved occurrence');
  assert.deepEqual((await scheduleGet(A)).frozenByMonth,frozen);
  const canceledAmend=page.locator('.schedule').filter({hasText:'과학학원 fixture'}).filter({hasText:'2027-01-04'});expectText(await canceledAmend.innerText(),/휴강/);expectText(await canceledAmend.locator('.pickup-occurrence').innerText(),/알림 없음/);
+ // Exercise lost acknowledgement after real server commit, definite
+ // rejection, and both save/read failure. Never replay in the background.
+ await page.locator('#month').fill('2027-01');
+ const ff=page.locator('#ruleForm');
+ const fillNew=async title=>{await ff.locator('[name=subject]').fill('과학');await ff.locator('[name=title]').fill(title);await ff.locator('[name=weekday][value="5"]').check();await ff.locator('[name=start]').fill('11:10');await ff.locator('[name=end]').fill('12:10')};
+ const priorWrites=calls.filter(c=>c.path==='/rest/v1/rpc/orbit_schedule_save').length;
+ await fillNew('응답 유실 확인 fixture');saveLoss=true;await ff.locator('#ruleSubmit').click();
+ await page.getByText('저장 응답이 끊겼지만 서버에서 변경 내용을 확인했습니다.',{exact:true}).waitFor();
+ assert.equal((await scheduleGet(A)).rules.filter(r=>r.title==='응답 유실 확인 fixture').length,1);
+ assert.equal(calls.filter(c=>c.path==='/rest/v1/rpc/orbit_schedule_save').length,priorWrites+1);
+ await fillNew('실패 내용 유지 fixture');saveRejected=true;await ff.locator('#ruleSubmit').click();
+ await page.locator('#scheduleSaveStatus').getByText('서버에서 저장되지 않은 것을 확인했습니다.',{exact:false}).waitFor();
+ assert.equal(await ff.locator('[name=title]').inputValue(),'실패 내용 유지 fixture');saveRejected=false;
+ assert(!(await scheduleGet(A)).rules.some(r=>r.title==='실패 내용 유지 fixture'));
+ saveUnknown=true;await ff.locator('#ruleSubmit').click();
+ await page.locator('#scheduleSaveStatus').getByText('저장 여부를 확인하지 못했습니다.',{exact:false}).waitFor();
+ const uncertainWrites=calls.filter(c=>c.path==='/rest/v1/rpc/orbit_schedule_save').length;
+ await ff.locator('#ruleSubmit').click();await page.locator('#scheduleSaveStatus').getByText('서버에서 새로고침하여 최신 일정을 확인한 다음 변경하세요.',{exact:false}).waitFor();
+ assert.equal(calls.filter(c=>c.path==='/rest/v1/rpc/orbit_schedule_save').length,uncertainWrites);
+ saveUnknown=false;failures.clear();await page.locator('#reloadSchedule').click();await page.locator('#ruleForm').waitFor();
+ assert.deepEqual((await scheduleGet(A)).frozenByMonth,frozen);
+ console.log('PASS schedule save recovery: real commit response lost reconciles once; rejection retains draft; unknown stops retry until reload');
  console.log('PASS approved month adjustment UI and effective-date recurring edit: immutable snapshots and past days preserved');
  console.log('PASS dual reminder & compact calendar: no auto enable, explicit preset, original weekday, moved times, KST, frozen unchanged, legacy/cancelled, minimal grid, hidden expandable detail, separate time/reward/assessments, 360/390/1440, no push');
 }finally{if(browserB)await browserB.close().catch(()=>{});await browser.close().catch(()=>{});srv.close();await queue;await db.close()}

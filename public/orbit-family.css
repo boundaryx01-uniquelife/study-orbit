@@ -47,3 +47,43 @@
  body.voca .vtabs{width:min(900px,100%)}
  body.bookleader-family .tabbar{width:min(876px,calc(100% - 24px))}
 }
+/* ORBIT family accessibility: preserve subject palettes while strengthening
+   small heading text and keyboard focus. Screen only; printing is unchanged. */
+@media screen {
+ body.master-light .shell>header{background:linear-gradient(110deg,#19396e,#315b9d 70%,#3b61a0)}
+ body.voca .vhero,body.voca-photo .screen>header{background:linear-gradient(110deg,#8c493f,#975345)}
+ body.bookleader-family .dash-hero{background:linear-gradient(110deg,#74501e,#89612d)}
+ body.master-light :is(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #254fa8;outline-offset:3px}
+ body.voca :is(button,a,input,select,textarea,summary):focus-visible,
+ body.voca-photo :is(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #5b3fd9;outline-offset:3px}
+ body.bookleader-family :is(button,a,input,select,textarea,summary):focus-visible{outline:3px solid #74501e;outline-offset:3px}
+ body.master-light .shell>header :is(button,a):focus-visible,
+ body.voca .vhero :is(button,a):focus-visible,
+ body.voca-photo .screen>header :is(button,a):focus-visible,
+ body.bookleader-family .dash-hero :is(button,a):focus-visible{outline:3px solid #fff;outline-offset:2px;box-shadow:0 0 0 5px #332a36}
+ body.master-light .shell>header .back,
+ body.voca-photo .screen>header>a,
+ body.bookleader-family .dash-back{display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+ body.bookleader-family :is(.btn-sm,.btn-link){min-height:44px}
+ body.bookleader-family input[type=date]{color-scheme:light}
+ body.master-light .shell>header .brand{overflow-wrap:anywhere}
+ body.master-light .shell>header .brand span{line-height:1.4}
+}
+@media screen and (max-width:380px) {
+ body.master-light .shell>header{padding-inline:10px}
+}
+@media screen and (prefers-reduced-motion:reduce) {
+ body.master-light *,body.voca *,body.voca-photo *,body.bookleader-family *{
+  scroll-behavior:auto!important;animation-duration:.01ms!important;transition-duration:.01ms!important
+ }
+}
+@media screen {
+ body.master-light .shell>header .preview{background:#244779;color:#e0ebff}
+}
+@media screen {
+ body.voca-photo .screen summary{min-height:44px;padding-block:10px;cursor:pointer}
+ body.master-light :is(#app,#teachingApp)>a{display:inline-flex;align-items:center;min-height:44px}
+}
+@media screen {
+ body.master-light :is(#app,#teachingApp) a:is([href="../hub-preview/"],[href="/hub-preview/#reward"]){display:inline-flex;align-items:center;min-height:44px}
+}

@@ -70,11 +70,33 @@ export async function startHarness() {
     failNext: (method, pathPrefix) => control('/__test/fail-next', { method, pathPrefix }),
 
     // loggedIn=true면 로그인 세션을 localStorage에 넣고 연다.
-    async open(pathname = '/', { loggedIn = true } = {}) {
-      const context = await browser.newContext({ serviceWorkers: 'block', timezoneId: 'Asia/Seoul', locale: 'ko-KR', viewport: { width: 420, height: 900 } });
+    async open(pathname = '/', { loggedIn = true, timezoneId = 'Asia/Seoul', bookleaderConfigFault = false } = {}) {
+      const context = await browser.newContext({ serviceWorkers: 'block', timezoneId, locale: 'ko-KR', viewport: { width: 420, height: 900 } });
       if (loggedIn) {
         const value = JSON.stringify({ access_token: TEST_TOKEN, refresh_token: 'fake-refresh-token', expires_at: Math.floor(Date.now() / 1000) + 3600, user: { id: TEST_USER.id } });
         await context.addInitScript(([k, v]) => { if (!localStorage.getItem(k)) localStorage.setItem(k, v); }, [SESSION_KEY, value]);
+      }
+      // The production bridge deliberately denies plain-HTTP Supabase URLs.
+      // Test only: HTTPS fixture origin is intercepted before any network call;
+      // the backing DB is the existing in-memory local harness.
+      if (pathname.startsWith('/bookleader')) {
+        const fixtureOrigin = 'https://bookleader-fixture.invalid';
+        let configFault=bookleaderConfigFault;
+        await context.route(baseUrl + '/api/config', route => {
+          if(configFault){configFault=false;return route.fulfill({status:503,body:'fixture outage'});}
+          return route.fulfill({json:{supabaseUrl:fixtureOrigin,supabaseAnonKey:'test-bookleader-anon'}});
+        });
+        await context.route(fixtureOrigin + '/**', async route => {
+          const u = new URL(route.request().url());
+          try {
+            const response = await route.fetch({url:supa.url + u.pathname + u.search});
+            await route.fulfill({response});
+          } catch (e) {
+            // Browser navigation intentionally abandons old account requests.
+            // Treat only browser-closed/aborted route lifecycle as cancellation.
+            if (!/Target page, context or browser has been closed|Request context disposed|Request was aborted|Request is already handled/i.test(String(e))) throw e;
+          }
+        });
       }
       const page = await context.newPage();
       const errors = [];

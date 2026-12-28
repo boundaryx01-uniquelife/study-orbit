@@ -82,24 +82,27 @@ renderStudy = function() {
   if (timer || !$('#startTimer')) return;
   $('#startTimer').insertAdjacentHTML('afterend', '<button id="manualStudy" class="secondary big wide" style="margin-top:10px">시간 직접 기록</button>');
   $('#manualStudy').onclick = openManualStudy;
+  const linkageUnavailable=!!optionalErrors.book_progress_logs;
   const sessions = data.sessions.filter(x=>x.mode==='self').sort((a,b)=>String(b.started_at||b.created_at).localeCompare(String(a.started_at||a.created_at))).slice(0,10);
   const row = x => { const log = data.bookLogs.find(l=>l.study_session_id===x.id), book = bookById(x.book_id || log?.book_id);
-    return `<div class="log-entry"><div class="log-row">${esc(localDateKey(x.started_at||x.created_at))} · ${esc(x.subject)} · ${fmtShort(x.minutes)}${book ? ` · ${esc(book.title)}` : ''}</div><div class="log-actions"><button class="ghost small" data-session-edit="${x.id}">수정</button><button class="ghost small" data-session-delete="${x.id}">삭제</button></div></div>`; };
-  $('#startTimer').closest('section').insertAdjacentHTML('beforeend', `<details class="log-details"><summary>최근 공부 기록 ${sessions.length}개 <span>수정·삭제</span></summary><div class="log-stack">${sessions.length ? sessions.map(row).join('') : '<div class="muted small">아직 공부 기록이 없습니다.</div>'}</div></details>`);
+    return `<div class="log-entry"><div class="log-row">${esc(localDateKey(x.started_at||x.created_at))} · ${esc(x.subject)} · ${fmtShort(x.minutes)}${book ? ` · ${esc(book.title)}` : ''}</div><div class="log-actions"><button class="ghost small" data-session-edit="${x.id}" ${linkageUnavailable?'disabled':''}>수정</button><button class="ghost small" data-session-delete="${x.id}" ${linkageUnavailable?'disabled':''}>삭제</button></div></div>`; };
+  $('#startTimer').closest('section').insertAdjacentHTML('beforeend', `${linkageUnavailable?'<p class="muted small" role="alert" id="studyLinkageWarning">문제집 연결 기록 조회 실패 · 기존 공부 기록은 보호되었습니다. 다시 불러온 후 수정·삭제할 수 있습니다.</p>':''}<details class="log-details"><summary>최근 공부 기록 ${sessions.length}개 <span>수정·삭제</span></summary><div class="log-stack">${sessions.length ? sessions.map(row).join('') : '<div class="muted small">아직 공부 기록이 없습니다.</div>'}</div></details>`);
   document.querySelectorAll('[data-session-edit]').forEach(b=>b.onclick=()=>editStudySession(b.dataset.sessionEdit));
   document.querySelectorAll('[data-session-delete]').forEach(b=>b.onclick=()=>deleteStudySession(b.dataset.sessionDelete));
 };
-function hhmm(iso, date) { if (!iso) return ''; const d = new Date(iso); return localDateKey(d) === date ? `${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}` : ''; }
+function hhmm(iso, date) { if (!iso) return ''; const d = new Date(iso); return localDateKey(d) === date ? new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Seoul',hour:'2-digit',minute:'2-digit',hourCycle:'h23'}).format(d) : ''; }
 function editStudySession(id) {
+  if(optionalErrors.book_progress_logs){toast('문제집 연결 기록을 확인할 수 없습니다. 다시 불러온 후 수정·삭제해 주세요.');return;}
   const s = data.sessions.find(x=>x.id===id); if (!s) return;
   const linked = data.bookLogs.find(l=>l.study_session_id===id);
   if (linked) return editBookProgress(linked.id, renderStudy);
-  const m = $('#modal'), date0 = localDateKey(s.started_at||s.created_at), start0 = hhmm(s.started_at, date0), end0 = start0 ? hhmm(s.ended_at, date0) : '';
-  m.innerHTML = `<form class="modal-body" id="studyEditForm"><h3>공부 기록 수정</h3><div class="field"><label class="label" for="msSubject">과목</label><select id="msSubject">${subjectOptions(s.subject)}</select></div><div class="field"><label class="label" for="msDate">학습 날짜</label><input id="msDate" type="date" required value="${esc(date0)}"></div><div class="grid2"><div class="field"><label class="label" for="msStart">시작 시간 (선택)</label><input id="msStart" type="time" value="${start0}"></div><div class="field"><label class="label" for="msEnd">종료 시간 (선택)</label><input id="msEnd" type="time" value="${end0}"></div></div><div class="field"><label class="label" for="msMinutes">학습 시간(분) <span class="muted">시간대를 바꾸면 자동 계산</span></label><input id="msMinutes" type="number" inputmode="numeric" min="1" step="1" value="${Number(s.minutes||0)}"></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">수정 저장</button></div></form>`;
+  const m=$('#modal'),date0=localDateKey(s.started_at||s.created_at),originalStart=hhmm(s.started_at,date0),originalEnd=originalStart?hhmm(s.ended_at,date0):'',overnight=!!(originalStart&&!originalEnd),start0=overnight?'':originalStart,end0=overnight?'':originalEnd;
+  m.innerHTML = `<form class="modal-body" id="studyEditForm"><h3>공부 기록 수정</h3><p class="muted small">시간대는 한국 시간 기준입니다.${overnight?' 자정을 넘긴 기록은 분 단위로 수정하며 시작 시각을 유지합니다.':''}</p><div class="field"><label class="label" for="msSubject">과목</label><select id="msSubject">${subjectOptions(s.subject)}</select></div><div class="field"><label class="label" for="msDate">학습 날짜</label><input id="msDate" type="date" required value="${esc(date0)}"></div><div class="grid2"><div class="field"><label class="label" for="msStart">시작 시간 (선택)</label><input id="msStart" type="time" value="${start0}"></div><div class="field"><label class="label" for="msEnd">종료 시간 (선택)</label><input id="msEnd" type="time" value="${end0}"></div></div><div class="field"><label class="label" for="msMinutes">학습 시간(분) <span class="muted">시간대를 바꾸면 자동 계산</span></label><input id="msMinutes" type="number" inputmode="numeric" min="1" step="1" value="${Number(s.minutes||0)}"></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">수정 저장</button></div></form>`;
   m.showModal();
   $('#msStart').onchange = updateManualMinutes;
   $('#msEnd').onchange = updateManualMinutes;
   $('#studyEditForm').onsubmit = e => { e.preventDefault(); saveForm(e.currentTarget, async () => {
+    if(optionalErrors.book_progress_logs)throw Error('문제집 연결 기록을 확인할 수 없습니다. 다시 불러온 후 수정해 주세요.');
     const date = $('#msDate').value, start = $('#msStart').value, end = $('#msEnd').value;
     if ((start && !end) || (!start && end)) throw Error('시작 시간과 종료 시간을 함께 입력해 주세요.');
     let minutes = countInput($('#msMinutes').value, '학습 시간', true), startedAt, endedAt;
@@ -109,7 +112,7 @@ function editStudySession(id) {
       if (minutes <= 0) throw Error('종료 시간은 시작 시간보다 늦어야 합니다.');
     } else {
       if (!minutes || minutes < 1) throw Error('시간대 또는 학습 시간(분)을 입력해 주세요.');
-      startedAt = start ? manualIso(date, start) : new Date(`${date}T12:00:00`).toISOString();
+      startedAt = manualIso(date,start|| (overnight?originalStart:'12:00'));
       endedAt = new Date(new Date(startedAt).getTime() + minutes * 60000).toISOString();
     }
     await sb(`/rest/v1/study_sessions?id=eq.${id}`, {method:'PATCH',headers:{Prefer:'return=minimal'},body:JSON.stringify({subject:$('#msSubject').value,started_at:startedAt,ended_at:endedAt,minutes})});
@@ -117,18 +120,29 @@ function editStudySession(id) {
   }); };
 }
 function deleteStudySession(id) {
+  if(optionalErrors.book_progress_logs){toast('문제집 연결 기록을 확인할 수 없습니다. 다시 불러온 후 수정·삭제해 주세요.');return;}
   const s = data.sessions.find(x=>x.id===id); if (!s) return;
   const linked = data.bookLogs.find(l=>l.study_session_id===id);
   if (linked) return deleteBookProgress(linked.id, renderStudy);
   if (!confirm('이 공부 기록을 삭제할까요? 오늘·리포트 시간에서 빠집니다.')) return;
-  return act(async () => { await sb(`/rest/v1/study_sessions?id=eq.${id}`, {method:'DELETE',headers:{Prefer:'return=minimal'}}); await loadData(); renderStudy(); });
+  return act(async () => { if(optionalErrors.book_progress_logs)throw Error('문제집 연결 기록을 확인할 수 없습니다. 다시 불러온 후 삭제해 주세요.'); await sb(`/rest/v1/study_sessions?id=eq.${id}`, {method:'DELETE',headers:{Prefer:'return=minimal'}}); await loadData(); renderStudy(); });
 }
-function manualIso(date, time) { return time ? new Date(`${date}T${time}:00`).toISOString() : null; }
+function manualIso(date,time){return time?new Date(`${date}T${time}:00+09:00`).toISOString():null;}
+async function saveDirectStudy(body){
+ let writeError=null;
+ try{await sb('/rest/v1/study_sessions',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(body)});}catch(e){writeError=e}
+ let row;
+ try{const rows=await sb('/rest/v1/study_sessions?id=eq.'+encodeURIComponent(body.id));row=rows?.[0]}catch(e){throw Error('저장 여부를 확인하지 못했습니다. 같은 요청을 다시 확인해 주세요. ('+(writeError?.message||e.message)+')')}
+ if(!row)throw writeError||Error('저장 결과가 확인되지 않았습니다. 다시 확인해 주세요.');
+ const same= ['id','user_id','book_id','subject','mode','minutes','solved_count','wrong_count'].every(k=>row[k]===body[k]) &&
+  ['started_at','ended_at'].every(k=>Date.parse(row[k])===Date.parse(body[k]));
+ if(!same)throw Error('이 요청의 다른 내용이 이미 저장됐습니다. 창을 닫고 최근 공부 기록에서 확인·수정해 주세요.');
+}
 function openManualStudy() {
   const m = $('#modal'), requestId = crypto.randomUUID();
-  m.innerHTML = `<form class="modal-body" id="manualStudyForm"><h3>개인공부 직접 기록</h3><p class="muted small">타이머 없이 공부한 시간도 남길 수 있습니다.</p><div class="field"><label class="label" for="msSubject">과목</label><select id="msSubject">${subjectOptions()}</select></div><div class="field"><label class="label" for="msBook">문제집 연결 (선택)</label><select id="msBook"><option value="">연결 안 함</option>${data.books.filter(b=>b.status!=='archived').map(b=>`<option value="${b.id}">${esc(b.title)}</option>`).join('')}</select></div><div class="field"><label class="label" for="msDate">학습 날짜</label><input id="msDate" type="date" required value="${today()}"></div><div class="grid2"><div class="field"><label class="label" for="msStart">시작 시간 (선택)</label><input id="msStart" type="time"></div><div class="field"><label class="label" for="msEnd">종료 시간 (선택)</label><input id="msEnd" type="time"></div></div><div class="field"><label class="label" for="msMinutes">학습 시간(분) <span class="muted">시간대를 입력하면 자동 계산</span></label><input id="msMinutes" type="number" inputmode="numeric" min="1" step="1" placeholder="예: 45"></div><div id="manualBookFields"></div><div class="field"><label class="label" for="msMemo">메모 (선택)</label><textarea id="msMemo"></textarea></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">기록 저장</button></div></form>`;
+  m.innerHTML = `<form class="modal-body" id="manualStudyForm"><h3>개인공부 직접 기록</h3><p class="muted small">타이머 없이 공부한 시간도 남길 수 있습니다. 시간대는 한국 시간 기준입니다.</p><div class="field"><label class="label" for="msSubject">과목</label><select id="msSubject">${subjectOptions()}</select></div><div class="field"><label class="label" for="msBook">문제집 연결 (선택)</label><select id="msBook"><option value="">연결 안 함</option>${data.books.filter(b=>b.status!=='archived').map(b=>`<option value="${b.id}">${esc(b.title)}</option>`).join('')}</select></div><div class="field"><label class="label" for="msDate">학습 날짜</label><input id="msDate" type="date" required value="${today()}"></div><div class="grid2"><div class="field"><label class="label" for="msStart">시작 시간 (선택)</label><input id="msStart" type="time"></div><div class="field"><label class="label" for="msEnd">종료 시간 (선택)</label><input id="msEnd" type="time"></div></div><div class="field"><label class="label" for="msMinutes">학습 시간(분) <span class="muted">시간대를 입력하면 자동 계산</span></label><input id="msMinutes" type="number" inputmode="numeric" min="1" step="1" placeholder="예: 45"></div><div id="manualBookFields"></div><div class="field" id="manualMemoField" hidden><label class="label" for="msMemo">문제집 메모 (선택)</label><textarea id="msMemo"></textarea></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">기록 저장</button></div></form>`;
   m.showModal();
-  const refreshBookFields = () => { const b = bookById($('#msBook').value); $('#manualBookFields').innerHTML = b ? `${pageFields(b)}${problemFields('mss','msw')}` : problemFields('mss','msw'); };
+  const refreshBookFields = () => { const b = bookById($('#msBook').value); $('#manualMemoField').hidden=!b; $('#manualBookFields').innerHTML = b ? `${pageFields(b)}${problemFields('mss','msw')}` : problemFields('mss','msw'); };
   $('#msBook').onchange = refreshBookFields;
   $('#msStart').onchange = updateManualMinutes;
   $('#msEnd').onchange = updateManualMinutes;
@@ -144,12 +158,12 @@ function openManualStudy() {
       minutes = diff;
     } else {
       if (!minutes || minutes < 1) throw Error('시간대 또는 학습 시간(분)을 입력해 주세요.');
-      startedAt = new Date(`${date}T12:00:00`).toISOString();
+      startedAt = manualIso(date,'12:00');
       endedAt = new Date(new Date(startedAt).getTime() + minutes * 60000).toISOString();
     }
     const counts = readProblems('#mss','#msw'), b = bookById($('#msBook').value), pages = b ? readPages(b) : {pages:0,current:null};
     if (b) await addBookProgress(b.id,{date,...counts,...pages,minutes,memo:$('#msMemo').value.trim(),requestId,startedAt,endedAt,subject:$('#msSubject').value});
-    else await sb('/rest/v1/study_sessions',{method:'POST',headers:{Prefer:'return=minimal'},body:JSON.stringify({id:requestId,user_id:session.user.id,book_id:null,subject:$('#msSubject').value,mode:'self',started_at:startedAt,ended_at:endedAt,minutes,solved_count:counts.solved,wrong_count:counts.wrong})});
+    else await saveDirectStudy({id:requestId,user_id:session.user.id,book_id:null,subject:$('#msSubject').value,mode:'self',started_at:startedAt,ended_at:endedAt,minutes,solved_count:counts.solved,wrong_count:counts.wrong});
     rememberSubject($('#msSubject').value);
     m.close(); await loadData(); renderStudy();
   }); };
@@ -157,7 +171,7 @@ function openManualStudy() {
 function updateManualMinutes() {
   const date = $('#msDate')?.value, start = $('#msStart')?.value, end = $('#msEnd')?.value;
   if (!date || !start || !end) return;
-  const diff = Math.round((new Date(`${date}T${end}:00`) - new Date(`${date}T${start}:00`)) / 60000);
+  const diff = Math.round((new Date(manualIso(date,end)) - new Date(manualIso(date,start))) / 60000);
   if (diff > 0) $('#msMinutes').value = diff;
 }
 openBookLog = function(id) {
@@ -175,8 +189,8 @@ openTimerEnd = function() {
   const b = bookById(timer.bookId), m = $('#modal');
   if (!timer.requestId) { timer.requestId = crypto.randomUUID(); saveTimer(); }
   const endedAt = new Date().toISOString();
-  // Solved/wrong/page inputs only make sense for a linked book; without one the end record is just time + optional memo.
-  m.innerHTML = `<form class="modal-body end-form" id="timerEndForm"><h3>학습 종료</h3><p><b>${clock(ms)}</b> 공부했습니다.</p>${b ? `${pageFields(b)}${problemFields('tes','tew')}` : ''}<div class="field"><label class="label" for="tem">메모 (선택)</label><textarea id="tem" rows="2"></textarea></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">계속 공부</button><button class="primary">종료 저장</button></div></form>`;
+  // Page, problem and memo inputs at timer completion are saved only by the linked-book contract. A standalone timer is time only.
+  m.innerHTML = `<form class="modal-body end-form" id="timerEndForm"><h3>학습 종료</h3><p><b>${clock(ms)}</b> 공부했습니다.</p>${b ? `${pageFields(b)}${problemFields('tes','tew')}<div class="field"><label class="label" for="tem">문제집 메모 (선택)</label><textarea id="tem" rows="2"></textarea></div>` : ''}<div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">계속 공부</button><button class="primary">종료 저장</button></div></form>`;
   m.showModal();
   $('#timerEndForm').onsubmit = e => { e.preventDefault(); saveForm(e.currentTarget, async () => {
     const counts = b ? readProblems('#tes','#tew') : { solved: 0, wrong: 0 };

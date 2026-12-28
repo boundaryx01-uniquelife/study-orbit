@@ -74,7 +74,7 @@ export default function ScorePopup({ info, onClose }) {
         )}
         {info.newTickets > 0 && (
           <p style={{ marginTop: 10, fontSize: 14, fontWeight: 800, color: 'var(--gold)', background: 'var(--gold-soft)', borderRadius: 10, padding: '8px 10px' }}>
-            🎟️ 룰렛 기회 +{info.newTickets}회 획득! 보상 탭에서 돌려보세요
+            🎟️ 룰렛 기회 +{info.newTickets}회 추가 예상 · 보상 탭에서 확인하세요
           </p>
         )}
 

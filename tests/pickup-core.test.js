@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {PICKUP_LEADS,pickupLead,pickupStartLead,pickupWeekdays,pickupForOccurrence,pickupRemindersForOccurrence,pickupAlerts} from '../public/hub-preview/pickup-core.js';
+import {PICKUP_LEADS,pickupLead,pickupStartLead,pickupWeekdays,pickupForOccurrence,pickupRemindersForOccurrence,pickupAlerts,planPickupDispatch} from '../public/hub-preview/pickup-core.js';
 import {freezeMonth} from '../public/hub-preview/core.js';
 
 const rule=(extra={})=>({id:'study',title:'수학 학원',subject:'수학',weekdays:[1],start:'17:00',end:'18:00',pickupLeadMinutes:15,...extra});
@@ -115,4 +115,63 @@ test('start and end reminders independently KST-cross midnight; same timestamp s
  assert.equal(same.length,2);assert.equal(same[0].alertAt,same[1].alertAt);assert.notEqual(same[0].id,same[1].id);
  assert.deepEqual(pickupRemindersForOccurrence(occ({status:'cancelled'}),[r]),[]);
  assert.deepEqual(pickupRemindersForOccurrence(occ({key:'other:2027-01-04'}),[r]),[]);
+});
+
+
+const dispatchRule=rule({weekdays:[0,1,2,3,4,5,6],pickupWeekdays:[0,2,4,6],pickupStartLeadMinutes:40,pickupLeadMinutes:30,start:'17:30',end:'22:00'});
+const schedule=(rules=[dispatchRule],exceptions=[],frozenByMonth={})=>({rules,exceptions,frozenByMonth});
+const plan=(now,s=schedule(),options={})=>planPickupDispatch(s,{now,allowedWeekdays:[0,2,4,6],startLead:40,endLead:30,...options});
+test('dispatch uses rolling lookahead rather than tomorrow 08:00 cutoff; precise KST, no early or stale send',()=>{
+ const p=plan('2026-12-28T20:01:00+09:00',schedule(),{lookAheadMinutes:1800});
+ assert.deepEqual(p.future.map(x=>[x.date,x.kind,x.alertAt]),[
+  ['2026-12-29','start','2026-12-29T07:50:00.000Z'],['2026-12-29','end','2026-12-29T12:30:00.000Z']]);
+ assert.equal(p.due.length,0);
+ assert.equal(plan('2026-12-29T16:49:59+09:00').due.length,0);
+ assert.equal(plan('2026-12-29T16:50:00+09:00').due[0].remainingMinutes,40);
+ assert.equal(plan('2026-12-29T16:55:00+09:00').due[0].remainingMinutes,35);
+ assert.equal(plan('2026-12-29T16:55:01+09:00').due.length,0);
+ assert.equal(plan('2026-12-29T17:31:00+09:00').due.length,0);
+ const early=rule({...dispatchRule,start:'08:40',end:'09:40'});
+ assert.equal(plan('2026-12-28T20:00:00+09:00',schedule([early])).future[0].alertAt,'2026-12-28T23:00:00.000Z');
+});
+test('dispatch respects original authorization even if saved metadata permits other days; legacy not external authorization',()=>{
+ const tooBroad={...dispatchRule,pickupWeekdays:[0,1,2,3,4,5,6]};
+ assert.equal(plan('2026-12-28T16:50:00+09:00',schedule([tooBroad])).due.length,0);
+ const noDays={...dispatchRule};delete noDays.pickupWeekdays;
+ assert.equal(plan('2026-12-29T16:50:00+09:00',schedule([noDays])).due.length,0);
+ assert.equal(plan('2026-12-29T16:50:00+09:00',schedule([{...dispatchRule,pickupStartLeadMinutes:5}])).due.length,0);
+ assert.equal(plan('2026-12-29T16:50:00+09:00',schedule([{...dispatchRule,pickupWeekdays:[]}])).due.length,0);
+ assert.throws(()=>planPickupDispatch(schedule(),{now:'2026-12-29T16:50:00',allowedWeekdays:[2],startLead:40,endLead:30}),/invalid/);
+});
+test('same-time privacy-minimal notifications are coalesced and accepted/uncertain receipts suppress duplicates',()=>{
+ const s=schedule([dispatchRule,{...dispatchRule,id:'extra',title:'private student text'}]);
+ const p=plan('2026-12-29T16:50:00+09:00',s);
+ assert.equal(p.due.length,1);
+ assert.deepEqual(p.due[0].ids,['extra:2026-12-29:start','study:2026-12-29:start']);
+ assert(!JSON.stringify(p).includes('private student text'));
+ for(const state of ['accepted','uncertain']){
+  const receipts=p.due[0].ids.map(id=>({id,alertAt:p.due[0].alertAt,noticeKey:p.due[0].noticeKey,state}));
+  assert.equal(plan('2026-12-29T16:50:10+09:00',s,{receipts}).due.length,0);
+ }
+ assert.equal(plan('2026-12-29T16:50:10+09:00',s,{receipts:[{state:'accepted',noticeKey:p.due[0].noticeKey}]}).due.length,0);
+});
+test('amended class re-evaluated immediately, old time canceled, previously delivered ID flagged without repeat',()=>{
+ const old=plan('2026-12-29T16:50:00+09:00').due[0];
+ const s=schedule([dispatchRule],[{key:'study:2026-12-29',status:'moved',date:'2026-12-30',start:'10:00',end:'11:00'}]);
+ assert.equal(plan('2026-12-29T16:50:00+09:00',s).due.length,0);
+ assert(plan('2026-12-29T16:50:00+09:00',s).future.some(x=>x.alertAt==='2026-12-30T00:20:00.000Z'));
+ const changed=plan('2026-12-30T09:20:00+09:00',s,{receipts:[{id:old.ids[0],alertAt:old.alertAt,state:'accepted',noticeKey:old.noticeKey}]});
+ assert.equal(changed.due.length,0);assert.equal(changed.changedAfterReceipt.length,1);
+ const cancelled=schedule([dispatchRule],[{key:'study:2026-12-29',status:'cancelled'}]);
+ assert.equal(plan('2026-12-29T16:50:00+09:00',cancelled).due.length,0);
+});
+test('dispatch handles moved frozen original-date and KST cross-midnight',()=>{
+ const r=rule({...dispatchRule,weekdays:[2],start:'00:00',end:'00:10',validFrom:'2026-12-01',validTo:'2026-12-31'});
+ const ex=[{key:'study:2026-12-29',status:'moved',date:'2027-01-03',start:'00:00',end:'00:10'}];
+ const frozen=freezeMonth('2026-12',[r],ex,'2026-11-30T00:00:00Z');
+ const s=schedule([r],ex,{'2026-12':frozen});
+ const p=plan('2027-01-02T23:20:00+09:00',s);
+ assert.equal(p.due[0].date,'2027-01-03');assert.equal(p.due[0].kind,'start');
+ assert.equal(p.due[0].ids[0],'study:2026-12-29:start');
+ assert.equal(p.future[0].alertAt,'2027-01-02T14:40:00.000Z');
 });

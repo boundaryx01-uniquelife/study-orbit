@@ -13,12 +13,13 @@ try{
  pool=reviewPool(rows);
  $('status').textContent=pool.length?'저장된 고유 영어 단어 '+pool.length+'개'+(failed?' · '+failed+'개 단어장 조회 실패':''):failed?'단어 조회에 실패했습니다. 다시 열어 주세요.':'사진으로 확인한 단어가 아직 없어요.';
  $('start').disabled=!pool.length;
+ $('scope').textContent=failed?'일부 활성 단어장만 조회됐습니다. 전체 복습하려면 다시 열어 주세요.':'현재 사용 중인 단어장의 확인된 단어만 복습합니다. 보관된 단어장은 제외합니다.';
 }catch(e){$('status').textContent='복습을 불러올 수 없습니다. '+(e.message||'다시 시도해 주세요.')}
 function show(){
  $('progress').textContent=(index+1)+' / '+questions.length;
  $('prompt').textContent=questions[index].prompt;$('meaning').hidden=true;$('meaning').textContent=questions[index].answer;
- $('reveal').hidden=false;$('next').hidden=true;
+ $('reveal').hidden=false;$('next').hidden=true;$('reveal').focus();
 }
 $('start').onclick=()=>{questions=reviewQuestions(pool);if(!questions.length)return;index=0;$('quiz').hidden=false;$('start').hidden=true;show()};
-$('reveal').onclick=()=>{$('meaning').hidden=false;$('reveal').hidden=true;$('next').hidden=false};
-$('next').onclick=()=>{if(++index<questions.length){show();return}$('quiz').hidden=true;$('status').textContent=questions.length+'개 복습 완료!';$('start').textContent='다른 10개 복습';$('start').hidden=false}
+$('reveal').onclick=()=>{$('meaning').hidden=false;$('reveal').hidden=true;$('next').hidden=false;$('next').focus()};
+$('next').onclick=()=>{if(++index<questions.length){show();return}$('quiz').hidden=true;$('status').textContent=questions.length+'개 복습 완료!';$('start').textContent='다시 10개 복습';$('start').hidden=false;$('start').focus()}

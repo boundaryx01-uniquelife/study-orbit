@@ -26,7 +26,7 @@ const prefersReduced = () =>
   typeof window !== 'undefined' && window.matchMedia &&
   window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
+export default function Roulette({ tickets = [], onResult, onBusyChange, prizes = PRIZES }) {
   const N = prizes.length;
   const SEG = 360 / N;
   const [rotation, setRotation] = useState(0);
@@ -39,8 +39,16 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
   const rotRef = useRef(0);
   const pendingRef = useRef(null); // { ticket, prize }
   const timerRef = useRef(null);
+  const spinButton=useRef(null), dialogRef=useRef(null);
 
-  useEffect(() => () => clearTimeout(timerRef.current), []);
+  useEffect(() => () => { clearTimeout(timerRef.current); onBusyChange?.(false); }, [onBusyChange]);
+  useEffect(()=>{if(result)dialogRef.current?.focus();},[result]);
+  useEffect(()=>{
+    if(!spinning && !saving) return;
+    const warn=e=>{e.preventDefault();e.returnValue='';};
+    window.addEventListener('beforeunload',warn);
+    return ()=>window.removeEventListener('beforeunload',warn);
+  },[spinning,saving]);
 
   const remain = tickets.length;
   const busy = spinning || saving;
@@ -55,11 +63,12 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
     setResult(pending.prize);
     setSaving(true);
     try {
-      await onResult(pending.ticket, pending.prize);
+      const outcome=await pending.save; if(!outcome.ok)throw outcome.error;
     } catch (e) {
       setError(e?.message ? `저장에 실패했어요: ${e.message}` : '저장에 실패했어요. 잠시 후 다시 시도해 주세요.');
     } finally {
       setSaving(false);
+      onBusyChange?.(false);
     }
   };
 
@@ -68,7 +77,9 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
     const ticket = tickets[0];
     const prize = drawPrize(prizes);
     const idx = Math.max(0, prizes.findIndex((p) => p.id === prize.id));
-    pendingRef.current = { ticket, prize };
+    onBusyChange?.(true);
+    const save=Promise.resolve().then(()=>onResult(ticket,prize)).then(()=>({ok:true}),error=>({ok:false,error}));
+    pendingRef.current = { ticket, prize, save };
 
     const jitter = (Math.random() - 0.5) * (SEG * 0.6); // 세그먼트 안쪽 임의 위치
     const cur = rotRef.current;
@@ -96,6 +107,7 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
     if (saving) return;
     setResult(null);
     setError('');
+    requestAnimationFrame(()=>spinButton.current?.focus());
   };
 
   return (
@@ -167,7 +179,7 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
       <button
         type="button"
         className="rl-btn"
-        onClick={spin}
+        onClick={spin} ref={spinButton}
         disabled={disabled}
         style={{
           marginTop: 18, minHeight: 48, padding: '12px 28px', border: 'none', borderRadius: 14,
@@ -196,6 +208,8 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
           role="dialog"
           aria-modal="true"
           aria-label="룰렛 결과"
+          ref={dialogRef} tabIndex={-1}
+          onKeyDown={e=>{if(e.key==="Escape"&&!saving){e.preventDefault();close();} if(e.key==="Tab"){e.preventDefault();e.currentTarget.querySelector("button:not(:disabled)")?.focus();}}}
           style={{
             position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(7,11,30,.72)',
             display: 'flex', alignItems: 'center', justifyContent: 'center', padding: 16,
@@ -216,7 +230,7 @@ export default function Roulette({ tickets = [], onResult, prizes = PRIZES }) {
             <div style={{ fontSize: 68, lineHeight: 1.2, margin: '8px 0' }}>{result.emoji}</div>
             <div style={{ fontSize: 22, fontWeight: 800, color: 'var(--text)' }}>{result.label}</div>
             <p style={{ marginTop: 10, fontSize: 14, color: 'var(--text-muted)', lineHeight: 1.6 }}>
-              {result.kind === 'none'
+              {saving ? '지급 서버 확인 중입니다.' : error ? '지급 여부를 확인하지 못했습니다. 보상함을 다시 확인하세요.' : result.kind === 'none'
                 ? '다음 기회에 다시 도전해요!'
                 : result.kind === 'points'
                   ? `+${result.points}점이 총점에 더해졌어요!`

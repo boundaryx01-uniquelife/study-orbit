@@ -27,7 +27,9 @@ const fmtShort = (m) =>
 const TIMER_KEY = 'study-orbit-timer',
   SUBJECT_KEY = 'study-orbit-last-subject';
 let viewSeq = 0,
-  refreshSeq = 0;
+  refreshSeq = 0,
+  dataRequestSeq = 0,
+  authInvalidated = false;
 const lastSubject = () => {
   try {
     const s = localStorage.getItem(SUBJECT_KEY);
@@ -107,9 +109,32 @@ function saveSession(s) {
   session = s;
   localStorage.setItem(KEY, JSON.stringify(s));
 }
-function clearSession() {
-  session = null;
-  localStorage.removeItem(KEY);
+function clearSession(explicitLogout = false) {
+  const previous=session,latest=readSession();
+  session=null;
+  // An earlier request/refresh must never log out a newly signed-in account.
+  if(latest?.access_token&&previous?.access_token&&(latest.access_token===previous.access_token||explicitLogout&&previous.user?.id&&latest.user?.id===previous.user.id))localStorage.removeItem(KEY);
+}
+function accountChanged(){
+  const error=Error('로그인 계정이 변경되었습니다. 현재 계정의 화면으로 돌아갑니다.');
+  if(!authInvalidated){
+    authInvalidated=true;dataRequestSeq++;refreshSeq++;clearInterval(timerTick);timer=null;profile=null;
+    data={goals:[],books:[],sessions:[],mistakes:[],academy:[],bookLogs:[]};
+    $('#modal')?.close();tabs(false);setHead('계정 확인','현재 로그인 상태를 확인합니다.');
+    html('<section class="panel light"><p role="status">현재 계정으로 다시 연결 중…</p></section>');
+    location.reload();
+  }
+  return error;
+}
+function currentAccount(expected=session){
+  const latest=readSession();
+  if(authInvalidated||!expected?.access_token||!session?.access_token||!latest?.access_token)throw accountChanged();
+  const owner=expected.user?.id,other=latest.user?.id;
+  if(owner&&other&&owner!==other||expected.access_token!==latest.access_token&&(!owner||!other))throw accountChanged();
+  // Same-account token rotation in another tab is legitimate. Use the
+  // newest token rather than refreshing the spent token or writing it back.
+  session=latest;
+  return latest;
 }
 async function localJson(url) {
   const r = await fetch(url);
@@ -119,10 +144,10 @@ async function localJson(url) {
 }
 async function authJson(url) {
   await ensureFreshSession();
-  const r = await fetch(url, {
-    headers: session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {},
-  });
+  const current=currentAccount();
+  const r = await fetch(url, { headers:{Authorization:`Bearer ${current.access_token}`} });
   const t = await r.text();
+  currentAccount(current);
   if (!r.ok) throw Error(r.status === 401 ? '로그인이 만료됐어요. 다시 로그인해 주세요.' : t || `HTTP ${r.status}`);
   return t ? JSON.parse(t) : null;
 }
@@ -142,7 +167,8 @@ function sessionExpiry() {
   }
 }
 async function refreshSession(force = false) {
-  if (!session?.refresh_token) return false;
+  const previous=currentAccount();
+  if (!previous.refresh_token) return false;
   const expires = sessionExpiry();
   if (!force && expires && expires > Date.now() / 1000 + 60) return true;
   if (refreshPromise) return refreshPromise;
@@ -150,13 +176,17 @@ async function refreshSession(force = false) {
     const r = await fetch(`${cfg.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
       method: 'POST',
       headers: hdr(false),
-      body: JSON.stringify({ refresh_token: session.refresh_token }),
+      body: JSON.stringify({ refresh_token: previous.refresh_token }),
     });
     const t = await r.text();
+    const latest=currentAccount(previous);
+    // Another tab may already have rotated this account's token. The
+    // previous refresh response is now stale even if the HTTP call worked.
+    if(latest.access_token!==previous.access_token)return true;
     if (!r.ok) throw Error('로그인 세션이 만료되었습니다. 다시 로그인해 주세요.');
     const next = JSON.parse(t);
-    if (!next?.access_token) throw Error('로그인 세션을 갱신할 수 없습니다.');
-    saveSession({ ...session, ...next });
+    if (!next?.access_token || previous.user?.id&&next.user?.id&&next.user.id!==previous.user.id) throw Error('로그인 세션을 갱신할 수 없습니다.');
+    saveSession({ ...previous, ...next });
     return true;
   })()
     .catch(() => false)
@@ -167,8 +197,12 @@ async function refreshSession(force = false) {
 }
 async function ensureFreshSession() {
   if (!session?.access_token) return false;
+  const before=currentAccount();
   const ok = await refreshSession(false);
   if (!ok) {
+    if(authInvalidated)throw Error('로그인 계정이 변경되었습니다.');
+    const latest=currentAccount(before);
+    if(latest.access_token!==before.access_token)return true;
     clearSession();
     throw Error('로그인 세션이 만료되었습니다. 다시 로그인해 주세요.');
   }
@@ -177,14 +211,16 @@ async function ensureFreshSession() {
 async function sb(path, opt = {}, retry = true) {
   const auth = opt.auth !== false;
   if (auth && !opt.skipRefresh) await ensureFreshSession();
+  const expected=auth?currentAccount():null;
   const r = await fetch(cfg.supabaseUrl + path, {
     method: opt.method || 'GET',
     headers: { ...hdr(auth), ...(opt.headers || {}) },
     body: opt.body,
   });
   const t = await r.text();
+  const latest=auth?currentAccount(expected):null;
   if (!r.ok) {
-    if (r.status === 401 && auth && retry && (await refreshSession(true)))
+    if (r.status === 401 && auth && retry && (latest.access_token!==expected.access_token||await refreshSession(true)))
       return sb(path, { ...opt, skipRefresh: true }, false);
     let msg = t;
     try {
@@ -206,9 +242,9 @@ async function optional(path) {
 async function loadUser() {
   try {
     const u = await sb('/auth/v1/user');
-    if (!u?.id) return false;
-    session.user = u;
-    localStorage.setItem(KEY, JSON.stringify(session));
+    if (!u?.id||session.user?.id&&session.user.id!==u.id) return false;
+    const latest=currentAccount();
+    saveSession({...latest,user:u});
     return true;
   } catch {
     return false;
@@ -236,23 +272,26 @@ async function ensureProfile(meta = {}) {
   profile = ins?.[0] || body;
 }
 async function loadData() {
+  const expected=currentAccount(),run=++dataRequestSeq,errors={};
   buildRecordCalendar ||= (await import('./hub-preview/calendar-core.js')).buildCalendar;
   const paged=async(table,order,optional=false)=>{
     try{
       const all=[];let page;
-      do{page=await sb('/rest/v1/'+table+'?select=*&user_id=eq.'+encodeURIComponent(session.user.id)+'&order='+order+',id.asc&limit=500&offset='+all.length);if(!Array.isArray(page))throw Error('기록 형식 오류');all.push(...page)}while(page.length===500);
+      do{page=await sb('/rest/v1/'+table+'?select=*&user_id=eq.'+encodeURIComponent(expected.user.id)+'&order='+order+',id.asc&limit=500&offset='+all.length);if(!Array.isArray(page))throw Error('기록 형식 오류');all.push(...page)}while(page.length===500);
       return all;
-    }catch(e){if(!optional)throw e;optionalErrors[table]=true;return []}
+    }catch(e){if(!optional)throw e;errors[table]=true;return []}
   };
-  optionalErrors={};
   const [p,b,g,s,m,a,l]=await Promise.all([
-    sb('/rest/v1/profiles?select=*&id=eq.'+encodeURIComponent(session.user.id)),
+    sb('/rest/v1/profiles?select=*&id=eq.'+encodeURIComponent(expected.user.id)),
     paged('books','created_at.desc'),paged('daily_goals','goal_date.desc'),paged('study_sessions','created_at.desc'),
-    sb('/rest/v1/memorable_mistakes?select=*&order=created_at.desc&limit=300'),
+    paged('memorable_mistakes','created_at.desc'),
     paged('academy_tasks','created_at.desc',true),paged('book_progress_logs','created_at.desc',true)
   ]);
-  profile=p?.[0]||profile;
+  currentAccount(expected);
+  if(run!==dataRequestSeq)return false;
+  profile=p?.[0]||profile;optionalErrors=errors;
   data={books:b||[],goals:g||[],sessions:s||[],mistakes:m||[],academy:a||[],bookLogs:l||[]};
+  return true;
 }
 function orbitRecordDays(start,end){
   return buildRecordCalendar({start,end,sessions:data.sessions,academy:data.academy,bookLogs:data.bookLogs,books:data.books,goals:data.goals});
@@ -360,11 +399,10 @@ async function saveForm(form, action, { busy = '저장 중…', fail = '저장 �
 async function refreshData() {
   const seq = ++refreshSeq,
     view = viewSeq,
-    before = JSON.stringify(data);
+    before = JSON.stringify([data,optionalErrors]);
   try {
-    await loadData();
-    if (seq !== refreshSeq || view !== viewSeq) return;
-    if (JSON.stringify(data) !== before) render();
+    if(!await loadData()||seq !== refreshSeq || view !== viewSeq) return;
+    if (JSON.stringify([data,optionalErrors]) !== before) render();
   } catch (e) {
     console.warn('background refresh failed', e);
     if (seq === refreshSeq) toast('최신 데이터를 불러오지 못해 저장된 화면을 보여 드립니다.');
@@ -402,8 +440,8 @@ function bindLogout() {
     b.onclick = () => {
       clearInterval(timerTick);
       timer = null;
-      clearSession();
-      profile = null;
+      clearSession(true);
+      dataRequestSeq++;refreshSeq++;profile=null;
       data = { goals: [], books: [], sessions: [], mistakes: [], academy: [], bookLogs: [] };
       auth('signin');
     };
@@ -506,7 +544,14 @@ async function loadRewardHubSummary(){
   const coupons=results[1].status==='fulfilled'?`보유 쿠폰 ${results[1].value}장`:'쿠폰 조회 실패';
   slot.textContent=time+' | '+coupons;
 }
-addEventListener('storage',e=>{if(e.key===KEY){const latest=readSession();if(latest?.user?.id!==session?.user?.id||!latest?.access_token){rewardSummarySeq++;const slot=$('#rewardHubSummary');if(slot)slot.textContent='계정 변경 · 새로고침해 주세요.';}}});
+addEventListener('storage',e=>{if(e.key===KEY||e.key===null){
+ const latest=readSession();
+ if(session?.access_token){
+  try{currentAccount()}catch{return}
+  if(latest?.access_token===session.access_token&&$('#rewardHubSummary'))void loadRewardHubSummary();
+ }else if(latest?.access_token){location.reload();}
+}});
+addEventListener('pageshow',e=>{if(e.persisted&&session?.access_token){try{currentAccount()}catch{return}}});
 addEventListener('pageshow',e=>{if(e.persisted&&$('#rewardHubSummary'))void loadRewardHubSummary()});
 function renderToday() {
   setHead('오늘의 궤도', '목표를 보고, 체크하고, 공부로 이어갑니다.');

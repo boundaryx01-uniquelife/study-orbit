@@ -115,7 +115,7 @@ function actualMetrics(a){const m=[];
  }
  if(a.source==='bookleader'){
   if(finite(a.pages))m.push('읽은 쪽 '+num(a.pages)+'쪽');else m.push('쪽수 기록 없음');
-  if(finite(a.books)&&Number(a.books)>0)m.push('완독 '+num(a.books)+'권');
+  if(finite(a.books)&&Number(a.books)>0)m.push('완독 기록 '+num(a.books)+'건');
  }
  if(a.source==='voca'){if(finite(a.count))m.push('대결 '+num(a.count)+'회');m.push('계정 활동 · 학습시간 합산 제외')}
  if(a.source==='teaching'){if(finite(a.score))m.push('아빠 '+num(a.score)+'/'+(finite(a.total)?num(a.total):'—')+'점');m.push('학습자 성취·시간 합산 제외')}

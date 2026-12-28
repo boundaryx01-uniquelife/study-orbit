@@ -23,7 +23,7 @@ export async function searchLibsByBook(isbn13) {
 export async function checkBookExist(libCode, isbn13) {
   const data = await apiGet('bookExist', { libCode, isbn13 });
   const result = data.response?.result;
-  return { hasBook: result?.hasBook === 'Y', loanAvailable: result?.loanAvailable === 'Y' };
+  return { hasBook: result?.hasBook === 'Y' ? true : result?.hasBook === 'N' ? false : null, loanAvailable: result?.loanAvailable === 'Y' ? true : result?.loanAvailable === 'N' ? false : null };
 }
 
 // 서버 프록시가 키를 가지고 있으므로 화면에서는 항상 사용 가능으로 둔다.

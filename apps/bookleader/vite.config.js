@@ -9,9 +9,10 @@ export default defineConfig({
   build: {
     outDir: fileURLToPath(new URL('../../public/bookleader', import.meta.url)),
     emptyOutDir: true,
+    rollupOptions: { external: ['/shared/session.js'] },
   },
   server: {
     port: 5174,
-    proxy: { '/api': 'http://localhost:8000' },
+    proxy: { '/api': 'http://localhost:8000', '/shared': 'http://localhost:8000' },
   },
 });

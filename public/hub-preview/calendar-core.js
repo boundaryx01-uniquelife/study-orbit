@@ -85,13 +85,16 @@ function sessionProjection(row){
  return {event,meta};
 }
 
+// Old BookLeader rows used pages instead of pagesRead. Keep a missing or
+// invalid value unknown; valid nonnegative integer strings can be legacy data.
+const readingPagesCount=v=>count(typeof v==='string'&&/^\d+$/.test(v.trim())?Number(v):v);
 function readingProjection(row){
  const d=obj(row.data)?row.data:{};
  if(!validDate(d.readDate))return null;
  // The existing adapter supplies the canonical date/source association.
  // Missing historical page/completion values are kept null, not assumed zero.
  const adapted=readingLog(row,true);
- return {event:{...adapted,pages:count(d.pagesRead),books:typeof d.completed==='boolean'?Number(d.completed):null},
+ return {event:{...adapted,pages:readingPagesCount(d.pagesRead??d.pages),books:typeof d.completed==='boolean'?Number(d.completed):null},
   meta:{title:text(d.title,'북리더 독서'),note:'독서량 기록 · 소요시간 없음'+(typeof d.readTime==='string'&&/^([01]\d|2[0-3]):[0-5]\d$/.test(d.readTime)?' · 기록 시각 '+d.readTime:'')}};
 }
 

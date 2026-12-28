@@ -35,3 +35,14 @@
 @media print{.wb-print .wb-sources{font-size:9pt;break-inside:avoid-page}}
 
 @media print{html,body,.master-light,.master-light .shell{background:#fff!important;color:#111!important;color-scheme:light!important}.wb-check-print-start{break-before:auto;break-after:avoid-page}@page{background:#fff}}
+
+/* Keyboard and small-screen audit: preserve readable equations and focus. */
+.master-light .wb-toolbar button{min-height:44px}
+.master-light .details summary,.master-light .wb-check summary{min-height:44px}
+.master-light .question,.master-light .choice span:last-child{overflow-wrap:anywhere;min-width:0}
+.master-light .question:focus-visible{outline:2px solid #264fa8;outline-offset:5px;border-radius:4px}
+.master-light .check{min-height:44px}
+.master-light .wb-action,.master-light .teach-entry a{min-height:44px}
+.master-light .teach-entry a{display:inline-flex;align-items:center}
+
+.master-light .wb-intro h1:focus-visible,.master-light #explain h2:focus-visible{outline:2px solid #264fa8;outline-offset:5px;border-radius:4px}

@@ -183,22 +183,40 @@ openBookLog = function(id) {
     m.close(); await loadData(); renderBooks();
   }); };
 };
-openTimerEnd = function() {
-  if (!timer) return;
-  const ms = timerElapsed(), minutes = Math.max(1,Math.round(ms/60000));
-  const b = bookById(timer.bookId), m = $('#modal');
-  if (!timer.requestId) { timer.requestId = crypto.randomUUID(); saveTimer(); }
-  const endedAt = new Date().toISOString();
-  // Page, problem and memo inputs at timer completion are saved only by the linked-book contract. A standalone timer is time only.
-  m.innerHTML = `<form class="modal-body end-form" id="timerEndForm"><h3>학습 종료</h3><p><b>${clock(ms)}</b> 공부했습니다.</p>${b ? `${pageFields(b)}${problemFields('tes','tew')}<div class="field"><label class="label" for="tem">문제집 메모 (선택)</label><textarea id="tem" rows="2"></textarea></div>` : ''}<div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">계속 공부</button><button class="primary">종료 저장</button></div></form>`;
+openTimerEnd = async function(expected=timer) {
+  if(!expected)return;
+  let current;
+  try{
+    current=await timerSnapshot();
+    if(!current||current.requestId!==expected.requestId)throw timerConflict();
+  }catch(e){reportTimerError(e);return}
+  const ms=current.pending?.ms??timerElapsed(),minutes=Math.max(1,Math.round(ms/60000));
+  const b=bookById(current.bookId),m=$('#modal'),endedAt=new Date().toISOString(),date=today();
+  const pending=current.pending;
+  // On refresh or another tab after an uncertain response, show the saved
+  // immutable payload instead of accepting new inputs for an already-sent ID.
+  m.innerHTML = `<form class="modal-body end-form" id="timerEndForm"><h3>${pending?'종료 저장 다시 확인':'학습 종료'}</h3><p><b>${clock(ms)}</b> 공부했습니다.</p>${pending?'<p class="muted small">이전과 동일한 요청만 다시 확인합니다. 중복 기록하지 않습니다.</p>':b ? `${pageFields(b)}${problemFields('tes','tew')}<div class="field"><label class="label" for="tem">문제집 메모 (선택)</label><textarea id="tem" rows="2"></textarea></div>` : ''}<div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">${pending?'닫기':'계속 공부'}</button><button class="primary">종료 저장</button></div></form>`;
   m.showModal();
   $('#timerEndForm').onsubmit = e => { e.preventDefault(); saveForm(e.currentTarget, async () => {
-    const counts = b ? readProblems('#tes','#tew') : { solved: 0, wrong: 0 };
-    if (b) await addBookProgress(b.id,{...counts,...readPages(b),minutes,memo:$('#tem').value.trim(),requestId:timer.requestId,startedAt:timer.startedAt,endedAt,subject:timer.subject});
-    else await sb('/rest/v1/study_sessions',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify({id:timer.requestId,user_id:session.user.id,book_id:null,subject:timer.subject,mode:'self',started_at:timer.startedAt,ended_at:endedAt,minutes,solved_count:counts.solved,wrong_count:counts.wrong})});
-    rememberSubject(timer.subject);
-    clearTimer(); m.close(); renderStudy();
-    try { await loadData(); renderStudy(); } catch (error) { toast('저장은 완료됐지만 목록을 새로 불러오지 못했습니다.'); }
+    const prepared=await prepareTimerCompletion(current,()=>{
+      const counts=b?readProblems('#tes','#tew'):{solved:0,wrong:0};
+      const payload=b?{kind:'book',ms,bookId:b.id,body:{date,...counts,...readPages(b),minutes,memo:$('#tem').value.trim(),requestId:current.requestId,startedAt:current.startedAt,endedAt,subject:current.subject}}:{kind:'direct',ms,body:{id:current.requestId,user_id:session.user.id,book_id:null,subject:current.subject,mode:'self',started_at:current.startedAt,ended_at:endedAt,minutes,solved_count:counts.solved,wrong_count:counts.wrong}};
+      return payload;
+    });
+    // No mutable global timer inputs after the async boundary. A separate
+    // per-record submission lock protects the definitive-rejection check from
+    // a concurrent retry that may have already reached the server.
+    const result=await submitTimerCompletion(prepared,async payload=>{
+      if(payload.kind==='book')await addBookProgress(payload.bookId,payload.body);
+      else if(payload.kind==='direct')await sb('/rest/v1/study_sessions',{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(payload.body)});
+      else throw Error('저장 요청 형식을 확인해 주세요.');
+    });
+    if(result.rejected){
+      m.close();renderStudy();toast('저장이 거절되었습니다. 측정한 시간은 그대로 보존했습니다. 내용을 확인하고 다시 종료 저장해 주세요.');
+      return;
+    }
+    rememberSubject(result.subject);m.close();renderStudy();
+    try{await loadData();renderStudy()}catch(error){toast('저장은 완료됐지만 목록을 새로 불러오지 못했습니다.')}
   }); };
 };
 bookCard = function(b) {

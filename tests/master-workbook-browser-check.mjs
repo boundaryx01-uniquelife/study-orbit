@@ -31,7 +31,7 @@ const srv=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://loca
 await new Promise(r=>srv.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+srv.address().port;
 const browser=await chromium.launch({executablePath:process.env.CHROMIUM||'/tmp/chromium',headless:true,args:['--no-sandbox','--disable-gpu','--single-process']});
 const headers={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'authorization,apikey,content-type,prefer','content-type':'application/json'};
-let errors=[],outside=[],calls=[],failSync=false,dropSubmitAck=false;
+let errors=[],outside=[],calls=[],failSync=false,dropSubmitAck=false,dropParentStartAck=false,dropParentSubmitAck=false;
 try{
  const context=await browser.newContext({viewport:{width:360,height:800},locale:'ko-KR',timezoneId:'Asia/Seoul',serviceWorkers:'block'});
  await context.route(fake+'/**',async route=>{
@@ -47,6 +47,8 @@ try{
     if(failSync&&name==='master_sync')return send(503,{message:'synthetic outage'});
     const body=req.postDataJSON()||{},types=argTypes[name],args=(argKeys[name]||[]).map((k,i)=>types[i]==='jsonb'?JSON.stringify(body[k]):body[k]);
     const result=await as(owner,async()=> (await q(`select public.${name}(${types.map((t,i)=>'$'+(i+1)+'::'+t).join(',')}) as v`,args))[0].v);
+    if(dropParentStartAck&&name==='master_teaching_start'){dropParentStartAck=false;return send(503,{message:'synthetic parent start response lost'})}
+    if(dropParentSubmitAck&&name==='master_teaching_submit'){dropParentSubmitAck=false;return send(503,{message:'synthetic parent submit response lost'})}
     if(dropSubmitAck&&name==='master_sync'&&body.p_state?.exams?.length){dropSubmitAck=false;return send(503,{message:'synthetic committed response lost'})}
     return send(200,result)
    }
@@ -58,7 +60,7 @@ try{
  const page=await context.newPage();
  page.on('dialog',dialog=>dialog.accept());page.on('pageerror',e=>errors.push(e.message));page.on('request',r=>{const u=new URL(r.url());if(['http:','https:'].includes(u.protocol)&&u.origin!==base&&u.origin!==fake)outside.push(r.url())});
  console.log('root navigation');await page.goto(base+'/');await page.evaluate(({A})=>localStorage.setItem('study-orbit-session-v068',JSON.stringify({access_token:'browser-token-A',refresh_token:'browser-refresh-A',expires_at:Math.floor(Date.now()/1000)+3600,user:{id:A}})),{A});await page.reload();await page.locator('a[href="/master/"]').click();
- await page.locator('#learnBtn').waitFor();await page.locator('#learnBtn').click();await page.locator('#wb-concepts').waitFor();
+ await page.locator('#learnBtn').waitFor();await page.locator('#learnBtn').focus();await page.locator('#learnBtn').press('Enter');await page.locator('#wb-concepts').waitFor();assert(await page.locator('.wb-intro h1').evaluate(el=>document.activeElement===el));
  const codes=Object.keys(worksheets);const intro=codes.slice(0,4);assert.equal(codes.length,31);
  const noOverflow=()=>page.evaluate(()=>document.documentElement.scrollWidth<=window.innerWidth);
  for(const c of codes){
@@ -100,11 +102,37 @@ try{
  await page.locator('#workbookTeach').click();await page.locator('#startExam').waitFor();
  assert.deepEqual(await page.locator('[data-code]:checked').evaluateAll(els=>els.map(x=>x.dataset.code)),[wanted]);
  assert((await page.locator('#fromWorkbook').innerText()).includes('기본량과 단위'));
- await page.locator('#startExam').click();await page.locator('[data-option]').first().waitFor();
+ dropParentStartAck=true;await page.locator('#startExam').click();await page.locator('[data-option]').first().waitFor();
  const open=(await as(A,()=>q('select public.master_teaching_status() v')))[0].v.open;assert.equal(open.questions.length,10);assert.deepEqual(open.scope,[wanted]);assert(open.questions.every(q=>q.standard===wanted&&!('answer'in q)));
- for(let i=0;i<10;i++){const t=open.questions[i];await page.locator('[data-option="'+t.options.indexOf('right-'+t.id)+'"]').click();if(i===1){await page.reload();await page.locator('[data-option][aria-pressed=true]').waitFor()}await page.locator('#next').click()}
+ for(let i=0;i<10;i++){
+  const t=open.questions[i],choice=page.locator('[data-option="'+t.options.indexOf('right-'+t.id)+'"]');
+  if(i===0)await page.evaluate(()=>{window.__oldSet=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k.startsWith('orbit-teacher-resume-'))throw Error('synthetic storage blocked');return window.__oldSet.call(this,k,v)}});
+  await choice.focus();await choice.press('Enter');assert(await page.locator('[data-option][aria-pressed=true]').evaluate(el=>document.activeElement===el));
+  if(i===0){await page.locator('#parentStorageStatus').getByText('답안을 이 브라우저에 저장하지 못했어요.',{exact:false}).waitFor();await page.evaluate(()=>{Storage.prototype.setItem=window.__oldSet})}
+  if(i===1){
+   const key='orbit-teacher-resume-'+encodeURIComponent(A)+':'+open.id;
+   await page.evaluate(key=>{const v=JSON.parse(localStorage.getItem(key));v.answers.bogus=999;localStorage.setItem(key,JSON.stringify(v))},key);
+   failSync=true;await page.reload();await page.locator('[data-option][aria-pressed=true]').waitFor();
+   assert((await page.locator('#parentStorageStatus').innerText()).includes('일부 저장 답안'));assert((await page.locator('[role=status]').allTextContents()).some(t=>t.includes('2/10 응답')));
+   failSync=false;
+   // Open second tab on the exact same parent attempt and save a different
+   // choice. First tab must not silently overwrite; explicit reload recovers.
+   const otherPage=await context.newPage();await otherPage.goto(page.url());
+   await otherPage.locator('[data-option][aria-pressed=true]').waitFor();
+   const alternate=(t.options.indexOf('right-'+t.id)+1)%t.options.length;
+   await otherPage.locator('[data-option="'+alternate+'"]').click();
+   await otherPage.locator('[data-option="'+alternate+'"][aria-pressed=true]').waitFor();
+   await page.locator('#parentReload').waitFor();assert(await page.locator('#next').isDisabled());assert(await page.locator('[data-option]').first().isDisabled());
+   await otherPage.close();await page.locator('#parentReload').click();await page.locator('[data-option="'+alternate+'"][aria-pressed=true]').waitFor();
+   await page.locator('[data-option="'+t.options.indexOf('right-'+t.id)+'"]').click();await page.locator('[data-option="'+t.options.indexOf('right-'+t.id)+'"][aria-pressed=true]').waitFor();
+   console.log('same-browser parent competing tab blocks stale checkpoint/submit and reloads exact latest answer');
+  }
+  if(i===9)dropParentSubmitAck=true;
+  await page.locator('#next').click();
+  if(i<9){await page.locator('[role=progressbar][aria-valuenow="'+(i+2)+'"]').waitFor();assert(await page.locator('#parentQuestion').evaluate(el=>document.activeElement===el))}
+ }
  await page.getByText('10/10',{exact:true}).waitFor();assert.equal((await as(A,()=>q('select public.master_teaching_status() v')))[0].v.coupons.length,1);
- assert.equal((await as(A,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,4);console.log('same-scope teacher test 10/10, coupon once, learner unchanged');
+ assert.equal((await as(A,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,4);console.log('same-scope parent 10/10, lost start/submit ACK recovered, invalid local fields/storage failure handled, optional student sync outage does not block, learner unchanged');
  // Verify expanded exam selection, persisted exposure, and remaining availability.
  await page.goto(base+'/master/');await page.locator('#examBtn').click();const examTotal=master.items.filter(q=>q.pool==='exam'&&intro.includes(q.standard_code)).length;assert((await page.locator('#app').innerText()).includes('미노출 '+examTotal+'개'));if(examTotal>=30){assert.deepEqual(await page.locator('#examSize option').evaluateAll(els=>els.map(x=>x.textContent)),['10문항','20문항','30문항'])}assert((await page.locator('#mockBtn').innerText()).includes('10문항'));
  await page.locator('#mockBtn').click();await page.locator('#next').waitFor();
@@ -163,6 +191,21 @@ for(let i=0;i<4;i++){await page.locator('#next').waitFor();if(await page.locator
 await page.getByText('오늘 복습 결과',{exact:true}).waitFor();assert.equal(await page.locator('#explainBtn').count(),1);assert((await page.locator('#courseContext').innerText()).includes('통합과학2'));const c2State=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;assert(c2State.attempts.filter(a=>a.standard===course2.code&&a.mode==='practice').length===4);
 await page.locator('#explainBtn').click();await page.locator('#workbookTeach').waitFor();assert((await page.locator('#courseContext').innerText()).includes('통합과학2'));assert((await page.locator('#workbookTeach').getAttribute('href')).includes(encodeURIComponent(course2.code)));await page.locator('#nextWorksheet').click();assert(await page.locator('#wb-concepts').isVisible());console.log('course2 worksheet, four practice outcomes, same scope teaching link, next lesson navigation');
  assert.equal((await as(B,()=>q('select public.master_sync() v')))[0].v.state.attempts.length,0);
+ // Synthetic retired and version-changed exam: show saved outcome, never the current answer.
+ const archivedState=(await as(A,()=>q('select public.master_sync() v')))[0].v.state;
+ const archivedCode=codes[1],current=master.items.find(q=>q.standard_code===archivedCode&&q.pool==='exam'),archiveId='archive-version-fixture';
+ archivedState.attempts.push({id:archiveId+':'+current.id,itemId:current.id,version:current.version+100,standard:archivedCode,skill:'historical skill',family:current.family,difficulty:current.difficulty,answer:'historical response',correct:true,mode:'exam',at:'2026-01-01'},{id:archiveId+':retired-item',itemId:'retired-item',version:1,standard:archivedCode,skill:'historical skill',family:'retired-family',difficulty:'기초',answer:'old response',correct:false,mode:'exam',at:'2026-01-01'});
+ archivedState.exams.push({id:archiveId,date:'2026-01-01',itemIds:[current.id,'retired-item'],correct:1,auto:2,written:0});archivedState.scope=[archivedCode];
+ archivedState.exposedExam=[...new Set([...archivedState.exposedExam,...master.items.filter(q=>q.standard_code===archivedCode&&q.pool==='exam').map(q=>q.id)])];
+ await db.exec('reset role');await db.query('update orbit_private.master_accounts set state=$1::jsonb where user_id=$2::uuid',[JSON.stringify(archivedState),A]);
+ await page.goto(base+'/master/');await page.locator('#examBtn').click();assert(await page.locator('#mockBtn').isDisabled());assert((await page.locator('#app').innerText()).includes('미노출 문항이 없는 범위'));
+ await page.locator('[data-report="'+archiveId+'"]').click();await page.getByText('모의고사 결과',{exact:true}).waitFor();
+ assert((await page.locator('#app').innerText()).includes('2개 기존 문항의 당시 해설'));assert((await page.locator('#app').innerText()).includes('1/2'));assert.equal(await page.locator('#app .answer').count(),0);
+ await page.locator('#app details summary').first().click();assert((await page.locator('#app').innerText()).includes('historical response'));assert((await page.locator('#app').innerText()).includes('문항 버전 변경'));assert(!await page.locator('#app').getByText(current.answer,{exact:true}).count());
+ for(const width of [320,768,1440]){await page.setViewportSize({width,height:800});assert(await noOverflow(),'historical result overflow '+width)}
+ await page.setViewportSize({width:360,height:800});
+ console.log('archived results retain score/response without reinterpreting old versions; exhausted scope blocked; 320/768/1440px fit');
+
  // Earlier multi-scope session must be visibly identified, not silently
  // treated as a match just because the requested one lesson is contained.
  const multi=[codes[0],codes[2]];

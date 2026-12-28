@@ -47,9 +47,10 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData, cont
   const set = (field, value) => { setForm(f => ({ ...f, [field]: value })); setError(''); };
 
   // 당일 읽은 페이지 계산
-  const startPage  = parseInt(form.startPage) || 0;
-  const endPage    = parseInt(form.endPage)   || 0;
-  const totalPages = parseInt(form.totalPages) || 0;
+  const pageNumber = value => /^\d+$/.test(String(value).trim()) && Number.isSafeInteger(Number(value)) && Number(value) <= 100000 ? Number(value) : 0;
+  const startPage = pageNumber(form.startPage);
+  const endPage = pageNumber(form.endPage);
+  const totalPages = pageNumber(form.totalPages);
   const pagesRead  = (startPage > 0 && endPage >= startPage) ? (endPage - startPage + 1) : 0;
 
   const previewScore = form.title && pagesRead > 0
@@ -61,6 +62,11 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData, cont
   async function handleSubmit(e) {
     e.preventDefault();
     if (loading || submitting.current) return;
+    const date = form.readDate;
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || date > today() ||
+        !Number.isFinite(Date.parse(date)) || new Date(date).toISOString().slice(0,10) !== date) {
+      setError('읽은 날짜를 오늘 또는 이전의 실제 날짜로 입력해 주세요.'); return;
+    }
     if (!form.title.trim())          { setError('책 제목을 입력해 주세요.'); return; }
     if (!totalPages || totalPages < 1) { setError('전체 페이지 수를 입력해 주세요.'); return; }
     if (!startPage || startPage < 1)   { setError('시작 쪽을 입력해 주세요.'); return; }
@@ -119,7 +125,7 @@ export default function LogForm({ onSubmit, onCancel, loading, initialData, cont
 
         <div className="form-group">
           <label htmlFor="reading-date">📅 읽은 날짜</label>
-          <input id="reading-date" type="date" value={form.readDate} onChange={e => set('readDate', e.target.value)} />
+          <input id="reading-date" type="date" required max={today()} value={form.readDate} onChange={e => set('readDate', e.target.value)} />
           <div style={{ marginTop: 4, fontSize: 11, color: 'var(--text-muted)' }}>
             🕒 {isEdit
               ? (initialData?.readTime ? `기록 시각 ${formatTimeKorean(initialData.readTime)}` : '기록 시각 없음 (이전 기록)')

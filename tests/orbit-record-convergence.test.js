@@ -70,3 +70,16 @@ test('zero-default time-only rows are not mislabeled as known problems; partial 
  s=dashboardSummary(partial,today);assert.equal(s.weekly.problemSolved,7);assert.equal(s.weekly.problemWrongKnown,false);assert.equal(s.weekly.problemWrongUnknown,true);
  assert.match(dashboardMarkup(s,{}),/ORBIT 문제 오답<\/th><td>미기록/);
 });
+
+test('legacy BookLeader pages field is counted and completion rows are labeled as records',()=>{
+ const days=buildCalendar({...range,reading:[
+  {id:'old',data:{readDate:today,title:'반복 독서',pages:16,completed:true}},
+  {id:'repeat',data:{readDate:today,title:'반복 독서',pagesRead:'7',completed:true}},
+  {id:'missing',data:{readDate:today,title:'미상',pagesRead:' 잘못된 숫자 ',completed:false}}
+ ]});
+ const s=dashboardSummary(days,today);
+ assert.equal(s.weekly.readingPages,23);assert.equal(s.weekly.readingPagesUnknown,true);
+ assert.equal(s.weekly.readingBooks,2);
+ const markup=dashboardMarkup(s,{});assert.match(markup,/완독 기록<\/th><td>2건/);
+ assert.match(calendarMarkup({byDay:days,focus:today,showDetail:true}),/완독 기록 1건/);
+});

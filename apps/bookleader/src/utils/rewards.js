@@ -1,4 +1,4 @@
-import { addDaysKey } from './kst';
+import { addDaysKey } from './kst.js';
 
 // ── 룰렛 상품표 (여기만 고치면 룰렛·확률이 바뀐다) ─────────────────
 // kind: 'points' = 점수 즉시 지급 / 'coupon' = 쿠폰함으로 (관리자 승인 후 사용)
@@ -44,19 +44,24 @@ export const STREAK_EVENTS = [                     // 연속 독서 이벤트
  * 지금 받을 자격이 있는 티켓/보너스 목록 (ID가 고정이라 여러 번 계산해도 중복 발급 없음)
  * - logScore: 독서 기록 점수 합계 (보너스 점수는 제외 → 보너스가 티켓을 낳는 순환 방지)
  * - baseline: 보상 기능을 처음 켠 시점의 점수. 그 이전 점수는 소급하지 않는다.
- * - streak:   현재 연속일, today: 'YYYY-MM-DD'(KST)
+ * - streak:   현재 연속일, streakEnd: 실제 연속 마지막 독서일(KST)
  */
-export function computeEligible(logScore, baseline, streak, today) {
+export function computeEligible(logScore, baseline, streak, streakEnd) {
   const tickets = [];
   const bonuses = [];
+  if (![logScore, baseline].every(v => Number.isSafeInteger(v) && v >= 0) ||
+      !Number.isSafeInteger(streak) || streak < 0 ||
+      Math.floor((logScore - baseline) / SCORE_PER_TICKET) > 10000) {
+    return { tickets, bonuses, invalid: true };
+  }
 
   for (let k = 1; baseline + k * SCORE_PER_TICKET <= logScore; k++) {
     tickets.push({ id: `pts_${k}`, label: `독서 ${(baseline + k * SCORE_PER_TICKET).toLocaleString()}점 달성` });
   }
 
   // 연속 구간의 시작일을 ID에 넣어, 끊겼다가 새로 달성하면 다시 받을 수 있게 함
-  if (streak > 0) {
-    const startKey = addDaysKey(today, -(streak - 1));
+  if (streak > 0 && streakEnd) {
+    const startKey = addDaysKey(streakEnd, -(streak - 1));
     for (const ev of STREAK_EVENTS) {
       if (streak < ev.days) continue;
       const id = `streak_${ev.days}_${startKey}`;
@@ -73,3 +78,9 @@ export const COUPON_STATUS = {
   approved:  { label: '승인됨',      color: '#10B981' },
   used:      { label: '사용완료',    color: '#9CA3AF' },
 };
+
+export function unclaimedReward(item, existing) {
+  if (existing.has(item.id)) return false;
+  const match = /^(streak_\d+_)(\d{4}-\d{2}-\d{2})$/.exec(item.id);
+  return !match || !existing.has(match[1] + addDaysKey(match[2], 1));
+}

@@ -1,6 +1,6 @@
-import * as api from './api.js?v=0.5.1';
+import * as api from './api.js?v=121';
 import { AVATARS, DIRECTIONS, parseScore, summarize, monthly, unitLabel, deckStats, reviewDays, ticketSource, ticketDate, kstDate, learnerRecord } from './core.js?v=0.5.2';
-import { decksView, searchResults } from './decks.js?v=0.5.5';
+import { decksView, searchResults } from './decks.js?v=121';
 import { showIntro } from './intro.js';
 
 // 인트로는 데이터 불러오기를 기다리지 않고 바로 띄운다.
@@ -22,9 +22,22 @@ let battleDraft = {};
 let rewardRecipient = null, recipientUnavailable = false, examNotice = "";
 const linkedExamIds=new Set();
 const activeDecks = () => data.decks.filter(d => !d.archived);
-// 저장에 성공하기 전까지 같은 요청 번호를 써서 재시도가 중복 저장되지 않게 한다.
-const requestIds = {};
-const requestId = key => requestIds[key] ||= crypto.randomUUID();
+const isPhotoDeck = d => d?.publisher === 'ORBIT 사진 대결 자동 단어장';
+const manualDecks = () => activeDecks().filter(d => !isPhotoDeck(d));
+const photoLink = '/voca/photo/quick.html#saved';
+// Preserve an immutable, owner-scoped pending write across a lost response or
+// reload. Confirm the canonical record before letting a second battle start.
+let pendingBattle=null;
+const pendingKey=()=> 'voca-pending-battle-v1:'+api.ownerId();
+function keepPending(value){
+ pendingBattle=value;
+ try{if(value)sessionStorage.setItem(pendingKey(),JSON.stringify(value));else sessionStorage.removeItem(pendingKey())}catch{}
+}
+function readPending(){
+ try{const v=JSON.parse(sessionStorage.getItem(pendingKey())||'null');if(v?.owner===api.ownerId()&&typeof v?.payload?.p_request_id==='string')pendingBattle=v}catch{}
+}
+const savedPending=()=>pendingBattle&&data.battles.find(b=>b.id===pendingBattle.savedId||b.request_id===pendingBattle.payload.p_request_id);
+
 const PAGE = 20;
 let historyLimit = PAGE;
 
@@ -100,17 +113,17 @@ async function restoreExamDraft() {
     const saved=data.battles.find(b=>b.request_id===e.id);
     if(saved){examNotice='이미 결과를 저장한 시험 세트입니다. 아래 대결 기록에서 확인하세요. 새 대결은 새 시험 세트를 생성하세요.';return}
     battleDraft={deck:did,day:e.from,exam:{id:e.id,deck:did,from:e.from,to:e.to,direction:e.kind,total:e.qs.length}};
-  } catch {examNotice='시험 세트를 확인하지 못했습니다. 종이 시험에서 다시 열어 주세요.'}
+  } catch(e) {if(e instanceof api.LoginRequired)throw e;examNotice='시험 세트를 확인하지 못했습니다. 종이 시험에서 다시 열어 주세요.'}
 }
 function recentDeck() {
-  return activeDecks().sort((a,b)=>{
+  return manualDecks().sort((a,b)=>{
     let date=x=>latestBattle(x.id)?.played_on||'';
     return date(b).localeCompare(date(a)) || String(b.created_at||'').localeCompare(String(a.created_at||''));
   })[0];
 }
 async function loadRecipient(){
   try{const status=await api.rpc('orbit_reward_status',{});rewardRecipient=status?.recipient_id||null;recipientUnavailable=false}
-  catch{rewardRecipient=null;recipientUnavailable=true}
+  catch(e){if(e instanceof api.LoginRequired)throw e;rewardRecipient=null;recipientUnavailable=true}
 }
 
 const REWARD_LINK = '/hub-preview/#reward';
@@ -146,7 +159,7 @@ function pouchLog() {
 
 const views = {
   dashboard() {
-    const players = active(), s = stats(), decks = activeDecks();
+    const players = active(), s = stats(), decks = manualDecks();
     const shown = data.characters.filter(c => !c.hidden || s.get(c.id).win + s.get(c.id).draw + s.get(c.id).loss);
     const owners = data.characters.filter(c => !c.hidden || s.get(c.id).left > 0);
     const months = monthly(data.battles, data.tickets, data.uses, today());
@@ -155,7 +168,7 @@ const views = {
     const personal=selected&&!selected.hidden?learnerRecord(data.battles,selected.id):null;
     const recordPanel=panel(`<h2>기준 학습자 전적</h2>${personal?`<div class="who">${who(selected)}</div><div class="learner-stats"><div><strong>${personal.win}승 ${personal.draw}무 ${personal.loss}패</strong><small>전체 대결</small></div><div><strong>${personal.current}회</strong><small>현재 연승</small></div><div><strong>${personal.best}회</strong><small>최고 연승</small></div></div><p class="muted small">무승부·패배 시 연승이 끊깁니다.</p>`:`<p class="muted">${recipientUnavailable?'기준 학습자 조회 불가':'아직 기준 학습자를 지정하지 않았어요.'}</p>`}<a class="ghost" href="${REWARD_LINK}">통합 보상함에서 학습자 지정 ↗</a>`);
     const cta = '<a class="primary big-cta" href="#battle">대결 시작</a>';
-    const intro = players.length < 2 || !decks.length ? panel(`<h2>같이 외우고, 겨뤄 보자</h2>
+    const intro = players.length < 2 || !recent ? panel(`<h2>같이 외우고, 겨뤄 보자</h2>
       <ol class="rules"><li>같은 시험지를 풀고 맞은 개수를 입력해요.</li><li>이긴 사람은 통합 보상함에 자유시간 10분 적립!</li><li>무승부와 진 사람은 티켓이 없어요.</li></ol>${cta}`)
       : panel(`<h2>오늘의 단어 대결</h2><p class="muted small">최근 단어장 · ${esc(recent?.title)}</p><a class="primary big-cta" href="#battle">대결 시작</a>
       <p class="muted small">사진 찍기 → 시험지 만들기 → 출력 → 대결</p><button type="button" class="ghost" data-start="${esc(recent.id)}">결과 직접 입력</button><a class="ghost" href="#decks">저장 단어 복습 · 단어장</a>`);
@@ -173,6 +186,7 @@ const views = {
     }).join('')}</div>` : empty('캐릭터를 만들면 통계가 보입니다.');
     const totals = `<div class="totals"><div><b>${data.battles.length}</b><small>대결</small></div><div><b>${sum('issued')}분</b><small>통합 적립</small></div>
       <div><b>${sum('used')}분</b><small>사용</small></div><div><b>${sum('left')}분</b><small>남음</small></div></div>`;
+    const photoCount=data.battles.filter(b=>isPhotoDeck(data.decks.find(d=>d.id===b.deck_id))).length;
     const progress = decks.length ? `<div class="stack"><h3>단어장 진행도</h3>${decks.map(d => {
       const ds = deckStats(d, data.battles);
       return `<div class="deck-prog"><strong>${esc(d.title)}</strong>${players.map(c => {
@@ -182,10 +196,10 @@ const views = {
       }).join('')}</div>`;
     }).join('')}</div>` : '';
     const more = `<details class="panel more-stats"><summary>자세한 통계</summary><div class="stack">
-      <div class="stack"><h3>대결 전적·통합 자유시간</h3>${cards}${totals}</div>${progress}
+      <div class="stack"><h3>대결 전적·통합 자유시간</h3>${cards}${totals}</div>${photoCount?'<p class="muted small">사진 시험 대결 '+photoCount+'회 · 자동 저장 단어장에서 복습합니다.</p>':''}${progress}
       <div class="stack"><h3>최근 6개월</h3><table><tr><th>월</th><th>대결</th><th>통합 적립</th><th>사용</th></tr>
         ${months.map(m => `<tr><td>${m.month}</td><td>${m.battles}</td><td>${m.issued}분</td><td>${m.used}분</td></tr>`).join('')}</table></div></div></details>`;
-    return intro + recordPanel + left + reviewPanel + panel(`<h2>최근 대결</h2>${battleList(data.battles, { limit: 3 })}`) + more;
+    return (pendingBattle?panel('<h2>저장 확인이 필요한 결과</h2><a class="primary" href="#battle">저장 결과 확인</a>'):'') + intro + recordPanel + left + reviewPanel + panel(`<h2>최근 대결</h2>${battleList(data.battles, { limit: 3 })}`) + more;
   },
 
   decks() {
@@ -194,13 +208,14 @@ const views = {
 
   battle() {
     const players = active();
-    const decks = activeDecks();
-    const needDeck = panel(`<h2>단어장이 필요해요</h2>${empty('시험 볼 단어장을 먼저 등록해 주세요.')}<a class="primary" href="#decks">단어장 등록하기</a>`);
+    const decks = battleDraft.exam ? activeDecks() : manualDecks();
+    if(pendingBattle)return pendingBattleView()+panel(`<h2>대결 기록</h2><div id="historyBox">${battleList(data.battles,{removable:false,limit:historyLimit})}</div>`);
+    const needDeck = panel(`<h2>단어장이 필요해요</h2>${empty('일반 결과 입력은 등록한 단어장이 필요해요. 사진 시험은 저장된 시험에서 결과를 기록하세요.')}<a class="ghost" href="${photoLink}">저장된 사진 시험 ↗</a><a class="primary" href="#decks">단어장 등록하기</a>`);
     let form;
     if(!battleDraft.exam&&!battleDraft.manual&&!examNotice){
       form=panel(`<h2>대결 시작</h2><p class="muted">사진을 찍고, 단어를 확인한 뒤 같은 시험지 두 장을 출력하세요.</p>
         <a id="photoPrepare" class="primary big-cta" href="/voca/photo/quick.html">📷 사진 찍고 시험지 만들기</a>
-        <button type="button" class="ghost small" data-manual>결과 직접 입력</button><a class="ghost" href="#decks">저장 단어 복습 ↗</a>${players.length<2?'<a href="#characters">대결 참가자 등록 ↗</a>':''}`);
+        <button type="button" class="ghost small" data-manual>결과 직접 입력</button>${activeDecks().some(isPhotoDeck)?'<a class="ghost" href="'+photoLink+'">저장된 사진 시험 다시 열기</a>':''}<a class="ghost" href="/voca/review.html">저장 단어 복습 ↗</a>${players.length<2?'<a href="#characters">대결 참가자 등록 ↗</a>':''}`);
     }
     else if (players.length < 2) form = needPlayers();
     else if (!decks.length) form = needDeck;
@@ -218,7 +233,7 @@ const views = {
       const options = selected => players.map(c => `<option value="${esc(c.id)}" ${c.id === selected.id ? 'selected' : ''}>${esc(c.name)}</option>`).join('');
       form = `<form class="panel stack battle-form" id="battleForm" novalidate>
       <h2>대결 결과 기록</h2>
-      ${exam?`<div class="panel light"><strong>저장된 시험 세트</strong><p class="small">${deck.publisher==='ORBIT 사진 대결 자동 단어장'?'사진 시험':`Day ${exam.from}–${exam.to}`} · ${esc(DIRECTIONS[exam.direction])} · ${exam.total}문항</p><p class="muted small">세트 ${esc(exam.id.slice(0,8))} · 동일 세트 결과는 한 번만 기록됩니다.</p><button type="button" class="ghost small" data-manual>결과 직접 입력으로 전환</button></div>`:''}
+      ${exam?`<div class="panel light"><strong>저장된 시험 세트</strong><p class="small">${deck.publisher==='ORBIT 사진 대결 자동 단어장'?'사진 시험':`Day ${exam.from}–${exam.to}`} · ${esc(DIRECTIONS[exam.direction])} · ${exam.total}문항</p><p class="muted small">세트 ${esc(exam.id.slice(0,8))} · 동일 세트 결과는 한 번만 기록됩니다.</p>${isPhotoDeck(deck)?'':'<button type="button" class="ghost small" data-manual>결과 직접 입력으로 전환</button>'}</div>`:''}
       <div class="stack" ${exam?'hidden':''}><label>단어장<select name="deck" ${exam?'disabled':''}>${decks.map(d => `<option value="${esc(d.id)}" ${d.id === deck.id ? 'selected' : ''}>${esc(d.title)} (${d.total_units} Day)</option>`).join('')}</select></label>
       <div class="grid2"><label>시작 Day<input name="from" type="number" inputmode="numeric" enterkeyhint="next" min="1" required ${exam?'readonly':''} value="${esc(day)}"></label>
       <label>끝 Day<input name="to" type="number" inputmode="numeric" enterkeyhint="next" min="1" placeholder="하루면 비움" ${exam?`readonly value="${exam.to}"`:''}></label></div>
@@ -301,7 +316,7 @@ function showResult(battle) {
   dialog.showModal();
 }
 // 결과를 닫으면 바로 다음 점수를 넣을 수 있게 한다.
-dialog.addEventListener('close', () => { if (currentName() === 'battle') focusScore(); });
+dialog.addEventListener('close', () => { if(currentName() === 'battle'){if(view.querySelector('#battleForm'))focusScore();else view.querySelector('#photoPrepare,[data-retry-pending], [data-manual]')?.focus();} });
 
 let toastTimer;
 function toast(text) {
@@ -354,6 +369,50 @@ async function run(task, { button, form, text = '저장 중…' } = {}) {
   try { await task(); } catch (error) { fail(error, form); } finally { setBusy(button, false); busy = false; view.removeAttribute('aria-busy'); }
 }
 const reload = async () => { data = await api.loadAll(); await loadRecipient(); render(); };
+function pendingBattleView(){
+ const p=pendingBattle.payload;
+ return panel(`<h2>대결 결과 저장 확인</h2><p><strong>${esc(byId(p.p_player_a)?.name)} ${p.p_score_a} : ${p.p_score_b} ${esc(byId(p.p_player_b)?.name)}</strong> · ${p.p_total}문항</p>
+ <p class="muted">${pendingBattle.savedId?'저장 요청은 완료됐습니다. 기록을 다시 불러와 확인해 주세요.':'통신이 끊겨 저장 여부를 확인하지 못했어요. 같은 결과를 안전하게 다시 확인하세요.'} 새 대결을 기록하기 전에 확인을 마쳐 주세요.</p><button type="button" class="primary" data-retry-pending>같은 결과 확인</button>`);
+}
+function finishSavedBattle(saved){
+ const p=pendingBattle.payload;
+ keepPending(null);
+ if(p.p_request_id===battleDraft.exam?.id||new URLSearchParams(location.search).has('exam'))history.replaceState(null,'',location.pathname+'#battle');
+ saveTotal(p.p_deck_id,p.p_total);
+ battleDraft={deck:p.p_deck_id};examNotice='';render();
+ if(saved&&saved.score_a===p.p_score_a&&saved.score_b===p.p_score_b&&saved.player_a===p.p_player_a&&saved.player_b===p.p_player_b&&saved.total===p.p_total&&saved.deck_id===p.p_deck_id&&saved.unit_from===p.p_unit_from&&saved.unit_to===p.p_unit_to)showResult(saved);
+ else toast('이미 저장된 결과가 있습니다. 대결 기록을 확인하세요.');
+}
+async function settlePending(){
+ if(!pendingBattle)return;
+ if(!pendingBattle.savedId){
+  try{
+   const id=await api.rpc('record_voca_battle',pendingBattle.payload);
+   if(typeof id!=='string'||!id)throw Error('저장 응답 확인 실패');
+   keepPending({...pendingBattle,savedId:id});
+  }catch(error){
+   if(error instanceof api.LoginRequired)throw error;
+   // Definitive client/DB validation rejection can be edited. Lost response,
+   // 5xx, conflicts, timeouts and rate limits stay immutable for safe retry.
+   if(error.status>=400&&error.status<500&&![408,409,429].includes(error.status)){
+    const p=pendingBattle.payload;keepPending(null);
+    if(!view.querySelector('#battleForm')){battleDraft={deck:p.p_deck_id,day:p.p_unit_from,manual:true};if(isPhotoDeck(data.decks.find(d=>d.id===p.p_deck_id))){battleDraft={};examNotice='저장 요청이 거부됐어요. 사진 시험에서 결과를 다시 확인해 주세요.';}render();}
+    throw error;
+   }
+   render();view.querySelector('[data-retry-pending]')?.focus();toast('저장 여부를 확인하지 못했습니다. 같은 결과를 확인해 주세요.');return;
+  }
+ }
+ try{
+  data=await api.loadAll();await loadRecipient();
+ }catch(error){
+  if(error instanceof api.LoginRequired)throw error;
+  render();view.querySelector('[data-retry-pending]')?.focus();toast('저장은 완료됐지만 기록을 불러오지 못했습니다. 다시 확인해 주세요.');return;
+ }
+ const saved=savedPending();
+ if(saved)finishSavedBattle(saved);
+ else{render();view.querySelector('[data-retry-pending]')?.focus();toast('기록이 아직 보이지 않아요. 같은 결과 확인을 눌러 주세요.');}
+}
+
 
 view.addEventListener('submit', event => {
   event.preventDefault();
@@ -402,20 +461,15 @@ view.addEventListener('submit', event => {
       try { return parseScore(value[key], total); } catch (error) { throw new FieldError(`${byId(id)?.name}: ${error.message}`, key); }
     };
     const scoreA = score('scoreA', value.a), scoreB = score('scoreB', value.b);
-    const id = await api.rpc('record_voca_battle', {
-      p_request_id: exam?.id ?? requestId('battle'), p_deck_id: deck.id, p_unit_from: from, p_unit_to: to, p_direction: exam?.direction ?? value.direction, p_total: total,
+    if(pendingBattle)throw Error('먼저 이전 결과의 저장 여부를 확인해 주세요.');
+    if(!exam&&isPhotoDeck(deck))throw new FieldError('사진 시험은 저장된 시험 세트에서 결과를 기록해 주세요.', 'deck');
+    if(!active().some(c=>c.id===value.a)||!active().some(c=>c.id===value.b))throw Error('서로 다른 참가자를 선택해 주세요.');
+    const payload={
+      p_request_id: exam?.id ?? crypto.randomUUID(), p_deck_id: deck.id, p_unit_from: from, p_unit_to: to, p_direction: exam?.direction ?? value.direction, p_total: total,
       p_player_a: value.a, p_player_b: value.b, p_score_a: scoreA, p_score_b: scoreB, p_played_on: today()
-    });
-    delete requestIds.battle;
-    if(exam)history.replaceState(null,'',location.pathname+'#battle');
-    saveTotal(deck.id, total);
-    // 다음 대결은 이어지는 Day부터 시작하도록 단어장만 기억한다.
-    battleDraft = { deck: deck.id };
-    await reload();
-    // 입력값이 아니라 서버에 저장된 결과를 보여 준다.
-    const saved = data.battles.find(b => b.id === id);
-    if (saved && saved.score_a===scoreA && saved.score_b===scoreB && saved.player_a===value.a && saved.player_b===value.b) showResult(saved);
-    else if(saved)toast('이미 저장된 결과가 있습니다. 대결 기록을 확인하세요.');
+    };
+    keepPending({owner:api.ownerId(),payload,savedId:null});
+    await settlePending();
   }, { button, form, text: form.id === 'searchForm' ? '검색 중…' : '저장 중…' });
 });
 
@@ -426,8 +480,6 @@ view.addEventListener('input', event => {
   el.removeAttribute('aria-invalid');
   form.querySelector('.form-msg')?.setAttribute('hidden', '');
   if (form.id !== 'battleForm') return;
-  // 입력이 바뀌었으니 재시도는 새 요청이다.
-  delete requestIds.battle;
   if (el.name === 'total') {
     const n = Number(el.value);
     form.elements.scoreA.max = form.elements.scoreB.max = Number.isInteger(n) && n >= 1 ? Math.min(n, 500) : 500;
@@ -446,7 +498,8 @@ view.addEventListener('click', event => {
   const { edit, hide, delete: remove } = button.dataset;
   const { pick, start, day, deckEdit, archive } = button.dataset;
   const act = (task, text = '처리 중…') => run(task, { button, text });
-  if(button.dataset.manual!==undefined){battleDraft={deck:battleDraft.deck,manual:true};examNotice='';history.replaceState(null,'',location.pathname+'#battle');render();}
+  if(button.dataset.retryPending!==undefined){act(settlePending,'확인 중…');}
+  else if(button.dataset.manual!==undefined){battleDraft={deck:battleDraft.deck,manual:true};examNotice='';history.replaceState(null,'',location.pathname+'#battle');render();}
   else if (button.dataset.reload !== undefined) location.reload();
   else if (button.dataset.swap !== undefined) {
     const box = view.querySelector('#pickers');
@@ -456,7 +509,7 @@ view.addEventListener('click', event => {
   else if (button.dataset.more !== undefined) {
     const box = view.querySelector('#historyBox'), before = historyLimit;
     historyLimit += PAGE;
-    box.innerHTML = battleList(data.battles, { removable: true, limit: historyLimit });
+    box.innerHTML = battleList(data.battles, { removable: !pendingBattle, limit: historyLimit });
     box.querySelectorAll('li')[before]?.querySelector('button')?.focus();
   }
   else if(button.dataset.addDeck!==undefined){
@@ -475,7 +528,7 @@ view.addEventListener('click', event => {
     render();
     view.querySelector('#deckForm [name=total_units]').focus();
   }
-  else if (start) { battleDraft = { deck: start, day, manual:true }; examNotice=''; history.replaceState(null,'',location.pathname+location.hash); location.hash = 'battle'; }
+  else if (start&&!pendingBattle&&!isPhotoDeck(data.decks.find(d=>d.id===start))) { battleDraft = { deck: start, day, manual:true }; examNotice=''; history.replaceState(null,'',location.pathname+location.hash); location.hash = 'battle'; }
   else if (deckEdit !== undefined) {
     Object.assign(deckState, { editingDeck: deckEdit || null, picked: null, addMode:deckEdit?'manual':null });
     render();
@@ -511,7 +564,8 @@ addEventListener('hashchange', () => {
 run(async () => {
   try {
     await api.init();
-    data = await api.loadAll();
+    readPending();data = await api.loadAll();
+    if(savedPending()){keepPending(null);toast('이전 대결 결과가 저장되었습니다. 기록에서 확인하세요.');}
     await Promise.all([loadRecipient(),restoreExamDraft()]);
   } catch (error) {
     if (error instanceof api.LoginRequired) throw error;

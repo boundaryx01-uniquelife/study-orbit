@@ -3,6 +3,13 @@ import { categoryEmoji, getPagesRead } from '../utils/scoring';
 import { formatTimeKorean } from '../utils/kst';
 
 const DEFAULT_SHOW = 3;
+function latestFirst(a,b) {
+  const date = String(b.readDate || '').localeCompare(String(a.readDate || ''));
+  if (date) return date;
+  if (a.readTime && b.readTime && a.readTime !== b.readTime) return String(b.readTime).localeCompare(String(a.readTime));
+  return (b.createdAt?.seconds || 0) - (a.createdAt?.seconds || 0) || String(b.id || '').localeCompare(String(a.id || ''));
+}
+const safeScore = l => Number.isSafeInteger(Number(l.score)) && Number(l.score) >= 0 ? Number(l.score) : 0;
 
 // ── 개별 세션 로그 (접혔을 때 사용) ───────────────────────
 function SessionItem({ log, onEdit, onDelete, deletingId }) {
@@ -26,10 +33,10 @@ function SessionItem({ log, onEdit, onDelete, deletingId }) {
       <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4, flexShrink: 0 }}>
         <span style={{ fontSize: 12, fontWeight: 700, color: 'var(--green)' }}>+{log.score ?? 0}점</span>
         <div style={{ display: 'flex', gap: 2 }}>
-          <button onClick={() => onEdit(log)} title="수정"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, padding: '2px 4px', color: 'var(--primary)' }}>✏️</button>
-          <button onClick={() => onDelete(log.id)} disabled={deletingId === log.id} title="삭제"
-            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, padding: '2px 4px', color: 'var(--red)' }}>
+          <button onClick={() => onEdit(log)} title="수정" aria-label="독서 기록 수정"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, minHeight:44, minWidth:44, padding: '2px 4px', color: 'var(--primary)' }}>✏️</button>
+          <button onClick={() => onDelete(log.id)} disabled={deletingId === log.id} title="삭제" aria-label="독서 기록 삭제"
+            style={{ background: 'none', border: 'none', cursor: 'pointer', fontSize: 14, minHeight:44, minWidth:44, padding: '2px 4px', color: 'var(--red)' }}>
             {deletingId === log.id ? '⏳' : '🗑️'}
           </button>
         </div>
@@ -43,7 +50,7 @@ function BookCard({ title, sessions, onEdit, onDelete, deletingId }) {
   const [open, setOpen] = useState(false);
 
   const totalPages   = sessions.reduce((s, l) => s + getPagesRead(l), 0);
-  const totalScore   = sessions.reduce((s, l) => s + (l.score ?? 0), 0);
+  const totalScore   = sessions.reduce((s, l) => s + safeScore(l), 0);
   const category     = sessions[0]?.category;
   const completedLog = sessions.find(l => l.completed) ?? sessions[0];
   const completedDate = completedLog?.readDate ?? '';
@@ -120,12 +127,11 @@ function ReadingBookCard({ title, sessions, onEdit, onDelete, deletingId, onCont
   const [open, setOpen] = useState(false);
 
   const totalPagesRead = sessions.reduce((s, l) => s + getPagesRead(l), 0);
-  const totalScore     = sessions.reduce((s, l) => s + (l.score ?? 0), 0);
+  const totalScore     = sessions.reduce((s, l) => s + safeScore(l), 0);
   const category       = sessions[0]?.category;
   const latest         = sessions[0]; // 최신 세션 (내림차순 정렬됨)
-  const progressPct    = latest?.totalPages && latest?.endPage
-    ? Math.round((latest.endPage / latest.totalPages) * 100)
-    : null;
+  const total = Number(latest?.totalPages), end = Number(latest?.endPage);
+  const progressPct = Number.isSafeInteger(total) && Number.isSafeInteger(end) && total > 0 && end > 0 && end <= total ? Math.round(end / total * 100) : null;
   const lastDate = latest?.readDate ?? '';
 
   return (
@@ -264,10 +270,10 @@ export default function LogList({ logs, onEdit, onDelete, deletingId, onContinue
   const reading = [...readingMap.entries()]
     .map(([title, sessions]) => ({
       title,
-      sessions: sessions.sort((a, b) => (a.readDate ?? '') > (b.readDate ?? '') ? -1 : 1),
+      sessions: sessions.sort(latestFirst),
       lastDate: sessions.map(s => s.readDate ?? '').sort().reverse()[0] ?? '',
     }))
-    .sort((a, b) => b.lastDate > a.lastDate ? 1 : -1);
+    .sort((a,b)=>b.lastDate.localeCompare(a.lastDate)||a.title.localeCompare(b.title));
 
   // 완독: 해당 제목의 모든 세션 포함 (이전 세션들도 completed:false일 수 있음)
   const completedLogsAll = logs.filter(l => completedTitles.has(l.title));
@@ -280,10 +286,10 @@ export default function LogList({ logs, onEdit, onDelete, deletingId, onContinue
   const books = [...bookMap.entries()]
     .map(([title, sessions]) => ({
       title,
-      sessions: sessions.sort((a, b) => (a.readDate ?? '') > (b.readDate ?? '') ? -1 : 1),
+      sessions: sessions.sort(latestFirst),
       lastDate: sessions.map(s => s.readDate ?? '').sort().reverse()[0] ?? '',
     }))
-    .sort((a, b) => b.lastDate > a.lastDate ? 1 : -1);
+    .sort((a,b)=>b.lastDate.localeCompare(a.lastDate)||a.title.localeCompare(b.title));
 
   const visibleBooks = showAll ? books : books.slice(0, BOOK_DEFAULT);
   const hiddenCount  = books.length - BOOK_DEFAULT;

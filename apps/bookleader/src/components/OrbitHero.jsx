@@ -6,7 +6,7 @@ export default function OrbitHero() {
       <div className="dash-hero-text">
         <p className="dash-eyebrow">STUDY ORBIT</p>
         <h1 className="dash-title">북리더 리그</h1>
-        <a className="dash-back" href="/">← ORBIT로 돌아가기</a>
+        <a className="dash-back" href="/hub-preview/#home">← ORBIT로 돌아가기</a>
       </div>
     </header>
   );

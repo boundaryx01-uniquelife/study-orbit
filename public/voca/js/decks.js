@@ -31,10 +31,10 @@ function deckCard(deck, data, ctx) {
   }).join('');
   return `<section class="panel light stack">
     <div class="who">${cover(deck.thumbnail_url, esc)}<span><strong>${esc(deck.title)}</strong><br><span class="muted small">${auto?'사진 시험으로 자동 누적':esc(deck.publisher)+' 전체 '+deck.total_units+' Day'}${deck.archived ? ' · 보관됨' : ''}</span></span></div>
-    ${auto?'<p class="muted small">사진으로 만든 시험의 단어가 자동 저장됩니다.</p>':rows || '<p class="muted small">아직 이 단어장으로 본 시험이 없습니다.</p>'}
+    ${auto?'<p class="muted small">사진으로 만든 시험의 단어가 자동 저장됩니다. 대결 '+data.battles.filter(b=>b.deck_id===deck.id).length+'회</p>':rows || '<p class="muted small">아직 이 단어장으로 본 시험이 없습니다.</p>'}
     ${!auto&&review.length ? `<div class="stack tight"><strong class="small">단일 Day 복습 추천 (최근 실측 정답률 ${REVIEW_BELOW}% 미만)</strong>${review.map(r =>
       `<button type="button" class="ghost small" data-start="${esc(deck.id)}" data-day="${r.day}">Day ${r.day} · ${esc(byId(r.characterId)?.name)} ${r.latest}%</button>`).join('')}</div>` : ''}
-    <div class="actions deck-actions">${deck.archived ? '' : `<details class="deck-review"><summary>저장 단어 복습</summary><a class="ghost small" href="/voca/photo/?deck=${encodeURIComponent(deck.id)}#exam">범위·셔플 시험지 만들기</a></details><button type="button" class="ghost small" data-start="${esc(deck.id)}">대결 결과 기록</button><a class="ghost small" href="/voca/photo/?deck=${encodeURIComponent(deck.id)}">사진 단어 추가</a>`}
+    <div class="actions deck-actions">${deck.archived ? '' : auto?'<a class="ghost small" href="/voca/photo/quick.html#saved">저장된 사진 시험 다시 열기</a>':`<details class="deck-review"><summary>저장 단어 복습</summary><a class="ghost small" href="/voca/photo/?deck=${encodeURIComponent(deck.id)}#exam">범위·셔플 시험지 만들기</a></details><button type="button" class="ghost small" data-start="${esc(deck.id)}">대결 결과 기록</button><a class="ghost small" href="/voca/photo/?deck=${encodeURIComponent(deck.id)}">사진 단어 추가</a>`}
       ${auto?'':`<button type="button" class="ghost small" data-deck-edit="${esc(deck.id)}">수정</button>`}
       <button type="button" class="ghost small" data-archive="${esc(deck.id)}">${deck.archived ? '다시 사용' : '보관'}</button></div></section>`;
 }

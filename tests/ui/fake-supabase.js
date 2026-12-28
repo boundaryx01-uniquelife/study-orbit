@@ -129,7 +129,7 @@ export function startFakeSupabase({ port = 0 } = {}) {
     bookleader_record_spin(p) {
       const spin = table('bookleader_spins').find(s => s.id === p.p_spin_id);
       if (!spin || spin.result) return false;
-      spin.result = p.p_prize;
+      spin.result = {prizeId:p.p_prize.id,label:p.p_prize.label,emoji:p.p_prize.emoji};
       spin.spun_at = now();
       return true;
     },

@@ -2,77 +2,37 @@
 // 예전 Firestore 함수와 이름·모양을 맞춰 화면 코드는 거의 그대로 둔다(userCode 인자는 무시).
 import { todayKST, addDaysKey } from '../utils/kst';
 
-const KEY = 'study-orbit-session-v068';
-let config = null;
-let refreshing = null;
-
-export class LoginRequired extends Error {}
-
-function readSession() {
-  try { return JSON.parse(localStorage.getItem(KEY) || 'null'); } catch { return null; }
-}
-
+import {
+  accountContext, accountAccessToken, assertAccountAccess, accountGuard,
+  LoginRequired, request as sharedRequest,
+} from '/shared/session.js';
+export { LoginRequired };
+let guardInstalled = false;
 export async function initOrbit() {
-  const r = await fetch('/api/config');
-  if (!r.ok) throw Error('환경설정을 불러오지 못했습니다.');
-  config = await r.json();
-  if (!config.supabaseUrl || !config.supabaseAnonKey) throw Error('Supabase 환경변수가 비어 있습니다.');
-  const s = readSession();
-  if (!s?.access_token) throw new LoginRequired();
-  return s.user || null;
+  const ctx = await accountContext();
+  if (ctx.trial) throw new LoginRequired();
+  if (!guardInstalled) { accountGuard(); guardInstalled = true; }
+  return { id: ctx.owner };
 }
 
-function expiresAt(s) {
-  if (Number(s.expires_at)) return Number(s.expires_at);
-  try { return Number(JSON.parse(atob(s.access_token.split('.')[1].replace(/-/g, '+').replace(/_/g, '/'))).exp || 0); } catch { return 0; }
-}
-
-async function token(force = false) {
-  const s = readSession(); // 다른 탭이 먼저 갱신했을 수 있어 매번 읽는다.
-  if (!s?.access_token) throw new LoginRequired();
-  const exp = expiresAt(s);
-  if (!force && (!exp || exp > Date.now() / 1000 + 60)) return s.access_token;
-  refreshing ||= (async () => {
-    const r = await fetch(`${config.supabaseUrl}/auth/v1/token?grant_type=refresh_token`, {
-      method: 'POST',
-      headers: { apikey: config.supabaseAnonKey, 'Content-Type': 'application/json' },
-      body: JSON.stringify({ refresh_token: s.refresh_token }),
-    });
-    if (r.ok) {
-      const next = { ...s, ...(await r.json()) };
-      localStorage.setItem(KEY, JSON.stringify(next));
-      return next.access_token;
-    }
-    const latest = readSession();
-    if (latest?.access_token && latest.refresh_token !== s.refresh_token) return latest.access_token;
-    throw new LoginRequired();
-  })().finally(() => { refreshing = null; });
-  return refreshing;
-}
-
-// STUDY ORBIT 서버 프록시(/api/...)는 로그인한 사용자만 쓸 수 있어 토큰을 함께 보낸다.
+// Proxy auth stays account-bound, including during a token refresh.
 export async function orbitApi(path, retry = true) {
-  const r = await fetch(path, { headers: { Authorization: `Bearer ${await token()}` } });
-  if (r.status === 401 && retry) { await token(true); return orbitApi(path, false); }
+  const access = await accountAccessToken();
+  await assertAccountAccess(access);
+  const r = await fetch(path, { headers: { Authorization: `Bearer ${access}` }, cache: 'no-store' });
+  const active = await assertAccountAccess(access);
+  if (r.status === 401 && retry) { if (active === access) await accountAccessToken(true); return orbitApi(path, false); }
   if (!r.ok) throw new Error(r.status === 401 ? '로그인이 만료됐어요. STUDY ORBIT에 다시 로그인해 주세요.' : `HTTP ${r.status}`);
-  return r.json();
+  const result = await r.json();
+  await assertAccountAccess(access);
+  return result;
 }
-
-async function request(path, { method = 'GET', body, headers = {} } = {}, retry = true) {
-  const r = await fetch(config.supabaseUrl + path, {
-    method,
-    headers: { apikey: config.supabaseAnonKey, Authorization: `Bearer ${await token()}`, 'Content-Type': 'application/json', ...headers },
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-  if (r.status === 401 && retry) { await token(true); return request(path, { method, body, headers }, false); }
-  const text = await r.text();
-  if (!r.ok) {
-    let e = {};
-    try { e = JSON.parse(text); } catch { /* JSON이 아니면 본문 그대로 */ }
-    if (['PGRST205', '42P01'].includes(e.code)) throw Error('북리더 DB가 아직 없습니다. supabase/migrations/20261201_bookleader.sql을 실행해 주세요.');
-    throw Error(e.message || text || `HTTP ${r.status}`);
+async function request(path, { method = 'GET', body, headers = {} } = {}) {
+  try { return await sharedRequest(path, body, { method, headers }); }
+  catch (e) {
+    if (['PGRST205', '42P01'].includes(e.code)) throw Error('북리더 DB가 아직 연결되지 않았습니다.');
+    throw e;
   }
-  return text ? JSON.parse(text) : null;
 }
 
 const enc = encodeURIComponent;

@@ -344,3 +344,6 @@ body.orbit-product:has(.hub-overview){background-color:#e9f5f9;background-image:
 @media(min-width:768px){.orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a):not(.active){background:#0c254c25}}
 
 .orbit-hub .hub-voca-summary{background:var(--orbit-blue-soft);color:var(--orbit-ink);border:1px solid var(--orbit-border);border-radius:10px;padding:10px 12px;margin-top:10px;font-size:12px}.orbit-hub .hub-voca-summary p{margin:4px 0 0;font-size:12px;color:var(--orbit-muted)}
+/* Explicit card navigation targets and desktop text contrast. */
+.orbit-hub .card>a:is([data-open-calendar],[href="../master/"],[href="../bookleader/"]){display:inline-flex;align-items:center;min-height:44px;text-decoration:underline;text-underline-offset:3px}
+@media(min-width:768px){.orbit-product .galaxy-header :is(#nav button,.orbit-global-nav a):not(.active){background:#0c254c85}}

@@ -4,9 +4,9 @@ import {
   updateReadingLog, deleteReadingLog, deleteAllReadingLogs, addSampleLogs,
   getRewardData, setRewardBaseline, setPrizeWeights, grantTicketsAndBonuses, recordSpin, updateCouponStatus,
 } from '../data/orbitStore';
-import { computeEligible, getWheelPrizes, SCORE_PER_TICKET } from '../utils/rewards';
+import { computeEligible, unclaimedReward, getWheelPrizes, SCORE_PER_TICKET } from '../utils/rewards';
 import { todayKST, formatNowKST } from '../utils/kst';
-import { calculateReadingScore, aggregateLogs, continuationDefaults } from '../utils/scoring';
+import { calculateReadingScore, aggregateLogs, calculateStreakWindow, continuationDefaults } from '../utils/scoring';
 import { calculateLeague, generateVirtualRivals } from '../utils/league';
 import LeagueCard, { AllLeaguesList } from './LeagueCard';
 import LogForm from './LogForm';
@@ -30,7 +30,7 @@ const NAV_TABS = [
 ];
 
 export default function Dashboard({ userCode, onLogout }) {
-  const [navTab, setNavTab] = useState('home');
+  const [navTab, setNavTab] = useState(() => NAV_TABS.find(t => '#' + t.id === location.hash)?.id || 'home');
   const [profile, setProfile]         = useState(null);
   const [logs, setLogs]               = useState([]);
   const [loading, setLoading]         = useState(true);
@@ -39,6 +39,7 @@ export default function Dashboard({ userCode, onLogout }) {
   const [error, setError]             = useState('');
   const [reward, setReward]           = useState({ spins: [], coupons: [], bonuses: [], baseline: null, weights: null });
   const [rewardReady, setRewardReady] = useState(false);
+  const [spinBusy,setSpinBusy] = useState(false);
   const grantingRef = useRef(false);
   const [scorePopup, setScorePopup] = useState(null);
   const [clock, setClock] = useState(() => formatNowKST());
@@ -76,6 +77,7 @@ export default function Dashboard({ userCode, onLogout }) {
       const [p, l, r] = await Promise.all([getUserProfile(userCode), getReadingLogs(userCode), getRewardData(userCode)]);
       setProfile(p); setLogs(l); setReward(r); setRewardReady(true);
     } catch (e) {
+      setRewardReady(false);
       setError('데이터를 불러오지 못했습니다. 잠시 후 다시 시도해 주세요.');
     } finally {
       setLoading(false);
@@ -105,22 +107,27 @@ export default function Dashboard({ userCode, onLogout }) {
         .finally(() => { grantingRef.current = false; });
       return;
     }
-    const { tickets, bonuses } = computeEligible(logStats.totalScore, reward.baseline, logStats.streak, todayKST());
+    const streakWindow = calculateStreakWindow(logs);
+    const { tickets, bonuses, invalid } = computeEligible(logStats.totalScore, reward.baseline, streakWindow.days, streakWindow.end);
+    if(invalid){setError('보상 점수 또는 기준선 확인이 필요합니다. 보상을 추가 지급하지 않았습니다.');return;}
     const haveSpin  = new Set(reward.spins.map(t => t.id));
     const haveBonus = new Set(reward.bonuses.map(b => b.id));
-    const newTickets = tickets.filter(t => !haveSpin.has(t.id));
-    const newBonuses = bonuses.filter(b => !haveBonus.has(b.id));
+    const newTickets = tickets.filter(t => unclaimedReward(t, haveSpin));
+    const newBonuses = bonuses.filter(b => unclaimedReward(b, haveBonus));
     if (newTickets.length === 0 && newBonuses.length === 0) return;
     grantingRef.current = true;
     grantTicketsAndBonuses(userCode, newTickets, newBonuses)
       .then(() => getRewardData(userCode)).then(setReward)
       .catch(() => setError('보상 지급에 실패했습니다.'))
       .finally(() => { grantingRef.current = false; });
-  }, [rewardReady, logStats.totalScore, logStats.streak, reward, userCode]);
+  }, [rewardReady, logStats.totalScore, logStats.streak, logs, reward, userCode]);
 
   async function handleSpinResult(spin, prize) {
-    await recordSpin(userCode, spin, prize);
-    setReward(await getRewardData(userCode));
+    let originalError;
+    try { await recordSpin(userCode, spin, prize); } catch (e) { originalError = e; }
+    const confirmed = await getRewardData(userCode);
+    setReward(confirmed);
+    if (!confirmed.spins.some(s => s.id === spin.id && s.result?.prizeId === prize.id)) throw originalError || Error('룰렛 지급 결과를 확인하지 못했어요.');
   }
 
   async function handleSaveWeights(weights) {
@@ -280,6 +287,7 @@ export default function Dashboard({ userCode, onLogout }) {
     ? `${startDate.getFullYear()}.${String(startDate.getMonth() + 1).padStart(2, '0')}.${String(startDate.getDate()).padStart(2, '0')}`
     : null;
 
+  if (!profile && error) return <div className="dash-wrap"><OrbitHero/><div className="section"><div className="card"><p role="alert">{error}</p><button className="btn btn-secondary" onClick={fetchAll}>다시 시도</button></div></div></div>;
   return (
     <div className="dash-wrap">
       {scorePopup && <ScorePopup info={scorePopup} onClose={() => setScorePopup(null)} />}
@@ -298,7 +306,7 @@ export default function Dashboard({ userCode, onLogout }) {
               </div>
               <div className="summary-sub">🕒 {clock}</div>
             </div>
-            <button className="btn-icon" onClick={fetchAll} title="새로고침" aria-label="새로고침">🔄</button>
+            <button className="btn-icon" onClick={fetchAll} disabled={showForm || formLoading || spinBusy} title="새로고침" aria-label="새로고침">🔄</button>
           </div>
           <div className="stat-grid">
             <div className="stat-chip"><div className="stat-chip-val">{stats.completedCount}</div><div className="stat-chip-lbl">완독 제목 수</div></div>
@@ -408,7 +416,7 @@ export default function Dashboard({ userCode, onLogout }) {
                 {keyError && <p style={{ color: 'var(--red)', fontSize: 13, marginTop: 8 }}>🚫 관리 키가 틀렸습니다.</p>}
               </div>
             )}
-            {adminUnlocked && (
+            {adminUnlocked && rewardReady && (
               <div className="card" style={{ border: '2px solid var(--primary)' }}>
                 <div className="card-title">🔓 관리자 패널</div>
                 <div className="action-grid">
@@ -437,20 +445,22 @@ export default function Dashboard({ userCode, onLogout }) {
           <>
             <div className="card">
               <div className="card-title">🎰 이벤트 룰렛</div>
-              <Roulette tickets={unspentTickets} onResult={handleSpinResult} prizes={getWheelPrizes(reward.weights)} />
+              {!rewardReady && <p role="status">보상 데이터를 다시 확인해 주세요. 마지막 상태를 기준으로 지급하지 않습니다.</p>}
+              <Roulette tickets={rewardReady ? unspentTickets : []} onResult={handleSpinResult} onBusyChange={setSpinBusy} prizes={getWheelPrizes(reward.weights)} />
             </div>
             <div className="card">
               <div className="card-title">🎟️ 쿠폰함</div>
-              <CouponBox
+              {rewardReady ? <CouponBox
                 coupons={reward.coupons}
                 isAdmin={adminUnlocked}
                 verifyKey={k => k === ADMIN_KEY}
                 onRequest={id => handleCouponStatus(id, 'requested')}
                 onApprove={id => handleCouponStatus(id, 'approved')}
                 onStamp={id => handleCouponStatus(id, 'used')}
-              />
+              /> : <p>보상 데이터를 확인한 후 쿠폰을 사용할 수 있어요.</p>}
+              <p><a className="btn-link" href="/hub-preview/#reward">ORBIT 통합 보상함</a></p>
             </div>
-            {adminUnlocked && (
+            {adminUnlocked && rewardReady && (
               <div className="card" style={{ border: '2px solid var(--primary)' }}>
                 <div className="card-title">⚙️ 룰렛 비율 설정 (관리자)</div>
                 <PrizeSettings weights={reward.weights} onSave={handleSaveWeights} />
@@ -495,7 +505,8 @@ export default function Dashboard({ userCode, onLogout }) {
             type="button"
             className={navTab === tab.id ? 'active' : ''}
             aria-current={navTab === tab.id ? 'page' : undefined}
-            onClick={() => setNavTab(tab.id)}
+            disabled={spinBusy && navTab !== tab.id}
+            onClick={() => { if (formLoading || spinBusy) return; if (showForm && tab.id !== navTab && !window.confirm("작성 중인 독서 기록을 닫을까요?")) return; if (showForm && tab.id !== navTab) { setShowForm(false); setEditingLog(null); setContinuationData(null); pendingCreateRef.current=null; } setNavTab(tab.id); history.replaceState(null, "", "#" + tab.id); }}
           >
             <img src={tab.img} alt="" width="36" height="36" />
             <span>{tab.label}</span>

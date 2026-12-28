@@ -5,8 +5,10 @@ import {chromium} from 'playwright-core';
 import {createServer} from 'node:http';
 import {readFile,stat} from 'node:fs/promises';
 import {resolve,join,extname} from 'node:path';
-const fresh=process.env.QUICK_NEW_ACCOUNT==='1';
-const words=fresh?[['apple','사과'],['bread','빵'],['chair','의자'],['desk','책상'],['earth','지구'],['flower','꽃'],['green','초록'],['house','집'],['idea','생각'],['juice','주스'],['kite','연'],['leaf','잎'],['moon','달'],['night','밤'],['orange','오렌지'],['paper','종이'],['queen','여왕'],['river','강'],['stone','돌'],['tree','나무'],['under','아래'],['voice','목소리'],['water','물'],['year','해'],['zebra','얼룩말']]:[['alpha','알파'],['beta','베타']];
+const long=process.env.QUICK_LONG_MEANINGS==='1';
+const fresh=process.env.QUICK_NEW_ACCOUNT==='1'||long;
+let words=fresh?[['apple','사과'],['bread','빵'],['chair','의자'],['desk','책상'],['earth','지구'],['flower','꽃'],['green','초록'],['house','집'],['idea','생각'],['juice','주스'],['kite','연'],['leaf','잎'],['moon','달'],['night','밤'],['orange','오렌지'],['paper','종이'],['queen','여왕'],['river','강'],['stone','돌'],['tree','나무'],['under','아래'],['voice','목소리'],['water','물'],['year','해'],['zebra','얼룩말']]:[['alpha','알파'],['beta','베타']];
+if(long)words=words.map(([en,ko])=>[en,ko+' 아주 긴 한국어 설명으로 의미를 분명하게 나타내는 문장과 비슷한 뜻의 추가 설명입니다'.repeat(5)]);
 const root=resolve('public'),fake='https://quick-voca.invalid';
 const mime={'.js':'text/javascript','.html':'text/html','.css':'text/css','.webp':'image/webp','.png':'image/png','.svg':'image/svg+xml'};
 const server=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://localhost');if(u.pathname==='/api/config'){res.setHeader('Content-Type','application/json');return res.end(JSON.stringify({supabaseUrl:fake,supabaseAnonKey:'test-anon'}))}
@@ -66,8 +68,15 @@ try{
  assert(added[0].p_day>=1&&added[0].p_day<=500);
  const papers=page.locator('#paper article');
  const col=(i,n)=>papers.nth(i).locator('tbody td:nth-child('+n+')').allTextContents();
- const pageCount=Math.ceil(words.length/20);assert.equal(await papers.count(),3*pageCount);for(let i=0;i<pageCount;i++){assert.deepEqual(await col(i,2),words.slice(i*20,i*20+20).map(w=>w[0]));assert.deepEqual(await col(i+pageCount,2),await col(i,2));assert((await col(i,3)).every(x=>!x.trim()));assert.deepEqual(await col(i+2*pageCount,3),words.slice(i*20,i*20+20).map(w=>w[1]));}
- await page.emulateMedia({media:'print'});assert(await page.locator('#screen').isHidden());const pdf=await page.pdf({preferCSSPageSize:true});assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length,3*pageCount);await page.emulateMedia({media:'screen'});
+ const pageCount=Math.ceil(words.length/20);
+ const aPages=papers.filter({hasText:'참가자 A'}),bPages=papers.filter({hasText:'참가자 B'}),keyPages=papers.filter({hasText:'정답지'});
+ assert.equal(await aPages.count(),pageCount);assert.equal(await bPages.count(),pageCount);
+ if(long)assert(await keyPages.count()>pageCount);else assert.equal(await keyPages.count(),pageCount);
+ const allCol=(pg,n)=>pg.locator('tbody td:nth-child('+n+')').allTextContents();
+ assert.deepEqual(await allCol(aPages,2),words.map(w=>w[0]));assert.deepEqual(await allCol(bPages,2),await allCol(aPages,2));
+ assert((await allCol(aPages,3)).every(x=>!x.trim()));assert((await allCol(bPages,3)).every(x=>!x.trim()));
+ assert.deepEqual(await allCol(keyPages,3),words.map(w=>w[1]));assert.deepEqual(await allCol(keyPages,1),words.map((w,i)=>String(i+1)));
+ await page.emulateMedia({media:'print'});assert(await page.locator('#screen').isHidden());const pdf=await page.pdf({preferCSSPageSize:true});assert.equal((pdf.toString('latin1').match(/\/Type\s*\/Page\b/g)||[]).length,await papers.count());if(long)console.log('LONG verified A4 pages:',await papers.count(),'(A/B:',await aPages.count(),'each, key:',await keyPages.count(),')');await page.emulateMedia({media:'screen'});
  await page.getByRole('button',{name:'시험지 만들기',exact:true}).click();await page.waitForFunction(()=>document.querySelector('#makeStatus').textContent==='시험지 만들기 완료!');
  assert.equal(created.length,1);assert.equal(exams.length,1);assert.equal(generated[0].p_request_id,generated[1].p_request_id);
  await photo('second.png');await page.getByText('인식 완료 · 단어와 뜻을 확인하세요.',{exact:true}).waitFor();await page.getByRole('button',{name:'시험지 만들기',exact:true}).click();

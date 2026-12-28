@@ -168,7 +168,7 @@ if(ctx.trial){document.querySelector('.preview').textContent='가상 데이터 �
   try{byDay=buildCalendar(args)}catch(e){if(!args.schedule)throw e;calendarErrors.schedule=e?.message||'일정 형식 오류';calendarData.schedule=null;byDay=buildCalendar({...args,schedule:null})}
   const currentRules=calendarData.schedule?.rules||[];
   for(const day of Object.values(byDay))day.planned=day.planned.map(o=>({...o,pickupAlerts:pickupRemindersForOccurrence(o,currentRules)}));
-  let timerActive=false;try{const t=JSON.parse(localStorage.getItem('study-orbit-timer')||'null');timerActive=!!(t&&t.uid===ctx.owner&&t.startedAt&&Number.isFinite(t.accumulatedMs)&&(t.paused||Number.isFinite(t.runningSince)))}catch{}
+  let timerActive=false;try{const t=JSON.parse(localStorage.getItem('study-orbit-timer:'+ctx.owner)||localStorage.getItem('study-orbit-timer')||'null');timerActive=!!(t&&t.uid===ctx.owner&&t.startedAt&&Number.isFinite(t.accumulatedMs)&&(t.paused||Number.isFinite(t.runningSince)))}catch{}
   const wallet=calendarData.wallet&&Array.isArray(calendarData.wallet.characters)?calendarData.wallet:null;
   const learner=!calendarErrors.voca&&!calendarErrors.rewards&&wallet?{week:vocaSummary(calendarData.battles,wallet,range.weekStart,today),month:vocaSummary(calendarData.battles,wallet,today.slice(0,7)+'-01',today)}:null;
   root.innerHTML=dashboardMarkup(dashboardSummary(byDay,today,calendarErrors),calendarErrors,{wallet,parentOpen:calendarData.parentOpen,timerActive,learner});

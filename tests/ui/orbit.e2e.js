@@ -84,7 +84,7 @@ async function runTimer(page, { book } = {}) {
   if (book) await page.selectOption('#tb', book);
   await page.locator('#timerStartForm button.primary').click();
   await page.locator('#timerClock').waitFor({ timeout: T });
-  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('study-orbit-timer')));
+  const stored = await page.evaluate(() => JSON.parse(localStorage.getItem('study-orbit-timer:'+JSON.parse(localStorage.getItem('study-orbit-session-v068')).user.id)));
   assert.ok(stored?.requestId, '타이머 시작 때 요청 ID를 저장한다');
   await page.locator('#endTimer').click();
   await page.locator('#timerEndForm').waitFor({ timeout: T });
@@ -111,7 +111,7 @@ test('타이머 시작→종료 저장: 두 번 눌러도, 응답이 끊겨 다�
   assert.equal(sessions[0].subject, '과학');
   assert.equal(sessions[0].minutes, 1);
   assert.equal((await h.db()).study_sessions.length, 2, '기존 1건 + 새 1건');
-  assert.equal(await page.evaluate(() => localStorage.getItem('study-orbit-timer')), null, '저장 후 타이머를 지운다');
+  assert.equal(await page.evaluate(() => localStorage.getItem('study-orbit-timer:'+JSON.parse(localStorage.getItem('study-orbit-session-v068')).user.id)), null, '저장 후 타이머를 지운다');
   const posts = (await h.calls()).filter(c => c.method === 'POST' && c.path.startsWith('/rest/v1/study_sessions'));
   assert.equal(posts.length, 2, '두 번 클릭은 한 번 요청, 재시도로 한 번 더');
 });
@@ -474,4 +474,163 @@ test('문제집 연결 기록 조회 실패 시 기존 공부 기록의 직접 �
  // The canonical linked editor, never the standalone study editor.
  await page.locator('#editLogForm').waitFor({timeout:T});
  assert.equal(await page.locator('#studyEditForm').count(),0);
+});
+
+const timerStorage=page=>page.evaluate(()=>JSON.parse(localStorage.getItem('study-orbit-timer:'+JSON.parse(localStorage.getItem('study-orbit-session-v068')).user.id)||'null'));
+async function startOnStudy(page){
+  await page.locator('#startTimer').click({timeout:T});
+  await page.locator('#timerStartForm button.primary').click();
+  await page.locator('#timerClock').waitFor({timeout:T});
+  return timerStorage(page);
+}
+test('동시 두 창 시작 및 stale 종료·취소: 새 타이머를 지우지 않는다',async()=>{
+  const a=await open('/?view=study'),b=await view.context.newPage();
+  b.on('dialog',d=>d.accept());
+  await b.goto(h.baseUrl+'/?view=study');
+  await a.locator('#startTimer').click({timeout:T});
+  await b.locator('#startTimer').click({timeout:T});
+  await a.locator('#timerStartForm button.primary').click();
+  await a.locator('#timerClock').waitFor({timeout:T});
+  const first=await timerStorage(a);
+  await b.locator('#timerStartForm button.primary').click();
+  await b.locator('#timerStartForm .form-msg.error').waitFor({timeout:T});
+  assert.equal((await timerStorage(b)).requestId,first.requestId);
+  await b.locator('#timerStartForm button.secondary').click();
+  await b.locator('#timerClock').waitFor({timeout:T});
+  // Capture stale callbacks before the first timer is completed.
+  await b.evaluate(()=>{window.oldCancel=document.querySelector('#cancelTimer').onclick;window.oldEnd=document.querySelector('#endTimer').onclick;});
+  await a.locator('#endTimer').click();
+  await a.locator('#timerEndForm button.primary').click();
+  await a.locator('#startTimer').waitFor({timeout:T});
+  const second=await startOnStudy(a);
+  assert.notEqual(second.requestId,first.requestId);
+  await b.evaluate(()=>window.oldCancel());
+  assert.equal((await timerStorage(a)).requestId,second.requestId);
+  await b.evaluate(()=>window.oldEnd());
+  assert.equal(await b.locator('#timerEndForm').count(),0);
+  assert.equal((await timerStorage(a)).requestId,second.requestId);
+  await a.reload();await a.locator('#timerClock').waitFor({timeout:T});
+  assert.equal((await timerStorage(a)).requestId,second.requestId);
+});
+test('두 창 pause/resume은 같은 저장 상태를 공유하며 반복 stale 동작은 토글하지 않는다',async()=>{
+  const a=await open('/?view=study'),started=await startOnStudy(a),b=await view.context.newPage();
+  await b.goto(h.baseUrl+'/?view=study');
+  await b.locator('#timerClock').waitFor({timeout:T});
+  await b.evaluate(()=>{window.stalePause=document.querySelector('#pauseTimer').onclick;});
+  await a.locator('#pauseTimer').click();
+  await a.locator('#pauseTimer',{hasText:'계속'}).waitFor({timeout:T});
+  await b.locator('#pauseTimer',{hasText:'계속'}).waitFor({timeout:T});
+  const paused=await timerStorage(a);
+  await b.evaluate(()=>window.stalePause());
+  assert.equal((await timerStorage(a)).revision,paused.revision);
+  await b.locator('#pauseTimer').click();
+  await a.locator('#pauseTimer',{hasText:'일시정지'}).waitFor({timeout:T});
+  const resumed=await timerStorage(a);
+  assert.equal(resumed.requestId,started.requestId);
+  assert.equal(resumed.paused,false);assert.equal(resumed.revision,2);
+  assert.equal(resumed.accumulatedMs,paused.accumulatedMs);
+});
+test('종료 ACK 유실 후 새로고침: 동일 시간·시각 요청으로 복구하며 한 행만 저장한다',async()=>{
+ const page=await open('/?view=study'),started=await startOnStudy(page);
+ await page.locator('#endTimer').click();
+ await h.failNext('POST','/rest/v1/study_sessions');
+ await page.locator('#timerEndForm button.primary').click();
+ await page.locator('#timerEndForm .form-msg.error').waitFor({timeout:T});
+ const pending=await timerStorage(page);
+ assert.equal(pending.requestId,started.requestId);assert.equal(pending.pending.kind,'direct');
+ await page.reload();await page.locator('#endTimer',{hasText:'저장 다시 확인'}).waitFor({timeout:T});
+ assert.equal(await page.locator('#pauseTimer').isDisabled(),true);
+ assert.equal(await page.locator('#cancelTimer').isDisabled(),true);
+ await page.locator('#endTimer').click();await page.locator('#timerEndForm button.primary').click();
+ await page.locator('#startTimer').waitFor({timeout:T});
+ assert.equal(await timerStorage(page),null);
+ const posts=(await h.calls()).filter(c=>c.method==='POST'&&c.path.startsWith('/rest/v1/study_sessions'));
+ assert.equal(posts.length,2);assert.deepEqual(posts[0].body,posts[1].body);
+ const rows=(await h.db()).study_sessions.filter(s=>s.id===started.requestId);
+ assert.equal(rows.length,1);assert.equal(rows[0].ended_at,pending.pending.body.ended_at);
+ assert.equal(rows[0].minutes,pending.pending.body.minutes);
+});
+test('다른 계정의 전역 타이머는 보존하며 현재 계정의 scoped 타이머를 시작한다',async()=>{
+ const page=await open('/?view=study');
+ await page.evaluate(()=>localStorage.setItem('study-orbit-timer',JSON.stringify({uid:'OTHER-OWNER',requestId:'legacy-other',startedAt:new Date().toISOString(),paused:false,runningSince:Date.now(),accumulatedMs:0})));
+ const t=await startOnStudy(page);
+ assert.equal(t.uid,TEST_USER.id);
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('study-orbit-timer')).requestId),'legacy-other');
+ await page.locator('#cancelTimer').click();
+ await page.locator('#startTimer').waitFor({timeout:T});
+ assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem('study-orbit-timer')).requestId),'legacy-other');
+ // Matching legacy owner migrates stable request on refresh.
+ await page.evaluate(owner=>localStorage.setItem('study-orbit-timer',JSON.stringify({uid:owner,requestId:'matching-legacy',startedAt:new Date().toISOString(),paused:true,runningSince:Date.now(),accumulatedMs:60000})),TEST_USER.id);
+ await page.reload();await page.locator('#timerClock').waitFor({timeout:T});
+ assert.equal((await timerStorage(page)).requestId,'matching-legacy');
+ assert.equal(await page.evaluate(()=>localStorage.getItem('study-orbit-timer')),null);
+});
+test('명시적 종료 저장 거절과 행 부재 확인 시 타이머는 일시정지 보존된다',async()=>{
+ const page=await open('/?view=study'),started=await startOnStudy(page);
+ await page.route('**/rest/v1/study_sessions',route=>route.request().method()==='POST'?route.fulfill({status:400,json:{message:'fixture rejected'}}):route.continue());
+ await page.locator('#endTimer').click();await page.locator('#timerEndForm button.primary').click();
+ await page.locator('#pauseTimer',{hasText:'계속'}).waitFor({timeout:T});
+ const retained=await timerStorage(page);
+ assert.equal(retained.requestId,started.requestId);assert.equal(retained.pending,undefined);assert.equal(retained.paused,true);
+ assert.equal((await h.db()).study_sessions.filter(r=>r.id===started.requestId).length,0);
+ await page.unroute('**/rest/v1/study_sessions');
+ await page.locator('#endTimer').click();await page.locator('#timerEndForm button.primary').click();
+ await page.locator('#startTimer').waitFor({timeout:T});
+ assert.equal((await h.db()).study_sessions.filter(r=>r.id===started.requestId).length,1);
+});
+test('목표 저장 응답 유실과 같은 폼 재시도는 정확히 한 행을 저장한다',async()=>{
+ const page=await open('/?view=today');
+ await page.locator('#addGoal').click({timeout:T});await page.fill('#gt','ACK 유실 목표');
+ await h.failNext('POST','/rest/v1/daily_goals');
+ await page.locator('#goalForm button.primary').click();await page.locator('#goalForm .form-msg.error').waitFor({timeout:T});
+ await page.locator('#goalForm button.primary').click();await page.locator('.goal-card',{hasText:'ACK 유실 목표'}).waitFor({timeout:T});
+ assert.equal((await h.db()).daily_goals.filter(r=>r.title==='ACK 유실 목표').length,1);
+});
+test('학원 숙제 저장 응답 유실과 같은 폼 재시도는 정확히 한 행을 저장한다',async()=>{
+ const page=await open('/?view=study');
+ await page.locator('#addTask').click({timeout:T});await page.fill('#at','ACK 유실 숙제');
+ await h.failNext('POST','/rest/v1/academy_tasks');
+ await page.locator('#taskForm button.primary').click();await page.locator('#taskForm .form-msg.error').waitFor({timeout:T});
+ await page.locator('#taskForm button.primary').click();await page.locator('.task-card',{hasText:'ACK 유실 숙제'}).waitFor({timeout:T});
+ assert.equal((await h.db()).academy_tasks.filter(r=>r.title==='ACK 유실 숙제').length,1);
+});
+test('다른 창에서 종료 저장 중일 때 두 번째 요청은 전송하지 않고 최초 거절 후만 수정한다',async()=>{
+ const a=await open('/?view=study'),started=await startOnStudy(a),b=await view.context.newPage();
+ await b.goto(h.baseUrl+'/?view=study');await b.locator('#endTimer').waitFor({timeout:T});
+ let release,entered;const gate=new Promise(r=>release=r),postStarted=new Promise(r=>entered=r);
+ await a.route('**/rest/v1/study_sessions',async route=>{
+   if(route.request().method()!=='POST')return route.continue();
+   entered();await gate;await route.fulfill({status:400,json:{message:'fixture rejected'}});
+ });
+ await a.locator('#endTimer').click();await a.locator('#timerEndForm button.primary').click();
+ await postStarted;
+ try{
+   await b.locator('#endTimer',{hasText:'저장 다시 확인'}).click();
+   await b.locator('#timerEndForm button.primary').click();
+   await b.locator('#timerEndForm .form-msg.error').waitFor({timeout:T});
+   assert.match(await b.locator('#timerEndForm .form-msg.error').textContent(),/다른 창에서 저장을 확인 중/);
+   assert.equal((await h.db()).study_sessions.filter(r=>r.id===started.requestId).length,0);
+   assert.equal((await timerStorage(b)).pending.kind,'direct');
+ }finally{release()}
+ await a.locator('#pauseTimer',{hasText:'계속'}).waitFor({timeout:T});
+ assert.equal((await timerStorage(a)).pending,undefined);
+ await a.unroute('**/rest/v1/study_sessions');
+ await a.locator('#endTimer').click();await a.locator('#timerEndForm button.primary').click();
+ await a.locator('#startTimer').waitFor({timeout:T});
+ assert.equal((await h.db()).study_sessions.filter(r=>r.id===started.requestId).length,1);
+});
+test('문제집 타이머 응답 유실 후 새로고침에도 페이지·오답·메모까지 같은 요청으로 복구한다',async()=>{
+ const page=await open('/?view=today');await page.locator('#screenTitle',{hasText:'오늘의 궤도'}).waitFor({timeout:T});
+ const requestId=await runTimer(page,{book:BOOK_ID});
+ await page.fill('#pageValue','5');await page.fill('#tes','8');await page.fill('#tew','1');await page.fill('#tem','복구 메모');
+ await h.failNext('POST','/rest/v1/rpc/record_book_progress');
+ await page.locator('#timerEndForm button.primary').click();
+ await page.locator('#timerEndForm .form-msg.error').waitFor({timeout:T});
+ assert.equal((await timerStorage(page)).pending.kind,'book');
+ await page.reload();await page.locator('#endTimer',{hasText:'저장 다시 확인'}).click();
+ await page.locator('#timerEndForm button.primary').click();await page.locator('#startTimer').waitFor({timeout:T});
+ const db=await h.db(),log=db.book_progress_logs.filter(l=>l.request_id===requestId);
+ assert.equal(log.length,1);assert.deepEqual([log[0].pages_added,log[0].solved_count,log[0].wrong_count,log[0].memo],[5,8,1,'복구 메모']);
+ const posts=(await h.calls()).filter(c=>c.method==='POST'&&c.path.startsWith('/rest/v1/rpc/record_book_progress'));
+ assert.equal(posts.length,2);assert.deepEqual(posts[0].body,posts[1].body);
 });

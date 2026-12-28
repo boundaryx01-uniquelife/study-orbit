@@ -64,7 +64,7 @@ async function main() {
       return auth('signin');
     }
     await ensureProfile();
-    restoreTimer();
+    await restoreTimer();
     if (timer) screen = 'study';
     else if (openDashboard()) return;
     await loadData();
@@ -227,7 +227,7 @@ async function sb(path, opt = {}, retry = true) {
       const j = JSON.parse(t);
       msg = j.message || j.error_description || j.error || t;
     } catch {}
-    throw Error(msg || `HTTP ${r.status}`);
+    throw Object.assign(Error(msg || `HTTP ${r.status}`),{status:r.status});
   }
   return t ? JSON.parse(t) : null;
 }
@@ -307,32 +307,130 @@ function orbitRecordTotals(days){
  subjects.push(...Object.entries(sm).map(([subject,minutes])=>({subject,minutes})).sort((a,b)=>b.minutes-a.minutes));
  return {minutes:selfMin+academyMin,selfMin,academyMin,solved:Object.values(days).reduce((n,d)=>n+d.bookSolved+d.sessionSolved,0),subjects,maxSubject:subjects[0]?.minutes||0};
 }
-function saveTimer() {
-  try {
-    if (timer) localStorage.setItem(TIMER_KEY, JSON.stringify({ ...timer, uid: session?.user?.id || null }));
-    else localStorage.removeItem(TIMER_KEY);
-  } catch (e) {
-    console.warn('timer persist failed', e);
-  }
+// Timer transitions are serialized across tabs before touching the shared
+// storage record. The lock never spans a network request; a durable pending
+// completion payload is recorded first and may safely be retried in any tab.
+const TIMER_LOCK = 'study-orbit-timer-transition-v1';
+function withTimerLock(fn) {
+  const run = () => { currentAccount(); return fn(); };
+  return navigator.locks?.request ? navigator.locks.request(TIMER_LOCK, run) : Promise.resolve().then(run);
 }
-function clearTimer() {
-  timer = null;
-  clearInterval(timerTick);
-  saveTimer();
+function timerStorageKey(){return TIMER_KEY+':'+session.user.id;}
+function parseStoredTimer(raw){
+  if(!raw)return null;
+  let t;
+  try{t=JSON.parse(raw)}catch{throw Error('보관된 타이머 형식을 확인할 수 없습니다. 새로고침 후 확인해 주세요.')}
+  if(!t||!t.startedAt||!Number.isFinite(t.accumulatedMs)||(!t.paused&&!Number.isFinite(t.runningSince)))throw Error('보관된 타이머 형식을 확인할 수 없습니다.');
+  return t;
 }
-function restoreTimer() {
-  timer = null;
-  try {
-    const t = JSON.parse(localStorage.getItem(TIMER_KEY) || 'null');
-    const ok = t && t.startedAt && Number.isFinite(t.accumulatedMs) && (t.paused || Number.isFinite(t.runningSince));
-    if (ok && (!t.uid || t.uid === session?.user?.id)) {
-      const { uid, ...rest } = t;
-      timer = rest;
-    }
-  } catch (e) {
-    console.warn('timer restore failed', e);
-  }
+function ownTimer(t){return !!t&&t.uid===session?.user?.id;}
+function legacyOwnTimer(){
+  // Only migrate legacy storage with a known matching owner. Never infer
+  // ownership from the newly signed-in account or destroy somebody else's.
+  const raw=localStorage.getItem(TIMER_KEY);
+  if(!raw)return null;
+  let t;try{t=JSON.parse(raw)}catch{return null}
+  return ownTimer(t)?parseStoredTimer(raw):null;
+}
+function readStoredTimer(){
+  return parseStoredTimer(localStorage.getItem(timerStorageKey()))||legacyOwnTimer();
+}
+function adoptTimer(t){
+  timer=ownTimer(t)?t:null;
+  if(!timer)clearInterval(timerTick);
   return timer;
+}
+function persistTimer(t){
+  const scoped=timerStorageKey();
+  if(t){t={...t,uid:session.user.id};localStorage.setItem(scoped,JSON.stringify(t));}
+  else localStorage.removeItem(scoped);
+  if(legacyOwnTimer())localStorage.removeItem(TIMER_KEY);
+  return adoptTimer(t);
+}
+async function restoreTimer() {
+  try{return await withTimerLock(()=>{
+    const t=readStoredTimer();
+    if(!ownTimer(t))return adoptTimer(null);
+    // Legacy timers acquire one shared stable ID under the transition lock.
+    if(!t.requestId||!localStorage.getItem(timerStorageKey()))return persistTimer({...t,requestId:t.requestId||crypto.randomUUID(),revision:t.revision||0});
+    return adoptTimer(t);
+  })}catch(e){console.warn('timer restore failed',e);return adoptTimer(null)}
+}
+function timerConflict(){return Error('다른 창에서 타이머가 변경됐습니다. 현재 기록을 확인해 주세요.');}
+async function transitionTimer(expected,change){
+  return withTimerLock(()=>{
+    const stored=readStoredTimer(),current=ownTimer(stored)?stored:null;
+    adoptTimer(current);
+    if(expected===null){
+      if(stored)throw Error(current?'이미 다른 창에서 타이머를 시작했습니다.':'보관된 타이머 계정을 확인해 주세요.');
+    }else if(!current||current.requestId!==expected.requestId){
+      throw timerConflict();
+    }
+    return persistTimer(change(current));
+  });
+}
+function syncTimerDisplay(){
+  if(screen==='study'&&profile&&session?.user?.id&&!authInvalidated)renderStudy();
+}
+function reportTimerError(e){toast(e?.message||String(e));syncTimerDisplay();}
+async function timerSnapshot(){
+  return withTimerLock(()=>{
+    const stored=readStoredTimer();
+    const current=ownTimer(stored)?stored:null;
+    adoptTimer(current);
+    // The initiating UI might be stale; never open an unrelated timer.
+    return current;
+  });
+}
+async function prepareTimerCompletion(expected,makePayload){
+  return transitionTimer(expected,current=>{
+    if(current.pending)return current; // Follow the same immutable request.
+    if((current.revision||0)!==(expected.revision||0))throw timerConflict();
+    return {...current,paused:true,pending:makePayload(),revision:(current.revision||0)+1};
+  });
+}
+// Submission serialization is separate from the short transition lock.
+// A waiting tab never blocks on an unresponsive network call. In a browser
+// without Web Locks, immutable retries still use the same ID but we cannot
+// safely release a rejected record based on an absence check.
+async function submitTimerCompletion(prepared,send){
+  const run=async canRelease=>{
+    const current=await timerSnapshot();
+    if(!current||current.requestId!==prepared.requestId||!current.pending||current.revision!==prepared.revision)throw timerConflict();
+    try{await send(current.pending)}
+    catch(error){if(canRelease&&await releaseRejectedTimerCompletion(current,error))return {rejected:true};throw error}
+    await acknowledgeTimerCompletion(current.requestId);
+    return {saved:true,subject:current.subject};
+  };
+  if(navigator.locks?.request)return navigator.locks.request(TIMER_LOCK+':submit:'+session.user.id+':'+prepared.requestId,{ifAvailable:true},lock=>{
+    if(!lock)throw Error('다른 창에서 저장을 확인 중입니다. 잠시 후 같은 요청을 다시 확인해 주세요.');
+    return run(true);
+  });
+  return run(false);
+}
+async function releaseRejectedTimerCompletion(prepared,error){
+  if(![400,403,404,409,422].includes(error?.status))return false;
+  const pending=prepared.pending;
+  const path=pending.kind==='book'?'/rest/v1/book_progress_logs?request_id=eq.'+encodeURIComponent(prepared.requestId):'/rest/v1/study_sessions?id=eq.'+encodeURIComponent(prepared.requestId);
+  let rows;
+  try{rows=await sb(path)}catch{return false}
+  // Only a definitive rejection AND confirmed absent row permits changes.
+  if(!Array.isArray(rows)||rows.length)return false;
+  return withTimerLock(()=>{
+    const stored=readStoredTimer();
+    if(!ownTimer(stored)||stored.requestId!==prepared.requestId||!stored.pending)return false;
+    // Keep elapsed study intact, paused, so it can be corrected and saved.
+    const {pending:discard,...rest}=stored;
+    persistTimer({...rest,accumulatedMs:pending.ms,paused:true,revision:(stored.revision||0)+1});
+    return true;
+  });
+}
+async function acknowledgeTimerCompletion(requestId){
+  return withTimerLock(()=>{
+    const stored=readStoredTimer();
+    if(ownTimer(stored)&&stored.requestId===requestId)return persistTimer(null);
+    return adoptTimer(stored);
+  });
 }
 function toast(msg) {
   let t = $('#toast');
@@ -502,7 +600,7 @@ function auth(mode = 'signin') {
           saveSession(r);
           await ensureProfile();
         }
-        restoreTimer();
+        await restoreTimer();
         if(!timer&&openDashboard())return;
         await loadData();
         screen = timer ? 'study' : screen;
@@ -551,7 +649,11 @@ addEventListener('storage',e=>{if(e.key===KEY||e.key===null){
   if(latest?.access_token===session.access_token&&$('#rewardHubSummary'))void loadRewardHubSummary();
  }else if(latest?.access_token){location.reload();}
 }});
-addEventListener('pageshow',e=>{if(e.persisted&&session?.access_token){try{currentAccount()}catch{return}}});
+addEventListener('storage',e=>{if(e.key===TIMER_KEY||e.key===TIMER_KEY+':'+session?.user?.id||e.key===null){
+ if(!session?.user?.id||authInvalidated)return;
+ try{currentAccount();adoptTimer(readStoredTimer());syncTimerDisplay()}catch(e){reportTimerError(e)}
+}});
+addEventListener('pageshow',e=>{if(e.persisted&&session?.access_token){try{currentAccount();adoptTimer(readStoredTimer());syncTimerDisplay()}catch{return}}});
 addEventListener('pageshow',e=>{if(e.persisted&&$('#rewardHubSummary'))void loadRewardHubSummary()});
 function renderToday() {
   setHead('오늘의 궤도', '목표를 보고, 체크하고, 공부로 이어갑니다.');
@@ -597,7 +699,15 @@ async function deleteGoal(id) {
   await loadData();
   renderToday();
 }
+async function saveNewRecord(table,body){
+  await sb('/rest/v1/'+table,{method:'POST',headers:{Prefer:'resolution=ignore-duplicates,return=minimal'},body:JSON.stringify(body)});
+  const rows=await sb('/rest/v1/'+table+'?id=eq.'+encodeURIComponent(body.id));
+  const row=rows?.[0];
+  if(!row)throw Error('저장 결과를 확인하지 못했습니다. 같은 요청을 다시 확인해 주세요.');
+  if(Object.keys(body).some(k=>row[k]!==body[k]))throw Error('이 요청의 다른 내용이 이미 저장됐습니다. 창을 닫고 저장 목록에서 확인·수정해 주세요.');
+}
 function openGoal(g) {
+  const requestId=crypto.randomUUID(),goalDate=today();
   const m = $('#modal');
   m.innerHTML = `<form class="modal-body" id="goalForm"><h3>${g ? '오늘 목표 수정' : '오늘 목표 추가'}</h3><div class="field"><label class="label" for="gs">과목</label><select id="gs">${subjectOptions(g?.subject)}</select></div><div class="field"><label class="label" for="gt">내용</label><input id="gt" required placeholder="예: 수학 4단원 문제 풀기" value="${esc(g?.title || '')}"></div><div class="field"><label class="label" for="ga">목표량 (선택)</label><input id="ga" placeholder="예: 30문제" value="${esc(g?.target_amount || '')}"></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">저장</button></div></form>`;
   m.showModal();
@@ -616,17 +726,9 @@ function openGoal(g) {
           }),
         });
       } else {
-        await sb('/rest/v1/daily_goals', {
-          method: 'POST',
-          headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify({
-            user_id: session.user.id,
-            goal_date: today(),
-            subject: $('#gs').value,
-            title: $('#gt').value.trim(),
-            target_amount: $('#ga').value.trim(),
-            is_done: false,
-          }),
+        await saveNewRecord('daily_goals',{
+          id:requestId,user_id:session.user.id,goal_date:goalDate,
+          subject:$('#gs').value,title:$('#gt').value.trim(),target_amount:$('#ga').value.trim(),is_done:false
         });
       }
       await loadData();
@@ -660,11 +762,11 @@ function renderStudy() {
     .forEach((b) => (b.onclick = () => act(() => deleteTask(b.dataset.taskDelete))));
 }
 function timerMarkup() {
-  return `<div class="timer-box"><div class="pill">${esc(timer.subject)}${timer.title ? ' · ' + esc(timer.title) : ''}</div><div class="timer-clock" id="timerClock">${clock(timerElapsed())}</div><div class="timer-status">${timer.paused ? '일시정지' : '집중 중'}${timer.bookId ? ' · ' + esc(bookById(timer.bookId)?.title || '문제집') : ''}</div><div class="timer-actions"><button id="pauseTimer" class="secondary">${timer.paused ? '계속' : '일시정지'}</button><button id="endTimer" class="primary">종료·기록</button></div><button id="cancelTimer" type="button" class="ghost">기록 없이 취소</button></div>`;
+  return `<div class="timer-box"><div class="pill">${esc(timer.subject)}${timer.title ? ' · ' + esc(timer.title) : ''}</div><div class="timer-clock" id="timerClock">${clock(timerElapsed())}</div><div class="timer-status">${timer.pending ? '종료 저장 확인 필요' : timer.paused ? '일시정지' : '집중 중'}${timer.bookId ? ' · ' + esc(bookById(timer.bookId)?.title || '문제집') : ''}</div><div class="timer-actions"><button id="pauseTimer" class="secondary" ${timer.pending?'disabled':''}>${timer.paused ? '계속' : '일시정지'}</button><button id="endTimer" class="primary">${timer.pending?'저장 다시 확인':'종료·기록'}</button></div><button id="cancelTimer" type="button" class="ghost" ${timer.pending?'disabled':''}>기록 없이 취소</button></div>`;
 }
 function timerElapsed() {
   if (!timer) return 0;
-  return timer.accumulatedMs + (timer.paused ? 0 : Date.now() - timer.runningSince);
+  return timer.pending?.ms ?? (timer.accumulatedMs + (timer.paused ? 0 : Math.max(0,Date.now() - timer.runningSince)));
 }
 function clock(ms) {
   const s = Math.floor(ms / 1000);
@@ -678,23 +780,26 @@ function startTimerTick() {
   }, 1000);
 }
 function bindTimerButtons() {
-  $('#pauseTimer').onclick = () => {
-    if (timer.paused) {
-      timer.paused = false;
-      timer.runningSince = Date.now();
-    } else {
-      timer.accumulatedMs += Date.now() - timer.runningSince;
-      timer.paused = true;
-    }
-    saveTimer();
-    renderStudy();
+  // Capture the timer identity and explicit pause/resume intent at render.
+  // A stale click may not operate on the next timer.
+  const expected=timer, resume=!!timer.paused;
+  $('#pauseTimer').onclick = async () => {
+    try{
+      await transitionTimer(expected,current=>{
+        if(current.pending)throw Error('종료 저장 여부부터 확인해 주세요.');
+        if(!!current.paused!==resume)return current; // Same action already applied.
+        if(resume)return {...current,paused:false,runningSince:Date.now(),revision:(current.revision||0)+1};
+        return {...current,accumulatedMs:current.accumulatedMs+Math.max(0,Date.now()-current.runningSince),paused:true,revision:(current.revision||0)+1};
+      });syncTimerDisplay();
+    }catch(e){reportTimerError(e)}
   };
-  $('#endTimer').onclick = () => openTimerEnd(); // 클릭 때 찾는다(orbit-progress.js 정의를 쓰도록).
-  $('#cancelTimer').onclick = () => {
-    if (confirm('측정을 취소할까요? 지금까지의 시간은 기록되지 않습니다.')) {
-      clearTimer();
-      renderStudy();
-    }
+  $('#endTimer').onclick = () => openTimerEnd(expected);
+  $('#cancelTimer').onclick = async () => {
+    if (!confirm('측정을 취소할까요? 지금까지의 시간은 기록되지 않습니다.'))return;
+    try{
+      await transitionTimer(expected,current=>{if(current.pending)throw Error('종료 저장 여부부터 확인해 주세요.');return null});
+      syncTimerDisplay();
+    }catch(e){reportTimerError(e)}
   };
 }
 function openTimerStart() {
@@ -708,26 +813,18 @@ function openTimerStart() {
   m.showModal();
   $('#timerStartForm').onsubmit = (e) => {
     e.preventDefault();
-    timer = {
-      startedAt: new Date().toISOString(),
-      subject: $('#ts').value,
-      title: $('#tt').value.trim(),
-      bookId: $('#tb').value || null,
-      accumulatedMs: 0,
-      runningSince: Date.now(),
-      paused: false,
-      requestId: crypto.randomUUID(),
-    };
-    rememberSubject(timer.subject);
-    saveTimer();
-    m.close();
-    renderStudy();
+    const next={startedAt:new Date().toISOString(),subject:$('#ts').value,title:$('#tt').value.trim(),bookId:$('#tb').value||null,accumulatedMs:0,runningSince:Date.now(),paused:false,requestId:crypto.randomUUID(),revision:0};
+    saveForm(e.currentTarget,async()=>{
+      await transitionTimer(null,()=>next);
+      rememberSubject(next.subject);m.close();renderStudy();
+    });
   };
 }
 function taskCard(t) {
   return `<div class="task-card ${t.is_done ? 'done' : ''}"><div><strong>${esc(t.title)}</strong><div class="muted small">${esc(t.subject)}${t.due_date ? ' · ' + esc(t.due_date) : ''}${Number(t.minutes || 0) ? ' · ' + fmtShort(t.minutes) : ''}</div>${t.memo ? `<div class="small" style="margin-top:5px">${esc(t.memo)}</div>` : ''}</div><div class="task-actions">${t.is_done ? `<button class="ghost small" data-task-undo="${t.id}">되돌리기</button>` : `<button class="primary small" data-task-done="${t.id}">완료</button>`}<button class="ghost small" data-task-edit="${t.id}">수정</button><button class="ghost small" data-task-delete="${t.id}">삭제</button></div></div>`;
 }
 function openAcademyTask(t) {
+  const requestId=crypto.randomUUID();
   const m = $('#modal');
   m.innerHTML = `<form class="modal-body" id="taskForm"><h3>${t ? '학원 숙제 수정' : '학원 숙제 추가'}</h3><div class="field"><label class="label" for="as">과목</label><select id="as">${subjectOptions(t?.subject)}</select></div><div class="field"><label class="label" for="at">숙제 내용</label><input id="at" required placeholder="예: 학원 교재 72~76쪽" value="${esc(t?.title || '')}"></div><div class="grid2"><div class="field"><label class="label" for="ad">기한 (선택)</label><input id="ad" type="date" value="${t ? esc(t.due_date || '') : today()}"></div><div class="field"><label class="label" for="am">예상/소요시간(분) (선택)</label><input id="am" type="number" inputmode="numeric" min="0" value="${Number(t?.minutes || 0)}"></div></div><div class="field"><label class="label" for="an">메모 (선택)</label><input id="an" value="${esc(t?.memo || '')}"></div><div class="modal-actions"><button type="button" class="secondary" onclick="this.closest('dialog').close()">취소</button><button class="primary">저장</button></div></form>`;
   m.showModal();
@@ -748,11 +845,7 @@ function openAcademyTask(t) {
           body: JSON.stringify({ ...fields, updated_at: new Date().toISOString() }),
         });
       } else {
-        await sb('/rest/v1/academy_tasks', {
-          method: 'POST',
-          headers: { Prefer: 'return=minimal' },
-          body: JSON.stringify({ user_id: session.user.id, ...fields, is_done: false }),
-        });
+        await saveNewRecord('academy_tasks',{id:requestId,user_id:session.user.id,...fields,is_done:false});
       }
       await loadData();
       m.close();
